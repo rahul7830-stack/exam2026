@@ -1106,3 +1106,329 @@ function exportStudentsCSV() {
 function onPortalReadyCustom() {}
 
 window.addEventListener('DOMContentLoaded', initPortal);
+// =========================================================================
+// DYNAMIC BHARTI + SYLLABUS PDF AUTO-PATTERN EXTENSION (Paste at Bottom)
+// =========================================================================
+
+function syncBhartiConfigUI_(bhartiCfg) {
+  if (!bhartiCfg || typeof bhartiCfg !== 'object') return;
+  Object.keys(bhartiCfg).forEach(bId => {
+    const cfg = bhartiCfg[bId];
+    if (!cfg) return;
+    BHARTI_LABELS[bId] = cfg.label || bId;
+    BHARTI_POSTS[bId] = Array.isArray(cfg.posts) ? cfg.posts.slice() : [];
+  });
+
+  const allKeys = Object.keys(BHARTI_LABELS);
+  const fillBhartiSelect = (selId, includeAll) => {
+    const sel = document.getElementById(selId);
+    if (!sel) return;
+    const prev = sel.value;
+    let html = includeAll ? '<option value="">सभी भर्ती</option>' : '';
+    allKeys.forEach(k => {
+      html += `<option value="${k}">${BHARTI_LABELS[k]}</option>`;
+    });
+    sel.innerHTML = html;
+    if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
+  };
+
+  fillBhartiSelect('f_bharti', false);
+  fillBhartiSelect('ex_bharti', true);
+  fillBhartiSelect('dl_bharti', false);
+  fillBhartiSelect('adFilterBharti', true);
+  fillBhartiSelect('ai_bharti', false);
+  fillBhartiSelect('pdf_bharti', false);
+  fillBhartiSelect('mk_bharti', false);
+  fillBhartiSelect('nb_existing_bharti', false);
+  fillBhartiSelect('syl_bharti', false);
+
+  const pairs = [
+    ['f_bharti', 'f_post', false],
+    ['ex_bharti', 'ex_post', true],
+    ['dl_bharti', 'dl_post', false],
+    ['ai_bharti', 'ai_post', false],
+    ['pdf_bharti', 'pdf_post', false],
+    ['mk_bharti', 'mk_post', false],
+    ['syl_bharti', 'syl_post', false]
+  ];
+  pairs.forEach(([bId, pId, incAll]) => {
+    const bEl = document.getElementById(bId);
+    const pEl = document.getElementById(pId);
+    if (!bEl || !pEl) return;
+    const prevP = pEl.value;
+    populatePostSelect(pEl, bEl.value, incAll, prevP);
+  });
+
+  if (LOCKED_STUDENT) {
+    ['ex_bharti', 'dl_bharti'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) { el.value = LOCKED_STUDENT.Bharti; el.disabled = true; }
+    });
+    populatePostSelect(document.getElementById('ex_post'), LOCKED_STUDENT.Bharti, false, LOCKED_STUDENT.PostFolder);
+    populatePostSelect(document.getElementById('dl_post'), LOCKED_STUDENT.Bharti, false, LOCKED_STUDENT.PostFolder);
+    if (document.getElementById('ex_post')) document.getElementById('ex_post').disabled = true;
+    if (document.getElementById('dl_post')) document.getElementById('dl_post').disabled = true;
+  }
+
+  updateNegHint();
+}
+
+function getPatternForSel_(bId, pFold) {
+  const key = `${bId}__${pFold}`;
+  if (PUBLIC_STATE && PUBLIC_STATE.blueprintPatterns && PUBLIC_STATE.blueprintPatterns[key]) {
+    return PUBLIC_STATE.blueprintPatterns[key];
+  }
+  if (STUDENT_PATTERN && LOCKED_STUDENT && LOCKED_STUDENT.Bharti === bId && LOCKED_STUDENT.PostFolder === pFold) {
+    return STUDENT_PATTERN;
+  }
+  return null;
+}
+
+function injectAdminSyllabusTab_() {
+  const nav = document.getElementById('adminSubNav');
+  if (!nav || document.getElementById('adsub-syllabus')) return;
+
+  const btn = document.createElement('button');
+  btn.textContent = '📚 भर्ती व सिलेबस (PDF)';
+  btn.onclick = function() { showAdminSub('syllabus', btn); };
+  nav.insertBefore(btn, nav.children[2] || null);
+
+  const aiDiv = document.getElementById('adsub-ai');
+  const sec = document.createElement('div');
+  sec.id = 'adsub-syllabus';
+  sec.className = 'hidden';
+  sec.innerHTML = `
+    <div style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:14px;">
+      <h3 style="margin:0 0 8px;color:var(--navy);">➕ 1. नई भर्ती या नई पोस्ट जोड़ें (बिना कोड बदले)</h3>
+      <p style="margin:0 0 10px;font-size:12px;color:#334155;">जैसे: उत्तराखंड ग्रुप C में <b>दरोगा</b>, <b>वन दरोगा</b> जोड़ें, या बिल्कुल नई भर्ती का नाम जोड़ें।</p>
+      <div class="grid g2">
+        <div>
+          <label>क्या जोड़ना है?</label>
+          <select id="nb_mode" onchange="toggleNewBhartiMode()">
+            <option value="EXISTING_BHARTI">मौजूदा भर्ती में नई पोस्ट जोड़ें (जैसे: ग्रुप C में दरोगा/वन दरोगा)</option>
+            <option value="NEW_BHARTI">बिल्कुल नई भर्ती + पोस्ट बनाएँ</option>
+          </select>
+        </div>
+        <div id="nb_exist_wrap">
+          <label>मौजूदा भर्ती चुनें</label>
+          <select id="nb_existing_bharti"></select>
+        </div>
+        <div id="nb_new_wrap" class="hidden">
+          <label>नई भर्ती का नाम *</label>
+          <input id="nb_new_name" placeholder="जैसे: उत्तराखंड पुलिस / वन विभाग भर्ती">
+        </div>
+        <div>
+          <label>नई पोस्ट का नाम *</label>
+          <input id="nb_post_name" placeholder="जैसे: दरोगा (SI) या वन दरोगा (Van Daroga)">
+        </div>
+        <div id="nb_neg_wrap" class="hidden">
+          <label>नेगेटिव मार्किंग (डिफ़ॉल्ट)</label>
+          <select id="nb_neg">
+            <option value="0.25">1/4 (-0.25)</option>
+            <option value="0.33">1/3 (-0.33)</option>
+            <option value="0">कोई नहीं (0)</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn btn-green" style="margin-top:10px;" onclick="saveNewBhartiOrPost()">✅ भर्ती / पोस्ट पोर्टल में जोड़ें</button>
+    </div>
+
+    <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:12px;">
+      <h3 style="margin:0 0 8px;color:var(--navy);">📄 2. केवल परीक्षा सिलेबस (Syllabus PDF) अपलोड करें</h3>
+      <p style="margin:0 0 10px;font-size:12px;color:#334155;">सिलेबस PDF अपलोड करते ही AI अपने-आप <b>फुल मॉक व मिनी मॉक के प्रश्नों की संख्या, समय (Time), नेगेटिव मार्किंग और टॉपिक</b> अपडेट कर देगा।</p>
+      <div class="grid g3">
+        <div>
+          <label>भर्ती चुनें</label>
+          <select id="syl_bharti" onchange="onAdminBhartiChange('syl_bharti','syl_post')"></select>
+        </div>
+        <div>
+          <label>पोस्ट चुनें</label>
+          <select id="syl_post"></select>
+        </div>
+        <div>
+          <label>सिलेबस PDF फाइल चुनें *</label>
+          <input type="file" id="syl_pdf_file" accept="application/pdf">
+        </div>
+      </div>
+      <button class="btn btn-blue" style="margin-top:10px;" onclick="uploadSyllabusPdfOnly()">📤 सिलेबस PDF अपलोड व ऑटो-पैटर्न अपडेट करें</button>
+      <div id="adSyllabusTable" style="margin-top:12px;"></div>
+    </div>
+  `;
+  if (aiDiv && aiDiv.parentNode) {
+    aiDiv.parentNode.insertBefore(sec, aiDiv.nextSibling);
+  }
+}
+
+function toggleNewBhartiMode() {
+  const isNew = document.getElementById('nb_mode').value === 'NEW_BHARTI';
+  document.getElementById('nb_exist_wrap').classList.toggle('hidden', isNew);
+  document.getElementById('nb_new_wrap').classList.toggle('hidden', !isNew);
+  document.getElementById('nb_neg_wrap').classList.toggle('hidden', !isNew);
+}
+
+async function saveNewBhartiOrPost() {
+  const mode = document.getElementById('nb_mode').value;
+  const existB = document.getElementById('nb_existing_bharti').value;
+  const newName = document.getElementById('nb_new_name').value.trim();
+  const postName = document.getElementById('nb_post_name').value.trim();
+  const neg = document.getElementById('nb_neg').value;
+
+  if (!postName) return alert('कृपया नई पोस्ट का नाम लिखें।');
+  if (mode === 'NEW_BHARTI' && !newName) return alert('कृपया नई भर्ती का नाम लिखें।');
+
+  const res = await rpc('adminAddBhartiOrPost', ADMIN_PASS, mode, existB, newName, postName, neg);
+  if (!res.ok) return alert('❌ ' + res.error);
+
+  alert('✅ ' + res.message);
+  document.getElementById('nb_new_name').value = '';
+  document.getElementById('nb_post_name').value = '';
+  if (res.bhartiConfig) syncBhartiConfigUI_(res.bhartiConfig);
+  if (document.getElementById('syl_bharti')) {
+    document.getElementById('syl_bharti').value = res.bhartiId;
+    populatePostSelect(document.getElementById('syl_post'), res.bhartiId, false, res.postFolder);
+  }
+  PUBLIC_STATE = await rpc('getPublicState');
+  PUBLIC_STATE._allMocks = (PUBLIC_STATE.savedMocks || []).slice();
+  syncBhartiConfigUI_(PUBLIC_STATE.bhartiConfig);
+  renderHome();
+  refreshAdmin();
+}
+
+function uploadSyllabusPdfOnly() {
+  const fileInput = document.getElementById('syl_pdf_file');
+  const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+  if (!file) return alert('कृपया पहले सिलेबस की PDF फाइल चुनें।');
+  const b = document.getElementById('syl_bharti').value;
+  const p = document.getElementById('syl_post').value;
+  showLoader(true, `[${p}] के सिलेबस PDF से प्रश्न संख्या, समय व टॉपिक ऑटो-अपडेट हो रहे हैं... 30–60 सेकंड प्रतीक्षा करें।`);
+  const reader = new FileReader();
+  reader.onload = async function(ev) {
+    try {
+      const res = await rpc('adminUploadSyllabusPdf', ADMIN_PASS, b, p, file.name, ev.target.result);
+      alert(res.ok ? '✅ ' + res.message : '❌ ' + res.error);
+      if (res.ok) {
+        fileInput.value = '';
+        PUBLIC_STATE = await rpc('getPublicState');
+        PUBLIC_STATE._allMocks = (PUBLIC_STATE.savedMocks || []).slice();
+        refreshAdmin();
+      }
+    } catch (e) {}
+  };
+  reader.readAsDataURL(file);
+}
+
+showAdminSub = function(id, btn) {
+  ['tracker','ai','syllabus','controls','mocks','objs','email'].forEach(s => {
+    const el = document.getElementById('adsub-' + s);
+    if (el) el.classList.toggle('hidden', s !== id);
+  });
+  document.querySelectorAll('#adminSubNav button').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+};
+
+const _orig_renderHome_ext = renderHome;
+renderHome = function() {
+  if (PUBLIC_STATE && PUBLIC_STATE.bhartiConfig) syncBhartiConfigUI_(PUBLIC_STATE.bhartiConfig);
+  _orig_renderHome_ext();
+  const s = PUBLIC_STATE;
+  if (!s || !s.bhartiConfig) return;
+  const bCounts = s.bhartiCounts || {};
+  document.getElementById('bhartiCards').innerHTML = Object.keys(s.bhartiConfig).map(k =>
+    `<div class="stat"><b>${bCounts[k] || 0}</b><span>${s.bhartiConfig[k].label}</span></div>`
+  ).join('');
+};
+
+const _orig_updateNegHint_ext = updateNegHint;
+updateNegHint = function() {
+  const b = document.getElementById('f_bharti').value;
+  const p = document.getElementById('f_post').value;
+  const pat = getPatternForSel_(b, p);
+  if (pat) {
+    const negTxt = pat.negativeMarking > 0 ? `-${pat.negativeMarking} नेगेटिव मार्किंग` : 'कोई नेगेटिव मार्किंग नहीं (0)';
+    document.getElementById('negHint').innerHTML = `📘 <b>${p} (सिलेबस पैटर्न सक्रिय):</b> फुल मॉक ${pat.totalQuestions} प्रश्न (${pat.durationMinutes} मिनट) • मिनी मॉक ${pat.miniMockCount} प्रश्न (${pat.miniMockMinutes} मिनट) • ${negTxt}।`;
+    return;
+  }
+  _orig_updateNegHint_ext();
+};
+
+const _orig_renderDailySubjectCards_ext = renderDailySubjectCards;
+renderDailySubjectCards = function() {
+  const b = document.getElementById('dl_bharti') ? document.getElementById('dl_bharti').value : '';
+  const p = document.getElementById('dl_post') ? document.getElementById('dl_post').value : '';
+  const pat = getPatternForSel_(b, p);
+  const prevPat = STUDENT_PATTERN;
+  if (pat) STUDENT_PATTERN = pat;
+  _orig_renderDailySubjectCards_ext();
+  if (pat) {
+    const box = document.getElementById('dailySubjectCards');
+    if (box) {
+      box.querySelectorAll('.stat span').forEach(sp => {
+        if (sp.textContent.indexOf('प्रश्न') !== -1 && sp.textContent.indexOf('मिनट') === -1) {
+          sp.textContent += ` • ${pat.miniMockMinutes} मिनट`;
+        }
+      });
+    }
+  }
+  STUDENT_PATTERN = prevPat;
+};
+
+startDaily = async function(subject) {
+  const chosenDate = document.getElementById('dl_date').value || (PUBLIC_STATE ? PUBLIC_STATE.today : '');
+  const bVal = document.getElementById('dl_bharti').value;
+  const pVal = document.getElementById('dl_post').value;
+  const regVal = document.getElementById('dl_reg').value.trim() || (LOCKED_STUDENT ? LOCKED_STUDENT.RegNo : '');
+  showLoader(true, `[${pVal}] दिनांक ${chosenDate} के प्रश्न लोड हो रहे हैं...`);
+  try {
+    const res = await rpc('getDailyMiniTest', subject, chosenDate, bVal, pVal, regVal);
+    if (!res.ok) return alert(res.error);
+    const subName = SEC_META.find(s => s.key === subject)?.name || subject;
+    const durMin = Number(res.durationMinutes || 30);
+    DAILY = {
+      subject,
+      subName,
+      dateKey: res.dateKey,
+      bharti: bVal,
+      postFolder: pVal,
+      questions: res.questions,
+      qIdx: 0,
+      responses: {},
+      objections: {},
+      secondsLeft: durMin * 60
+    };
+    document.getElementById('dailyMenuCard').classList.add('hidden');
+    document.getElementById('dailyResultCard').classList.add('hidden');
+    document.getElementById('dailyHall').classList.remove('hidden');
+    document.getElementById('dlTitle').textContent = `⚡ ${pVal} — ${subName} (${res.dateKey}) • ${res.questions.length}Q / ${durMin}m`;
+    document.getElementById('dlTimer').textContent = `${String(durMin).padStart(2,'0')}:00`;
+    renderDailyQ();
+    clearInterval(DL_TIMER);
+    DL_TIMER = setInterval(() => {
+      DAILY.secondsLeft--;
+      const m = Math.floor(DAILY.secondsLeft / 60), s = DAILY.secondsLeft % 60;
+      document.getElementById('dlTimer').textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+      if (DAILY.secondsLeft <= 0) { clearInterval(DL_TIMER); submitDaily(); }
+    }, 1000);
+  } catch (e) {}
+};
+
+const _orig_renderAdminAll_ext = renderAdminAll;
+renderAdminAll = function() {
+  injectAdminSyllabusTab_();
+  if (ADMIN_DATA && ADMIN_DATA.bhartiConfig) syncBhartiConfigUI_(ADMIN_DATA.bhartiConfig);
+  _orig_renderAdminAll_ext();
+  const sylTbl = document.getElementById('adSyllabusTable');
+  if (sylTbl && ADMIN_DATA) {
+    const bps = ADMIN_DATA.blueprints || [];
+    sylTbl.innerHTML = bps.length
+      ? `<table><tr><th>भर्ती / पोस्ट</th><th>फाइल</th><th>अपडेट</th><th>ऑटो पैटर्न (प्रश्न / समय)</th></tr>${bps.map(bp => `<tr><td><b>${bp.PostFolder}</b><br><small>${BHARTI_LABELS[bp.Bharti]||bp.Bharti}</small></td><td>${bp.FileName}</td><td>${bp.UpdatedAt}</td><td style="font-size:12px;">${String(bp.LevelAnalysis||'').slice(0,220)}...</td></tr>`).join('')}</table>`
+      : '<div class="alert a-info">अभी कोई सिलेबस PDF अपलोड नहीं हुआ है।</div>';
+  }
+};
+
+onPortalReadyCustom = function() {
+  injectAdminSyllabusTab_();
+  if (PUBLIC_STATE && PUBLIC_STATE.bhartiConfig) {
+    syncBhartiConfigUI_(PUBLIC_STATE.bhartiConfig);
+    renderDailySubjectCards();
+  }
+};
