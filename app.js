@@ -224,14 +224,13 @@ async function onExamPostChange() {
   await reloadFilteredArchiveForExam();
 }
 
-async function reloadFilteredArchiveForExam() {
+function reloadFilteredArchiveForExam() {
   const b = document.getElementById('ex_bharti').value;
   const p = document.getElementById('ex_post').value;
-  const res = await rpc('getSavedTestsArchive', b, p);
-  if (res.ok) {
-    PUBLIC_STATE.savedMocks = res.savedMocks;
-    renderSavedFullMocks();
-  }
+  const all = (PUBLIC_STATE && PUBLIC_STATE._allMocks) ? PUBLIC_STATE._allMocks : ((PUBLIC_STATE && PUBLIC_STATE.savedMocks) || []);
+  if (PUBLIC_STATE && !PUBLIC_STATE._allMocks) PUBLIC_STATE._allMocks = all;
+  PUBLIC_STATE.savedMocks = all.filter(m => (!b || m.Bharti === b) && (!p || m.PostFolder === p));
+  renderSavedFullMocks();
 }
 
 function renderSavedFullMocks() {
