@@ -35,6 +35,7 @@ const SEC_META = [
 
 let PUBLIC_STATE = null, ADMIN_PASS = '', ADMIN_DATA = null;
 let CBT = null, CBT_TIMER = null, DAILY = null, DL_TIMER = null, LAST_KEY_DATA = null;
+let LOCKED_STUDENT = null, STUDENT_PATTERN = null;
 
 function populatePostSelect(selectEl, bhartiId, includeAllOption, selectedPost) {
   if (!selectEl) return;
@@ -151,6 +152,90 @@ function logoutAdmin() { ADMIN_PASS = ''; ADMIN_DATA = null; showTab('home'); in
 function openModal(html) { document.getElementById('modalBox').innerHTML = html; document.getElementById('modalBg').classList.remove('hidden'); }
 function closeModal() { document.getElementById('modalBg').classList.add('hidden'); }
 
+function saveLocalStudent_(obj) {
+  try { localStorage.setItem('pariksha_setu_student', JSON.stringify(obj)); } catch (e) {}
+}
+
+function getLocalStudent_() {
+  try {
+    const raw = localStorage.getItem('pariksha_setu_student');
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+
+async function lockStudentToOwnBharti(idVal, silent) {
+  const q = String(idVal || '').trim();
+  if (!q) return false;
+  try {
+    const res = await rpc('getStudentApprovedArchive', q);
+    if (!res.ok) {
+      if (!silent) alert(res.error);
+      return false;
+    }
+    LOCKED_STUDENT = res.student;
+    STUDENT_PATTERN = res.pattern || null;
+    saveLocalStudent_(res.student);
+
+    const b = res.student.Bharti;
+    const p = res.student.PostFolder;
+
+    const exB = document.getElementById('ex_bharti');
+    const dlB = document.getElementById('dl_bharti');
+    if (exB) { exB.value = b; exB.disabled = true; }
+    if (dlB) { dlB.value = b; dlB.disabled = true; }
+
+    const exP = document.getElementById('ex_post');
+    const dlP = document.getElementById('dl_post');
+    populatePostSelect(exP, b, false, p);
+    populatePostSelect(dlP, b, false, p);
+    if (exP) exP.disabled = true;
+    if (dlP) dlP.disabled = true;
+
+    if (document.getElementById('dl_reg') && !document.getElementById('dl_reg').value) {
+      document.getElementById('dl_reg').value = res.student.RegNo;
+    }
+    if (document.getElementById('dl_name') && !document.getElementById('dl_name').value) {
+      document.getElementById('dl_name').value = res.student.Name;
+    }
+
+    const noticeEl = document.getElementById('autoFillNotice');
+    if (noticeEl) {
+      noticeEl.innerHTML = `✅ <b>${res.student.Name} (${res.student.RegNo})</b> — आपको केवल आपकी चुनी हुई पोस्ट <b>(${p})</b> के फुल मॉक व मिनी मॉक दिखाए जा रहे हैं। <button type="button" class="btn btn-outline btn-sm" style="margin-left:8px;" onclick="unlockStudentFilter()">🔄 अन्य छात्र बदलें</button>`;
+      noticeEl.classList.remove('hidden');
+    }
+
+    PUBLIC_STATE.savedMocks = res.savedMocks || [];
+    PUBLIC_STATE.savedDailyDates = res.savedDailyDates || [];
+    renderSavedFullMocks();
+    renderSavedDailyDates();
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function unlockStudentFilter() {
+  LOCKED_STUDENT = null;
+  STUDENT_PATTERN = null;
+  try { localStorage.removeItem('pariksha_setu_student'); } catch (e) {}
+  ['ex_bharti', 'ex_post', 'dl_bharti', 'dl_post'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.disabled = false;
+  });
+  document.getElementById('ex_roll').value = '';
+  document.getElementById('ex_pass').value = '';
+  document.getElementById('dl_reg').value = '';
+  document.getElementById('dl_name').value = '';
+  const noticeEl = document.getElementById('autoFillNotice');
+  if (noticeEl) noticeEl.classList.add('hidden');
+
+  document.getElementById('ex_bharti').value = '';
+  populatePostSelect(document.getElementById('ex_post'), '', true);
+  PUBLIC_STATE.savedMocks = (PUBLIC_STATE._allMocks || []).slice();
+  renderSavedFullMocks();
+  await refreshDailyArchiveForSelection();
+}
+
 async function initPortal() {
   onApplyBhartiChange();
   populatePostSelect(document.getElementById('ex_post'), '', true);
@@ -158,6 +243,21 @@ async function initPortal() {
   populatePostSelect(document.getElementById('ai_post'), 'DEFENCE', false);
   populatePostSelect(document.getElementById('mk_post'), 'DEFENCE', false);
   populatePostSelect(document.getElementById('pdf_post'), 'DEFENCE', false);
+
+  const exRollEl = document.getElementById('ex_roll');
+  if (exRollEl && !exRollEl.dataset.bound) {
+    exRollEl.dataset.bound = '1';
+    exRollEl.addEventListener('change', () => {
+      if (exRollEl.value.trim()) lockStudentToOwnBharti(exRollEl.value.trim(), true);
+    });
+  }
+  const dlRegEl = document.getElementById('dl_reg');
+  if (dlRegEl && !dlRegEl.dataset.bound) {
+    dlRegEl.dataset.bound = '1';
+    dlRegEl.addEventListener('change', () => {
+      if (dlRegEl.value.trim()) lockStudentToOwnBharti(dlRegEl.value.trim(), true);
+    });
+  }
 
   try {
     PUBLIC_STATE = await rpc('getPublicState');
@@ -168,26 +268,19 @@ async function initPortal() {
     renderSavedDailyDates();
 
     if (INIT_PARAMS.admin === '1') { openAdminLoginModal(); return; }
+
+    const lockId = INIT_PARAMS.roll || INIT_PARAMS.reg || (getLocalStudent_() ? getLocalStudent_().RegNo : '');
+    if (lockId) {
+      await lockStudentToOwnBharti(lockId, true);
+    }
+
     if (INIT_PARAMS.tab) {
       showTab(INIT_PARAMS.tab);
       if (INIT_PARAMS.tab === 'exam') {
-        if (INIT_PARAMS.bharti) {
-          document.getElementById('ex_bharti').value = INIT_PARAMS.bharti;
-          populatePostSelect(document.getElementById('ex_post'), INIT_PARAMS.bharti, true, INIT_PARAMS.post);
-          reloadFilteredArchiveForExam();
-        }
         if (INIT_PARAMS.roll) document.getElementById('ex_roll').value = INIT_PARAMS.roll;
         if (INIT_PARAMS.pass) document.getElementById('ex_pass').value = INIT_PARAMS.pass;
         if (INIT_PARAMS.mock) setMockDropdownValue(INIT_PARAMS.mock);
-        if (INIT_PARAMS.roll && INIT_PARAMS.pass) {
-          document.getElementById('autoFillNotice').classList.remove('hidden');
-        }
       } else if (INIT_PARAMS.tab === 'daily') {
-        if (INIT_PARAMS.bharti) {
-          document.getElementById('dl_bharti').value = INIT_PARAMS.bharti;
-          populatePostSelect(document.getElementById('dl_post'), INIT_PARAMS.bharti, false, INIT_PARAMS.post);
-          await refreshDailyArchiveForSelection();
-        }
         if (INIT_PARAMS.reg) document.getElementById('dl_reg').value = INIT_PARAMS.reg;
         if (INIT_PARAMS.name) document.getElementById('dl_name').value = INIT_PARAMS.name;
         if (INIT_PARAMS.date) {
@@ -217,12 +310,14 @@ function setMockDropdownValue(mockId) {
 }
 
 function onExamFilterChange() {
+  if (LOCKED_STUDENT) return;
   const b = document.getElementById('ex_bharti').value;
   populatePostSelect(document.getElementById('ex_post'), b, true);
   reloadFilteredArchiveForExam();
 }
 
 function onExamPostChange() {
+  if (LOCKED_STUDENT) return;
   reloadFilteredArchiveForExam();
 }
 
@@ -273,6 +368,7 @@ function selectSavedFullMock(mockId) {
 }
 
 async function onDailyFilterChange() {
+  if (LOCKED_STUDENT) return;
   const b = document.getElementById('dl_bharti').value;
   populatePostSelect(document.getElementById('dl_post'), b, false);
   await refreshDailyArchiveForSelection();
@@ -332,15 +428,30 @@ function renderDailySubjectCards() {
   savedDates.slice(0, 12).forEach(d => {
     if (d.dateKey && chipDates.indexOf(d.dateKey) === -1) chipDates.push(d.dateKey);
   });
-  document.getElementById('dailyDateQuickChips').innerHTML = chipDates.length > 1
+
+  let headerNote = '';
+  if (LOCKED_STUDENT) {
+    headerNote = `<div class="alert a-ok" style="margin-bottom:8px;">🔒 <b>${LOCKED_STUDENT.Name} (${LOCKED_STUDENT.RegNo})</b> — केवल आपकी पोस्ट <b>(${LOCKED_STUDENT.PostFolder})</b> के दैनिक मिनी मॉक दिख रहे हैं। <button type="button" class="btn btn-outline btn-sm" style="margin-left:6px;" onclick="unlockStudentFilter()">🔄 अन्य छात्र बदलें</button></div>`;
+  }
+
+  document.getElementById('dailyDateQuickChips').innerHTML = headerNote + (chipDates.length > 1
     ? `<div style="font-size:12px;color:var(--gray);margin-bottom:4px;"><b>सेव्ड तारीखें (${selPost}):</b></div>` +
       chipDates.map(dt =>
         `<button type="button" class="archive-chip ${dt===selDate?'active':''}" onclick="pickDailyDate('${dt}')">📅 ${dt}${dt===today?' (आज)':''}</button>`
       ).join('')
-    : '';
+    : '');
 
   const isToday = selDate === today;
-  document.getElementById('dailySubjectCards').innerHTML = SEC_META.map(sec => {
+  const patSecs = (STUDENT_PATTERN && STUDENT_PATTERN.sections) ? STUDENT_PATTERN.sections : null;
+  const qCnt = (STUDENT_PATTERN && STUDENT_PATTERN.miniMockCount) ? STUDENT_PATTERN.miniMockCount : 25;
+
+  const visibleSecs = SEC_META.filter(sec => {
+    if (availSubs.indexOf(sec.key) !== -1) return true;
+    if (patSecs && patSecs[sec.key] !== undefined && Number(patSecs[sec.key]) <= 0) return false;
+    return true;
+  });
+
+  document.getElementById('dailySubjectCards').innerHTML = visibleSecs.map(sec => {
     const hasSaved = availSubs.indexOf(sec.key) !== -1;
     const canStart = hasSaved || isToday;
     const statusBadge = hasSaved
@@ -349,7 +460,7 @@ function renderDailySubjectCards() {
     return `
       <div class="stat">
         <b>${sec.name}</b>
-        <span>${selPost} • ${selDate} • 25 प्रश्न</span>
+        <span>${selPost} • ${selDate} • ${qCnt} प्रश्न</span>
         <div style="margin:6px 0;">${statusBadge}</div>
         <button class="btn btn-blue btn-sm" ${canStart ? '' : 'disabled'} onclick="startDaily('${sec.key}')">
           ${hasSaved ? '🚀 सेव्ड टेस्ट शुरू करें' : (isToday ? '🚀 शुरू करें' : 'उपलब्ध नहीं')}
@@ -365,9 +476,9 @@ function renderHome() {
   document.getElementById('phaseBadges').innerHTML =
     badge('1. ऑनलाइन आवेदन', s.registrationOpen, '🟢 सक्रिय', '🔴 बंद') +
     badge('2. ई-एडमिट कार्ड', s.admitCardReleased, '🟢 जारी', '🔒 प्रतीक्षित') +
-    badge('3. फुल CBT परीक्षा (Post-Wise)', true, `🟢 ${(s.savedMocks||[]).length} मॉक सक्रिय`, '') +
+    badge('3. फुल CBT परीक्षा (Post-Wise)', true, `🟢 ${(s._allMocks||s.savedMocks||[]).length} मॉक सक्रिय`, '') +
     badge('4. दैनिक मिनी मॉक (Date-Wise)', true, `⚡ ${(s.savedDailyDates||[]).length} दिन सेव्ड`, '') +
-    badge('5. उत्तर कुंजी व आपत्ति', s.answerKeyPublished, '🟢 जारी', '🔒 एडमिन नियंत्रण में') +
+    badge('5. उत्तर कुंजी व आपत्ति', s.answerKeyPublished, '🟢 ऑटो सक्रिय', '🔒 एडमिन नियंत्रण में') +
     badge('6. फाइनल रिजल्ट', s.resultPublished, '🏆 घोषित', '🔒 प्रतीक्षित');
 
   document.getElementById('bhartiCards').innerHTML =
@@ -433,9 +544,11 @@ async function handleRegister(e) {
     </table>`;
   document.getElementById('applyFormCard').classList.add('hidden');
   document.getElementById('regReceiptCard').classList.remove('hidden');
+
   PUBLIC_STATE = await rpc('getPublicState');
   PUBLIC_STATE._allMocks = (PUBLIC_STATE.savedMocks || []).slice();
   renderHome();
+  await lockStudentToOwnBharti(st.RegNo, true);
 }
 
 function resetApplyForm() {
@@ -469,39 +582,74 @@ async function loadAdmitCard() {
 }
 
 async function startCBT() {
-  const roll = document.getElementById('ex_roll').value.trim(), pass = document.getElementById('ex_pass').value.trim(), mock = document.getElementById('ex_mock').value.trim();
+  const roll = document.getElementById('ex_roll').value.trim();
+  const pass = document.getElementById('ex_pass').value.trim();
+  const mock = document.getElementById('ex_mock').value.trim();
   const errEl = document.getElementById('examErr'); errEl.classList.add('hidden');
   if (!roll || !pass) { errEl.textContent = 'रोल/पंजीकरण नंबर व पासवर्ड दर्ज करें।'; errEl.classList.remove('hidden'); return; }
   const res = await rpc('startSundayExam', roll, pass, mock);
   if (!res.ok) { errEl.textContent = res.error; errEl.classList.remove('hidden'); return; }
-  CBT = { roll: res.roll, student: res.student, mockTitle: res.mockTitle, neg: res.negativeMarking, questions: res.questions, secIdx: 0, qIdx: 0, responses: {}, visited: {'gk_0':true}, marked: {}, secondsLeft: 120*60 };
+
+  const activeSecs = SEC_META.filter(s => (res.questions[s.key] || []).length > 0);
+  if (!activeSecs.length) {
+    errEl.textContent = 'इस मॉक टेस्ट में कोई प्रश्न नहीं मिला।';
+    errEl.classList.remove('hidden');
+    return;
+  }
+
+  const durMin = Number(res.durationMinutes || 120);
+  const firstVisited = {};
+  firstVisited[`${activeSecs[0].key}_0`] = true;
+
+  CBT = {
+    roll: res.roll,
+    password: pass,
+    student: res.student,
+    mockTitle: res.mockTitle,
+    neg: res.negativeMarking,
+    questions: res.questions,
+    activeSecs: activeSecs,
+    secIdx: 0,
+    qIdx: 0,
+    responses: {},
+    visited: firstVisited,
+    marked: {},
+    secondsLeft: durMin * 60
+  };
+
   document.getElementById('examLoginCard').classList.add('hidden');
+  document.getElementById('examDoneCard').classList.add('hidden');
   document.getElementById('cbtHall').classList.remove('hidden');
   document.getElementById('cbtTitle').textContent = `${CBT.mockTitle} (${CBT.roll.MockId})`;
   document.getElementById('cbtUser').textContent = `${CBT.student.Name} | ${CBT.roll.RollNo} | ${CBT.student.PostFolder}`;
   document.getElementById('cbtNegBadge').textContent = CBT.neg > 0 ? `⚠️ नेगेटिव: -${CBT.neg}` : '✅ नेगेटिव: 0';
-  renderCBTSecTabs(); renderCBTQuestion();
+  document.getElementById('cbtTimer').textContent = `${String(durMin).padStart(2,'0')}:00`;
+  renderCBTSecTabs();
+  renderCBTQuestion();
+
   clearInterval(CBT_TIMER);
   CBT_TIMER = setInterval(() => {
     CBT.secondsLeft--;
-    const m = Math.floor(CBT.secondsLeft/60), s = CBT.secondsLeft%60;
+    const m = Math.floor(CBT.secondsLeft / 60), s = CBT.secondsLeft % 60;
     document.getElementById('cbtTimer').textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
     if (CBT.secondsLeft <= 0) { clearInterval(CBT_TIMER); finalSubmitCBT(); }
   }, 1000);
 }
 
 function renderCBTSecTabs() {
-  document.getElementById('cbtSecTabs').innerHTML = SEC_META.map((s, i) =>
+  document.getElementById('cbtSecTabs').innerHTML = CBT.activeSecs.map((s, i) =>
     `<button class="${i===CBT.secIdx?'active':''}" onclick="switchCBTSec(${i})">${i+1}. ${s.name} (${(CBT.questions[s.key]||[]).length})</button>`
   ).join('');
 }
 function switchCBTSec(i) { CBT.secIdx = i; CBT.qIdx = 0; renderCBTSecTabs(); renderCBTQuestion(); }
 function renderCBTQuestion() {
-  const sec = SEC_META[CBT.secIdx].key, list = CBT.questions[sec] || [], item = list[CBT.qIdx], k = `${sec}_${CBT.qIdx}`;
+  const secObj = CBT.activeSecs[CBT.secIdx];
+  const sec = secObj.key, list = CBT.questions[sec] || [], item = list[CBT.qIdx], k = `${sec}_${CBT.qIdx}`;
+  if (!item) return;
   CBT.visited[k] = true; const chosen = CBT.responses[k];
   document.getElementById('cbtQBox').innerHTML = `
     <div style="display:flex;justify-content:space-between;border-bottom:1px solid #e2e8f0;padding-bottom:6px;margin-bottom:10px;">
-      <b>${SEC_META[CBT.secIdx].name} — प्रश्न ${CBT.qIdx+1} / ${list.length}</b>
+      <b>${secObj.name} — प्रश्न ${CBT.qIdx+1} / ${list.length}</b>
       <span class="badge b-info">+1 / ${CBT.neg>0?'-'+CBT.neg:'0'}</span>
     </div>
     <div style="font-size:15px;font-weight:600;margin-bottom:12px;">${item.q}</div>
@@ -514,20 +662,20 @@ function renderCBTQuestion() {
     return `<button class="${cls}" onclick="jumpCBTQ(${idx})">${idx+1}</button>`;
   }).join('');
 }
-function selectCBTOpt(idx) { CBT.responses[`${SEC_META[CBT.secIdx].key}_${CBT.qIdx}`] = idx; renderCBTQuestion(); }
-function clearCurrAns() { const k = `${SEC_META[CBT.secIdx].key}_${CBT.qIdx}`; delete CBT.responses[k]; delete CBT.marked[k]; renderCBTQuestion(); }
+function selectCBTOpt(idx) { CBT.responses[`${CBT.activeSecs[CBT.secIdx].key}_${CBT.qIdx}`] = idx; renderCBTQuestion(); }
+function clearCurrAns() { const k = `${CBT.activeSecs[CBT.secIdx].key}_${CBT.qIdx}`; delete CBT.responses[k]; delete CBT.marked[k]; renderCBTQuestion(); }
 function jumpCBTQ(idx) { CBT.qIdx = idx; renderCBTQuestion(); }
-function saveAndNext() { delete CBT.marked[`${SEC_META[CBT.secIdx].key}_${CBT.qIdx}`]; nextCBTQ(); }
-function markAndNext() { CBT.marked[`${SEC_META[CBT.secIdx].key}_${CBT.qIdx}`] = true; nextCBTQ(); }
+function saveAndNext() { delete CBT.marked[`${CBT.activeSecs[CBT.secIdx].key}_${CBT.qIdx}`]; nextCBTQ(); }
+function markAndNext() { CBT.marked[`${CBT.activeSecs[CBT.secIdx].key}_${CBT.qIdx}`] = true; nextCBTQ(); }
 function nextCBTQ() {
-  const list = CBT.questions[SEC_META[CBT.secIdx].key] || [];
+  const list = CBT.questions[CBT.activeSecs[CBT.secIdx].key] || [];
   if (CBT.qIdx < list.length - 1) CBT.qIdx++;
-  else if (CBT.secIdx < SEC_META.length - 1) { CBT.secIdx++; CBT.qIdx = 0; renderCBTSecTabs(); }
+  else if (CBT.secIdx < CBT.activeSecs.length - 1) { CBT.secIdx++; CBT.qIdx = 0; renderCBTSecTabs(); }
   renderCBTQuestion();
 }
 function openSubmitModal() {
   let rows = '', totA = 0, totQ = 0;
-  SEC_META.forEach(s => {
+  CBT.activeSecs.forEach(s => {
     const len = (CBT.questions[s.key]||[]).length; let ans = 0;
     for (let i=0;i<len;i++) if (CBT.responses[`${s.key}_${i}`] !== undefined) ans++;
     totA += ans; totQ += len;
@@ -537,49 +685,97 @@ function openSubmitModal() {
 }
 async function finalSubmitCBT() {
   closeModal(); clearInterval(CBT_TIMER);
-  const res = await rpc('submitSundayExam', { rollNo: CBT.roll.RollNo, mockId: CBT.roll.MockId, responses: CBT.responses });
+  const lastRoll = CBT.roll.RollNo;
+  const lastPass = CBT.password;
+  const stuName = CBT.student.Name;
+  const stuPost = CBT.student.PostFolder;
+  const res = await rpc('submitSundayExam', { rollNo: lastRoll, mockId: CBT.roll.MockId, responses: CBT.responses });
   if (!res.ok) return alert(res.error);
   document.getElementById('cbtHall').classList.add('hidden');
-  document.getElementById('examDoneCard').innerHTML = `<h2>✅ परीक्षा सफलतापूर्वक एडमिन सर्वर पर जमा हो गई!</h2><div class="alert a-ok"><b>अभ्यर्थी:</b> ${CBT.student.Name} (${CBT.roll.RollNo})<br><b>पोस्ट:</b> ${CBT.student.PostFolder}<br><b>Attempt ID:</b> ${res.attemptId}<br>${res.message}</div><button class="btn btn-blue" onclick="showTab('home')">🏠 होम पर जाएँ</button>`;
-  document.getElementById('examDoneCard').classList.remove('hidden'); CBT = null;
+  const autoKeyBtn = res.autoKeyReady
+    ? `<button class="btn btn-green" onclick="openAutoAnswerKey('${lastRoll}','${lastPass}')">🔑 तुरंत उत्तर कुंजी, हल व आपत्ति देखें</button>`
+    : '';
+  document.getElementById('examDoneCard').innerHTML = `
+    <h2>✅ परीक्षा सफलतापूर्वक एडमिन सर्वर पर जमा हो गई!</h2>
+    <div class="alert a-ok">
+      <b>अभ्यर्थी:</b> ${stuName} (${lastRoll})<br>
+      <b>पोस्ट:</b> ${stuPost}<br>
+      <b>Attempt ID:</b> ${res.attemptId}<br>
+      ${res.message}
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      ${autoKeyBtn}
+      <button class="btn btn-blue" onclick="showTab('home')">🏠 होम पर जाएँ</button>
+    </div>`;
+  document.getElementById('examDoneCard').classList.remove('hidden');
+  CBT = null;
+}
+
+async function openAutoAnswerKey(roll, pass) {
+  if (PUBLIC_STATE) { PUBLIC_STATE.answerKeyPublished = true; applyLocks(); }
+  document.getElementById('ak_roll').value = roll;
+  document.getElementById('ak_pass').value = pass;
+  showTab('key');
+  await loadAnswerKey();
 }
 
 async function startDaily(subject) {
   const chosenDate = document.getElementById('dl_date').value || (PUBLIC_STATE ? PUBLIC_STATE.today : '');
   const bVal = document.getElementById('dl_bharti').value;
   const pVal = document.getElementById('dl_post').value;
-  showLoader(true, `[${pVal}] दिनांक ${chosenDate} के 25 प्रश्न लोड हो रहे हैं...`);
+  const regVal = document.getElementById('dl_reg').value.trim() || (LOCKED_STUDENT ? LOCKED_STUDENT.RegNo : '');
+  showLoader(true, `[${pVal}] दिनांक ${chosenDate} के प्रश्न लोड हो रहे हैं...`);
   try {
-    const res = await rpc('getDailyMiniTest', subject, chosenDate, bVal, pVal);
+    const res = await rpc('getDailyMiniTest', subject, chosenDate, bVal, pVal, regVal);
     if (!res.ok) return alert(res.error);
     const subName = SEC_META.find(s => s.key === subject)?.name || subject;
-    DAILY = { subject, subName, dateKey: res.dateKey, bharti: bVal, postFolder: pVal, questions: res.questions, qIdx: 0, responses: {}, secondsLeft: 30*60 };
+    DAILY = {
+      subject,
+      subName,
+      dateKey: res.dateKey,
+      bharti: bVal,
+      postFolder: pVal,
+      questions: res.questions,
+      qIdx: 0,
+      responses: {},
+      objections: {},
+      secondsLeft: 30 * 60
+    };
     document.getElementById('dailyMenuCard').classList.add('hidden');
     document.getElementById('dailyResultCard').classList.add('hidden');
     document.getElementById('dailyHall').classList.remove('hidden');
     document.getElementById('dlTitle').textContent = `⚡ ${pVal} — ${subName} (${res.dateKey})`;
+    document.getElementById('dlTimer').textContent = '30:00';
     renderDailyQ();
     clearInterval(DL_TIMER);
     DL_TIMER = setInterval(() => {
       DAILY.secondsLeft--;
-      const m = Math.floor(DAILY.secondsLeft/60), s = DAILY.secondsLeft%60;
+      const m = Math.floor(DAILY.secondsLeft / 60), s = DAILY.secondsLeft % 60;
       document.getElementById('dlTimer').textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
       if (DAILY.secondsLeft <= 0) { clearInterval(DL_TIMER); submitDaily(); }
     }, 1000);
   } catch (e) {}
 }
+
 function renderDailyQ() {
   const item = DAILY.questions[DAILY.qIdx], ch = DAILY.responses[DAILY.qIdx];
   document.getElementById('dlQBox').innerHTML = `<div style="font-weight:700;margin-bottom:8px;">प्रश्न ${DAILY.qIdx+1} / ${DAILY.questions.length}</div><div style="font-size:15px;font-weight:600;margin-bottom:12px;">${item.q}</div>${item.o.map((opt, idx) => `<div class="opt ${ch===idx?'selected':''}" onclick="DAILY.responses[${DAILY.qIdx}]=${idx};renderDailyQ();"><input type="radio" ${ch===idx?'checked':''} style="width:auto;"><span><b>(${idx+1})</b> ${opt}</span></div>`).join('')}`;
   document.getElementById('dlPalette').innerHTML = DAILY.questions.map((_, i) => `<button class="p-btn ${DAILY.responses[i]!==undefined?'p-ans':''} ${i===DAILY.qIdx?'p-curr':''}" onclick="DAILY.qIdx=${i};renderDailyQ();">${i+1}</button>`).join('');
 }
 function dlMove(d) { const n = DAILY.qIdx + d; if (n >= 0 && n < DAILY.questions.length) { DAILY.qIdx = n; renderDailyQ(); } }
+
 async function submitDaily() {
   clearInterval(DL_TIMER); let c = 0, w = 0;
-  DAILY.questions.forEach((q, i) => { if (DAILY.responses[i] !== undefined) { if (Number(DAILY.responses[i]) === Number(q.ans)) c++; else w++; } });
+  DAILY.questions.forEach((q, i) => {
+    if (q.bonus === true) c++;
+    else if (DAILY.responses[i] !== undefined) {
+      if (Number(DAILY.responses[i]) === Number(q.ans)) c++; else w++;
+    }
+  });
+  DAILY.summary = { correct: c, wrong: w };
   await rpc('submitDailyMiniTest', {
-    regNo: document.getElementById('dl_reg').value.trim(),
-    studentName: document.getElementById('dl_name').value.trim() || 'अभ्यर्थी',
+    regNo: document.getElementById('dl_reg').value.trim() || (LOCKED_STUDENT ? LOCKED_STUDENT.RegNo : ''),
+    studentName: document.getElementById('dl_name').value.trim() || (LOCKED_STUDENT ? LOCKED_STUDENT.Name : 'अभ्यर्थी'),
     dateKey: DAILY.dateKey,
     subject: DAILY.subject,
     bharti: DAILY.bharti,
@@ -587,26 +783,94 @@ async function submitDaily() {
     correct: c, wrong: w, score: c
   });
   document.getElementById('dailyHall').classList.add('hidden');
+  renderDailyResultUI();
+}
+
+function renderDailyResultUI() {
+  const c = DAILY.summary.correct, w = DAILY.summary.wrong;
   const reviewHtml = DAILY.questions.map((q, i) => {
     const ch = DAILY.responses[i], ok = ch !== undefined && Number(ch) === Number(q.ans);
-    return `<div style="border:1px solid var(--border);border-radius:8px;padding:10px;margin:8px 0;"><b>Q.${i+1}</b> ${q.q}<br><div style="margin-top:6px;">आपका उत्तर: <b>${ch!==undefined?q.o[ch]:'छोड़ा गया'}</b> | सही उत्तर: <b style="color:var(--green);">${q.o[q.ans]}</b> ${ch!==undefined?(ok?'✅':'❌'):'⚪'}</div><div class="sol-box"><b>📘 संपूर्ण हल:</b> ${q.sol || 'आधिकारिक उत्तर विकल्प '+(Number(q.ans)+1)+' है।'}</div></div>`;
+    const objDone = DAILY.objections[i];
+    const objHtml = objDone
+      ? `<div style="margin-top:6px;"><span class="badge b-info">✅ आपत्ति दर्ज (${objDone})</span></div>`
+      : `<button class="btn btn-amber btn-sm no-print" style="margin-top:6px;" onclick="openDailyObjModal(${i})">⚠️ इस प्रश्न पर आपत्ति दर्ज करें</button>`;
+    return `<div style="border:1px solid var(--border);border-radius:8px;padding:10px;margin:8px 0;"><b>Q.${i+1}</b> ${q.q}<br><div style="margin-top:6px;">आपका उत्तर: <b>${ch!==undefined?q.o[ch]:'छोड़ा गया'}</b> | सही उत्तर: <b style="color:var(--green);">${q.o[q.ans]}</b> ${q.bonus?'🎁 (बोनस)':(ch!==undefined?(ok?'✅':'❌'):'⚪')}</div><div class="sol-box"><b>📘 संपूर्ण हल:</b> ${q.sol || 'आधिकारिक उत्तर विकल्प '+(Number(q.ans)+1)+' है।'}</div>${objHtml}</div>`;
   }).join('');
-  document.getElementById('dailyResultCard').innerHTML = `<h2>⚡ परिणाम — ${DAILY.postFolder} (${DAILY.subName} • ${DAILY.dateKey})</h2><div class="grid g3"><div class="stat"><b>${c} / ${DAILY.questions.length}</b><span>सही</span></div><div class="stat"><b>${w}</b><span>गलत</span></div><div class="stat"><b>${DAILY.questions.length-c-w}</b><span>छोड़े गए</span></div></div><button class="btn btn-blue" style="margin:10px 0;" onclick="backToDailyMenu()">⬅ अन्य विषय या तारीख का टेस्ट दें</button>${reviewHtml}`;
+  document.getElementById('dailyResultCard').innerHTML = `<h2>⚡ परिणाम व उत्तर कुंजी — ${DAILY.postFolder} (${DAILY.subName} • ${DAILY.dateKey})</h2><div class="grid g3"><div class="stat"><b>${c} / ${DAILY.questions.length}</b><span>सही</span></div><div class="stat"><b>${w}</b><span>गलत</span></div><div class="stat"><b>${DAILY.questions.length-c-w}</b><span>छोड़े गए</span></div></div><button class="btn btn-blue no-print" style="margin:10px 0;" onclick="backToDailyMenu()">⬅ अन्य विषय या तारीख का टेस्ट दें</button>${reviewHtml}`;
   document.getElementById('dailyResultCard').classList.remove('hidden');
 }
+
+function openDailyObjModal(qIdx) {
+  const item = DAILY.questions[qIdx];
+  openModal(`
+    <h3>⚠️ मिनी मॉक प्रश्न आपत्ति (${DAILY.subName} — Q.${qIdx+1})</h3>
+    <div class="alert a-info">${item.q}<br><b>आधिकारिक उत्तर:</b> विकल्प ${Number(item.ans)+1} (${item.o[item.ans]})</div>
+    <label>आपत्ति का प्रकार</label>
+    <select id="dob_nat">
+      <option>उत्तर कुंजी में उत्तर गलत है</option>
+      <option>प्रश्न गलत / अस्पष्ट है</option>
+      <option>एक से अधिक विकल्प सही हैं</option>
+      <option>सभी विकल्प गलत हैं</option>
+      <option>टाइपिंग / अनुवाद त्रुटि</option>
+    </select>
+    <label>आपके अनुसार सही विकल्प</label>
+    <select id="dob_claim">
+      <option value="0">विकल्प 1 (${item.o[0]})</option>
+      <option value="1">विकल्प 2 (${item.o[1]})</option>
+      <option value="2">विकल्प 3 (${item.o[2]})</option>
+      <option value="3">विकल्प 4 (${item.o[3]})</option>
+      <option value="BONUS">प्रश्न रद्द करें (+1 बोनस अंक)</option>
+    </select>
+    <label>कारण व प्रमाण / संदर्भ *</label>
+    <textarea id="dob_rem" rows="3" placeholder="पुस्तक संदर्भ या हल लिखें..."></textarea>
+    <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end;">
+      <button class="btn btn-outline" onclick="closeModal()">रद्द करें</button>
+      <button class="btn btn-amber" onclick="submitDailyObj(${qIdx})">✅ आपत्ति सबमिट करें</button>
+    </div>
+  `);
+}
+
+async function submitDailyObj(qIdx) {
+  const rem = document.getElementById('dob_rem').value.trim();
+  if (!rem) return alert('कृपया आपत्ति का कारण/प्रमाण लिखें।');
+  const item = DAILY.questions[qIdx];
+  const regNo = document.getElementById('dl_reg').value.trim() || (LOCKED_STUDENT ? LOCKED_STUDENT.RegNo : 'GUEST');
+  const stuName = document.getElementById('dl_name').value.trim() || (LOCKED_STUDENT ? LOCKED_STUDENT.Name : 'अभ्यर्थी');
+  const mockKey = `DAILY|${DAILY.dateKey}|${DAILY.bharti}|${DAILY.postFolder}`;
+  const res = await rpc('raiseObjection', {
+    mockId: mockKey,
+    rollNo: regNo,
+    regNo: regNo,
+    studentName: stuName,
+    section: DAILY.subject,
+    qIndex: qIdx,
+    officialAns: item.ans,
+    claimedAns: document.getElementById('dob_claim').value,
+    nature: document.getElementById('dob_nat').value,
+    remarks: rem
+  });
+  if (!res.ok) return alert(res.error);
+  closeModal();
+  DAILY.objections[qIdx] = res.objId + (res.note || '');
+  alert('✅ मिनी मॉक आपत्ति दर्ज हो गई! ID: ' + res.objId + (res.note || ''));
+  renderDailyResultUI();
+}
+
 async function backToDailyMenu() {
   document.getElementById('dailyResultCard').classList.add('hidden');
   document.getElementById('dailyMenuCard').classList.remove('hidden');
-  await refreshDailyArchiveForSelection();
+  if (LOCKED_STUDENT) await lockStudentToOwnBharti(LOCKED_STUDENT.RegNo, true);
+  else await refreshDailyArchiveForSelection();
 }
 
 async function loadAnswerKey() {
   const roll = document.getElementById('ak_roll').value.trim(), pass = document.getElementById('ak_pass').value.trim();
-  if (!roll || !pass) return alert('रोल नंबर व पासवर्ड दर्ज करें।');
+  if (!roll || !pass) return alert('रोल/पंजीकरण नंबर व पासवर्ड दर्ज करें।');
   const res = await rpc('fetchAnswerKeyAndResponse', roll, pass);
   if (!res.ok) return alert(res.error);
   LAST_KEY_DATA = res; renderAnswerKeyUI();
 }
+
 function renderAnswerKeyUI() {
   const d = LAST_KEY_DATA, att = d.attempt, objMap = {};
   d.myObjections.forEach(o => objMap[`${o.Section}_${o.QIndex}`] = o);
@@ -616,7 +880,8 @@ function renderAnswerKeyUI() {
   }
   SEC_META.forEach(sec => {
     const list = d.questions[sec.key] || [];
-    html += `<div class="card"><h2>📚 ${sec.name}</h2>`;
+    if (!list.length) return;
+    html += `<div class="card"><h2>📚 ${sec.name} (${list.length} प्रश्न)</h2>`;
     list.forEach((item, idx) => {
       const k = `${sec.key}_${idx}`, ch = att.Responses[k], existingObj = objMap[k];
       const statusBadge = item.bonus === true ? '<span class="badge b-warn">🎁 बोनस (+1)</span>'
@@ -629,10 +894,12 @@ function renderAnswerKeyUI() {
   });
   const el = document.getElementById('keyContent'); el.innerHTML = html; el.classList.remove('hidden');
 }
+
 function openObjModal(sec, qIdx) {
   const item = LAST_KEY_DATA.questions[sec][qIdx];
   openModal(`<h3>⚠️ प्रश्न आपत्ति (${sec.toUpperCase()} — Q.${qIdx+1})</h3><div class="alert a-info">${item.q}<br><b>आधिकारिक उत्तर:</b> विकल्प ${Number(item.ans)+1} (${item.o[item.ans]})</div><label>आपत्ति का प्रकार</label><select id="ob_nat"><option>उत्तर कुंजी में उत्तर गलत है</option><option>प्रश्न गलत / अस्पष्ट है</option><option>एक से अधिक विकल्प सही हैं</option><option>सभी विकल्प गलत हैं</option><option>टाइपिंग / अनुवाद त्रुटि</option></select><label>आपके अनुसार सही विकल्प</label><select id="ob_claim"><option value="0">विकल्प 1 (${item.o[0]})</option><option value="1">विकल्प 2 (${item.o[1]})</option><option value="2">विकल्प 3 (${item.o[2]})</option><option value="3">विकल्प 4 (${item.o[3]})</option><option value="BONUS">प्रश्न रद्द करें (+1 बोनस अंक)</option></select><label>कारण व प्रमाण / संदर्भ *</label><textarea id="ob_rem" rows="3" placeholder="पुस्तक संदर्भ या हल लिखें..."></textarea><div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end;"><button class="btn btn-outline" onclick="closeModal()">रद्द करें</button><button class="btn btn-amber" onclick="submitObj('${sec}',${qIdx})">✅ आपत्ति सबमिट करें</button></div>`);
 }
+
 async function submitObj(sec, qIdx) {
   const rem = document.getElementById('ob_rem').value.trim();
   if (!rem) return alert('कृपया आपत्ति का कारण/प्रमाण लिखें।');
@@ -683,14 +950,14 @@ function renderAdminAll() {
 
   if (document.getElementById('adBlueprintTable')) {
     document.getElementById('adBlueprintTable').innerHTML = (d.blueprints && d.blueprints.length)
-      ? `<table><tr><th>भर्ती / पोस्ट</th><th>PDF फाइल</th><th>अपडेट समय</th><th>AI लेवल सारांश</th></tr>${d.blueprints.map(bp => `<tr><td><b>${bp.PostFolder}</b><br><small>${bp.Bharti}</small></td><td>${bp.FileName}</td><td>${bp.UpdatedAt}</td><td style="font-size:12px;">${String(bp.LevelAnalysis||'').slice(0,180)}...</td></tr>`).join('')}</table>`
+      ? `<table><tr><th>भर्ती / पोस्ट</th><th>PDF फाइल</th><th>अपडेट समय</th><th>AI पैटर्न व लेवल सारांश</th></tr>${d.blueprints.map(bp => `<tr><td><b>${bp.PostFolder}</b><br><small>${bp.Bharti}</small></td><td>${bp.FileName}</td><td>${bp.UpdatedAt}</td><td style="font-size:12px;">${String(bp.LevelAnalysis||'').slice(0,220)}...</td></tr>`).join('')}</table>`
       : '<div class="alert a-info" style="margin-top:8px;">अभी कोई सैंपल PDF अपलोड नहीं किया गया है।</div>';
   }
 
   document.getElementById('st_reg').value = s.registrationOpen || 'true';
   document.getElementById('st_admit').value = s.admitCardReleased || 'false';
-  document.getElementById('st_key').value = s.answerKeyPublished || 'false';
-  document.getElementById('st_obj').value = s.objectionWindowOpen || 'false';
+  document.getElementById('st_key').value = (s.answerKeyPublished === 'true' || s.autoAnswerKey !== 'false') ? 'true' : 'false';
+  document.getElementById('st_obj').value = s.objectionWindowOpen === 'false' ? 'false' : 'true';
   document.getElementById('st_res').value = s.resultPublished || 'false';
   document.getElementById('st_test').value = 'true';
   document.getElementById('st_url').value = s.portalUrl || 'https://rahul7830-stack.github.io/exam2026/';
@@ -710,7 +977,7 @@ function renderAdminAll() {
   document.getElementById('adMockList').innerHTML = `<h4>सर्वर पर सेव्ड फुल मॉक (${d.mocks.length})</h4><table><tr><th>Mock ID</th><th>भर्ती / पोस्ट</th><th>शीर्षक</th><th>तिथि</th></tr>${d.mocks.map(m => `<tr><td><b>${m.MockId}</b></td><td>${m.PostFolder||m.Bharti||'-'}</td><td>${m.Title}</td><td>${m.ExamDate}</td></tr>`).join('')}</table>`;
 
   document.getElementById('adObjTable').innerHTML = d.objections.length
-    ? `<table><tr><th>Obj ID</th><th>छात्र / रोल</th><th>प्रश्न</th><th>दावा व प्रमाण</th><th>स्थिति</th><th>कार्रवाई</th></tr>${d.objections.map(o => `<tr><td><b>${o.ObjId}</b></td><td>${o.StudentName}<br><small>${o.RollNo}</small></td><td>${o.MockId} | ${o.Section.toUpperCase()} Q.${Number(o.QIndex)+1}</td><td><b>${o.Nature}</b><br>दावा: ${o.ClaimedAns==='BONUS'?'+1 बोनस':'विकल्प '+(Number(o.ClaimedAns)+1)}<br><small>${o.Remarks}</small></td><td><span class="badge b-info">${o.Status}</span><br><small>${o.AdminRemark||''}</small></td><td style="display:flex;flex-wrap:wrap;gap:4px;"><button class="btn btn-blue btn-sm" onclick="aiReviewObj('${o.ObjId}')">🤖 AI जाँच</button><button class="btn btn-green btn-sm" onclick="adminActObj('${o.ObjId}','CHANGE_KEY')">उत्तर बदलें</button><button class="btn btn-purple btn-sm" onclick="adminActObj('${o.ObjId}','BONUS')">+1 बोनस</button><button class="btn btn-red btn-sm" onclick="adminActObj('${o.ObjId}','REJECT')">अस्वीकार</button></td></tr>`).join('')}</table>`
+    ? `<table><tr><th>Obj ID</th><th>छात्र / रोल</th><th>टेस्ट व प्रश्न</th><th>दावा व प्रमाण</th><th>स्थिति</th><th>कार्रवाई</th></tr>${d.objections.map(o => `<tr><td><b>${o.ObjId}</b></td><td>${o.StudentName}<br><small>${o.RollNo}</small></td><td>${o.MockId.indexOf('DAILY|')===0?'<span class="badge b-purp">दैनिक मिनी</span><br>':''}${o.MockId} | ${o.Section.toUpperCase()} Q.${Number(o.QIndex)+1}</td><td><b>${o.Nature}</b><br>दावा: ${o.ClaimedAns==='BONUS'?'+1 बोनस':'विकल्प '+(Number(o.ClaimedAns)+1)}<br><small>${o.Remarks}</small></td><td><span class="badge b-info">${o.Status}</span><br><small>${o.AdminRemark||''}</small></td><td style="display:flex;flex-wrap:wrap;gap:4px;"><button class="btn btn-blue btn-sm" onclick="aiReviewObj('${o.ObjId}')">🤖 AI जाँच</button><button class="btn btn-green btn-sm" onclick="adminActObj('${o.ObjId}','CHANGE_KEY')">उत्तर बदलें</button><button class="btn btn-purple btn-sm" onclick="adminActObj('${o.ObjId}','BONUS')">+1 बोनस</button><button class="btn btn-red btn-sm" onclick="adminActObj('${o.ObjId}','REJECT')">अस्वीकार</button></td></tr>`).join('')}</table>`
     : '<div class="alert a-info">अभी कोई प्रश्न आपत्ति प्राप्त नहीं हुई है।</div>';
 }
 
@@ -720,7 +987,7 @@ function uploadSamplePdf() {
   if (!file) return alert('कृपया पहले कोई PDF फाइल चुनें।');
   const b = document.getElementById('pdf_bharti').value;
   const p = document.getElementById('pdf_post').value;
-  showLoader(true, `[${p}] के सैंपल PDF का AI स्तर विश्लेषण हो रहा है... कृपया 30–60 सेकंड प्रतीक्षा करें।`);
+  showLoader(true, `[${p}] के सैंपल PDF का AI पैटर्न व स्तर विश्लेषण हो रहा है... कृपया 30–60 सेकंड प्रतीक्षा करें।`);
   const reader = new FileReader();
   reader.onload = async function(ev) {
     try {
@@ -760,20 +1027,42 @@ async function saveAISettings() {
 }
 async function runDailyAI(force) {
   const b = document.getElementById('ai_bharti').value, p = document.getElementById('ai_post').value;
-  showLoader(true, `[${p}] के 4 विषयों के नए प्रश्न तैयार हो रहे हैं... कृपया 30–60 सेकंड प्रतीक्षा करें।`);
+  showLoader(true, `[${p}] के पैटर्न अनुसार नए दैनिक मिनी-मॉक तैयार हो रहे हैं... कृपया 30–60 सेकंड प्रतीक्षा करें।`);
   try { const res = await rpc('adminGenerateDailyNow', ADMIN_PASS, force, b, p); alert(res.ok ? '✅ '+res.message : '❌ '+res.error); refreshAdmin(); } catch (e) {}
 }
 async function runSundayAI() {
   const dt = document.getElementById('ai_sun_date').value || PUBLIC_STATE.nextSunday;
   const b = document.getElementById('ai_bharti').value, p = document.getElementById('ai_post').value;
-  showLoader(true, `[${p}] का नया फुल मॉक तैयार हो रहा है... 45–90 सेकंड प्रतीक्षा करें।`);
+  showLoader(true, `[${p}] के PDF पैटर्न अनुसार नया फुल मॉक तैयार हो रहा है... 45–90 सेकंड प्रतीक्षा करें।`);
   try { const res = await rpc('adminGenerateSundayNow', ADMIN_PASS, dt, b, p); alert(res.ok ? '✅ '+res.message : '❌ '+res.error); refreshAdmin(); } catch (e) {}
 }
 async function aiReviewObj(objId) { const res = await rpc('adminAIReviewObjection', ADMIN_PASS, objId); alert(res.ok ? '✅ AI निर्णय लागू: '+res.status : '❌ '+res.error); refreshAdmin(); }
 async function saveAdminSettings() {
-  const u = { registrationOpen: document.getElementById('st_reg').value, admitCardReleased: document.getElementById('st_admit').value, answerKeyPublished: document.getElementById('st_key').value, objectionWindowOpen: document.getElementById('st_obj').value, resultPublished: document.getElementById('st_res').value, testingMode: 'true', portalUrl: document.getElementById('st_url').value.trim(), adminPassword: document.getElementById('st_pass').value.trim() || 'admin123', cutoff_UR: document.getElementById('c_UR').value, cutoff_OBC: document.getElementById('c_OBC').value, cutoff_EWS: document.getElementById('c_EWS').value, cutoff_SC: document.getElementById('c_SC').value, cutoff_ST: document.getElementById('c_ST').value };
+  const keyVal = document.getElementById('st_key').value;
+  const u = {
+    registrationOpen: document.getElementById('st_reg').value,
+    admitCardReleased: document.getElementById('st_admit').value,
+    answerKeyPublished: keyVal,
+    autoAnswerKey: keyVal,
+    objectionWindowOpen: document.getElementById('st_obj').value,
+    resultPublished: document.getElementById('st_res').value,
+    testingMode: 'true',
+    portalUrl: document.getElementById('st_url').value.trim(),
+    adminPassword: document.getElementById('st_pass').value.trim() || 'admin123',
+    cutoff_UR: document.getElementById('c_UR').value,
+    cutoff_OBC: document.getElementById('c_OBC').value,
+    cutoff_EWS: document.getElementById('c_EWS').value,
+    cutoff_SC: document.getElementById('c_SC').value,
+    cutoff_ST: document.getElementById('c_ST').value
+  };
   const res = await rpc('adminSaveSettings', ADMIN_PASS, u);
-  if (res.ok) { ADMIN_PASS = u.adminPassword; alert('✅ सेटिंग्स सेव हो गईं!'); PUBLIC_STATE = await rpc('getPublicState'); PUBLIC_STATE._allMocks = (PUBLIC_STATE.savedMocks || []).slice(); renderHome(); applyLocks(); }
+  if (res.ok) {
+    ADMIN_PASS = u.adminPassword;
+    alert('✅ सेटिंग्स सेव हो गईं!');
+    PUBLIC_STATE = await rpc('getPublicState');
+    PUBLIC_STATE._allMocks = (PUBLIC_STATE.savedMocks || []).slice();
+    renderHome(); applyLocks();
+  }
 }
 async function saveEmailSettings() {
   const res = await rpc('adminSaveSettings', ADMIN_PASS, { emailEnabled: document.getElementById('em_on').value, dailyAutoSend: document.getElementById('em_daily').value, senderName: document.getElementById('em_sender').value.trim() || 'Pariksha Setu' });
