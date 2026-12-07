@@ -676,6 +676,12 @@ function renderAdminAll() {
     ? `<table><tr><th>तिथि</th><th>भर्ती / पोस्ट</th><th>विषय</th><th>तैयार समय</th></tr>${d.dailyBanks.map(b => `<tr><td><b>${b.DateKey}</b></td><td>${b.PostFolder||b.Bharti||'-'}</td><td>${b.Subject.toUpperCase()}</td><td>${b.CreatedAt}</td></tr>`).join('')}</table>`
     : '<div class="alert a-info">अभी कोई दैनिक मिनी-मॉक बैंक नहीं बना है।</div>';
 
+  if (document.getElementById('adBlueprintTable')) {
+    document.getElementById('adBlueprintTable').innerHTML = (d.blueprints && d.blueprints.length)
+      ? `<table><tr><th>भर्ती / पोस्ट</th><th>PDF फाइल</th><th>अपडेट समय</th><th>AI लेवल सारांश</th></tr>${d.blueprints.map(bp => `<tr><td><b>${bp.PostFolder}</b><br><small>${bp.Bharti}</small></td><td>${bp.FileName}</td><td>${bp.UpdatedAt}</td><td style="font-size:12px;">${String(bp.LevelAnalysis||'').slice(0,180)}...</td></tr>`).join('')}</table>`
+      : '<div class="alert a-info" style="margin-top:8px;">अभी कोई सैंपल PDF अपलोड नहीं किया गया है।</div>';
+  }
+
   document.getElementById('st_reg').value = s.registrationOpen || 'true';
   document.getElementById('st_admit').value = s.admitCardReleased || 'false';
   document.getElementById('st_key').value = s.answerKeyPublished || 'false';
@@ -703,6 +709,26 @@ function renderAdminAll() {
     : '<div class="alert a-info">अभी कोई प्रश्न आपत्ति प्राप्त नहीं हुई है।</div>';
 }
 
+function uploadSamplePdf() {
+  const fileInput = document.getElementById('pdf_file');
+  const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+  if (!file) return alert('कृपया पहले कोई PDF फाइल चुनें।');
+  const b = document.getElementById('pdf_bharti').value;
+  const p = document.getElementById('pdf_post').value;
+  showLoader(true, `[${p}] के सैंपल PDF का AI स्तर विश्लेषण हो रहा है... कृपया 30–60 सेकंड प्रतीक्षा करें।`);
+  const reader = new FileReader();
+  reader.onload = async function(ev) {
+    try {
+      const res = await rpc('adminUploadSamplePdf', ADMIN_PASS, b, p, file.name, ev.target.result);
+      alert(res.ok ? '✅ ' + res.message : '❌ ' + res.error);
+      if (res.ok) { fileInput.value = ''; refreshAdmin(); }
+    } catch (e) {}
+  };
+  reader.readAsDataURL(file);
+}
+```[cite: 2]
+
+इसे कमिट करने के बाद 1–2 मिनट में `Ctrl + Shift + R` करके चेक कर लें—Admin Panel के **🤖 AI ऑटो-प्रश्न** टैब में सैंपल PDF अपलोड और तेज़ स्पीड दोनों काम करने लगेंगे।
 function renderAdminStudents() {
   const d = ADMIN_DATA, q = (document.getElementById('adSearch').value||'').toLowerCase(), bFilt = document.getElementById('adFilterBharti').value, cat = document.getElementById('adFilterCat').value, ex = document.getElementById('adFilterExam').value;
   const attMap = {}, rollMap = {};
