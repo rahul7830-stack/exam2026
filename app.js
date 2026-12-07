@@ -1626,3 +1626,125 @@ onPortalReadyCustom = function() {
     }
   }
 };
+// =========================================================================
+// SYLLABUS-BASED MINI MOCK QUESTION COUNT & TIME UI FIX (Paste at Bottom)
+// =========================================================================
+
+function updateDynamicHeadersFromSyllabus_() {
+  const navDailyBtn = document.querySelector('#mainNav button[data-tab="daily"]');
+  if (navDailyBtn) navDailyBtn.textContent = '⚡ दैनिक मिनी मॉक';
+
+  const dlB = document.getElementById('dl_bharti') ? document.getElementById('dl_bharti').value : '';
+  const dlP = document.getElementById('dl_post') ? document.getElementById('dl_post').value : '';
+  const dlPat = (typeof getPatternForSel_ === 'function') ? getPatternForSel_(dlB, dlP) : null;
+  const dlH2 = document.querySelector('#dailyMenuCard h2');
+  if (dlH2) {
+    dlH2.textContent = dlPat
+      ? `⚡ दैनिक मिनी मॉक टेस्ट — ${dlP} (सिलेबस: ${dlPat.totalQuestions}Q / ${dlPat.durationMinutes}m अनुसार)`
+      : '⚡ दैनिक मिनी मॉक टेस्ट (भर्ती व पोस्ट के सिलेबस अनुसार • Date-Wise सेव्ड)';
+  }
+
+  const exB = document.getElementById('ex_bharti') ? document.getElementById('ex_bharti').value : '';
+  const exP = document.getElementById('ex_post') ? document.getElementById('ex_post').value : '';
+  const exPat = (typeof getPatternForSel_ === 'function') ? getPatternForSel_(exB, exP) : null;
+  const exH2 = document.querySelector('#examLoginCard h2');
+  if (exH2) {
+    exH2.textContent = exPat
+      ? `💻 ऑनलाइन फुल CBT परीक्षा हॉल — ${exP} (${exPat.totalQuestions} प्रश्न • ${exPat.durationMinutes} मिनट)`
+      : '💻 ऑनलाइन फुल CBT परीक्षा हॉल (सिलेबस के अनुसार प्रश्न व समय)';
+  }
+}
+
+renderDailySubjectCards = function() {
+  updateDynamicHeadersFromSyllabus_();
+  const today = (PUBLIC_STATE && PUBLIC_STATE.today) ? PUBLIC_STATE.today : '';
+  const savedDates = (PUBLIC_STATE && PUBLIC_STATE.savedDailyDates) ? PUBLIC_STATE.savedDailyDates : [];
+  const selDate = document.getElementById('dl_date') ? (document.getElementById('dl_date').value || today) : today;
+  const selBharti = document.getElementById('dl_bharti') ? document.getElementById('dl_bharti').value : '';
+  const selPost = document.getElementById('dl_post') ? (document.getElementById('dl_post').value || '') : '';
+  const pat = (typeof getPatternForSel_ === 'function') ? getPatternForSel_(selBharti, selPost) : null;
+
+  const dateMap = {};
+  savedDates.forEach(d => { dateMap[d.dateKey] = d.subjects || []; });
+  const availSubs = dateMap[selDate] || [];
+
+  const chipDates = [];
+  if (today) chipDates.push(today);
+  savedDates.slice(0, 12).forEach(d => {
+    if (d.dateKey && chipDates.indexOf(d.dateKey) === -1) chipDates.push(d.dateKey);
+  });
+
+  let headerNote = '';
+  if (LOCKED_STUDENT) {
+    headerNote += `<div class="alert a-ok" style="margin-bottom:8px;">🔒 <b>${LOCKED_STUDENT.Name} (${LOCKED_STUDENT.RegNo})</b> — केवल आपकी पोस्ट <b>(${LOCKED_STUDENT.PostFolder})</b> के दैनिक मिनी मॉक दिख रहे हैं। <button type="button" class="btn btn-outline btn-sm" style="margin-left:6px;" onclick="unlockStudentFilter()">🔄 अन्य छात्र बदलें</button></div>`;
+  }
+  if (pat && pat.subjectMiniCounts) {
+    const parts = SEC_META
+      .filter(s => Number(pat.subjectMiniCounts[s.key] || 0) > 0)
+      .map(s => `${s.key.toUpperCase()}: <b>${pat.subjectMiniCounts[s.key]}Q / ${pat.subjectMiniMinutes[s.key]}m</b>`);
+    headerNote += `<div class="alert a-info" style="margin-bottom:8px;">📘 <b>सिलेबस पैटर्न (${selPost}):</b> ${parts.join(' • ')}</div>`;
+  }
+
+  const chipBox = document.getElementById('dailyDateQuickChips');
+  if (chipBox) {
+    chipBox.innerHTML = headerNote + (chipDates.length > 1
+      ? `<div style="font-size:12px;color:var(--gray);margin-bottom:4px;"><b>सेव्ड तारीखें (${selPost}):</b></div>` +
+        chipDates.map(dt =>
+          `<button type="button" class="archive-chip ${dt===selDate?'active':''}" onclick="pickDailyDate('${dt}')">📅 ${dt}${dt===today?' (आज)':''}</button>`
+        ).join('')
+      : '');
+  }
+
+  const isToday = selDate === today;
+  const visibleSecs = SEC_META.filter(sec => {
+    if (pat && pat.subjectMiniCounts) {
+      return Number(pat.subjectMiniCounts[sec.key] || 0) > 0;
+    }
+    return true;
+  });
+
+  const cardBox = document.getElementById('dailySubjectCards');
+  if (cardBox) {
+    cardBox.innerHTML = visibleSecs.map(sec => {
+      const hasSaved = availSubs.indexOf(sec.key) !== -1;
+      const canStart = hasSaved || isToday;
+      const qCnt = (pat && pat.subjectMiniCounts && pat.subjectMiniCounts[sec.key]) ? pat.subjectMiniCounts[sec.key] : 25;
+      const tMin = (pat && pat.subjectMiniMinutes && pat.subjectMiniMinutes[sec.key]) ? pat.subjectMiniMinutes[sec.key] : 30;
+      const statusBadge = hasSaved
+        ? '<span class="badge b-on">✅ सेव्ड उपलब्ध</span>'
+        : (isToday ? '<span class="badge b-info">⚡ आज का टेस्ट</span>' : '<span class="badge b-off">सेव्ड नहीं</span>');
+      return `
+        <div class="stat">
+          <b>${sec.name}</b>
+          <span>${selPost} • ${selDate} • <b>${qCnt} प्रश्न • ${tMin} मिनट</b></span>
+          <div style="margin:6px 0;">${statusBadge}</div>
+          <button class="btn btn-blue btn-sm" ${canStart ? '' : 'disabled'} onclick="startDaily('${sec.key}')">
+            ${hasSaved ? '🚀 सेव्ड टेस्ट शुरू करें' : (isToday ? '🚀 शुरू करें' : 'उपलब्ध नहीं')}
+          </button>
+        </div>`;
+    }).join('');
+  }
+};
+
+const _prev_startDaily_sylFix = startDaily;
+startDaily = async function(subject) {
+  await _prev_startDaily_sylFix(subject);
+  if (DAILY && DAILY.questions) {
+    const palBox = document.getElementById('dlPalette');
+    const palTitle = palBox && palBox.previousElementSibling;
+    if (palTitle) palTitle.textContent = `प्रश्न (1–${DAILY.questions.length})`;
+  }
+};
+
+const _prev_reloadFilteredArchiveForExam_sylFix = reloadFilteredArchiveForExam;
+reloadFilteredArchiveForExam = function() {
+  _prev_reloadFilteredArchiveForExam_sylFix();
+  updateDynamicHeadersFromSyllabus_();
+};
+
+const _prev_onPortalReadyCustom_sylFix = (typeof onPortalReadyCustom === 'function') ? onPortalReadyCustom : null;
+onPortalReadyCustom = function() {
+  if (_prev_onPortalReadyCustom_sylFix) _prev_onPortalReadyCustom_sylFix();
+  updateDynamicHeadersFromSyllabus_();
+  renderDailySubjectCards();
+};
