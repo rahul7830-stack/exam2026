@@ -157,6 +157,7 @@ async function initPortal() {
   populatePostSelect(document.getElementById('dl_post'), 'DEFENCE', false);
   populatePostSelect(document.getElementById('ai_post'), 'DEFENCE', false);
   populatePostSelect(document.getElementById('mk_post'), 'DEFENCE', false);
+  populatePostSelect(document.getElementById('pdf_post'), 'DEFENCE', false);
 
   try {
     PUBLIC_STATE = await rpc('getPublicState');
