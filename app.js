@@ -1486,3 +1486,125 @@ async function deleteDailyMockByIdx(idx) {
     refreshAdmin();
   }
 }
+// =========================================================================
+// DELETE CUSTOM BHARTI/POST & SYLLABUS/SAMPLE PDF EXTENSION (Paste at Bottom)
+// =========================================================================
+
+if (typeof syncBhartiConfigUI_ === 'function') {
+  const _prev_syncBhartiConfigUI_del2 = syncBhartiConfigUI_;
+  syncBhartiConfigUI_ = function(bhartiCfg) {
+    if (bhartiCfg && typeof bhartiCfg === 'object') {
+      Object.keys(BHARTI_LABELS).forEach(k => {
+        if (!bhartiCfg[k]) {
+          delete BHARTI_LABELS[k];
+          delete BHARTI_POSTS[k];
+        }
+      });
+    }
+    _prev_syncBhartiConfigUI_del2(bhartiCfg);
+  };
+}
+
+function ensureCustomBhartiListBox_() {
+  const sylTab = document.getElementById('adsub-syllabus');
+  if (!sylTab || document.getElementById('adCustomBhartiBox')) return;
+  const firstBox = sylTab.firstElementChild;
+  const box = document.createElement('div');
+  box.id = 'adCustomBhartiBox';
+  box.style.marginTop = '12px';
+  if (firstBox) firstBox.appendChild(box);
+  else sylTab.appendChild(box);
+}
+
+const _prev_renderAdminAll_del2 = renderAdminAll;
+renderAdminAll = function() {
+  _prev_renderAdminAll_del2();
+  if (!ADMIN_DATA) return;
+  const d = ADMIN_DATA;
+  const bps = d.blueprints || [];
+
+  const bpTbl = document.getElementById('adBlueprintTable');
+  if (bpTbl) {
+    bpTbl.innerHTML = bps.length
+      ? `<div class="tbl-wrap"><table><tr><th>भर्ती / पोस्ट</th><th>PDF फाइल</th><th>अपडेट समय</th><th>AI पैटर्न व लेवल सारांश</th><th>कार्रवाई</th></tr>${bps.map((bp, idx) => `<tr><td><b>${bp.PostFolder}</b><br><small>${BHARTI_LABELS[bp.Bharti]||bp.Bharti}</small></td><td>${bp.FileName}</td><td>${bp.UpdatedAt}</td><td style="font-size:12px;">${String(bp.LevelAnalysis||'').slice(0,180)}...</td><td><button class="btn btn-red btn-sm" onclick="deleteBlueprintByIdx(${idx})">🗑️ डिलीट</button></td></tr>`).join('')}</table></div>`
+      : '<div class="alert a-info" style="margin-top:8px;">अभी कोई सैंपल पेपर या सिलेबस PDF अपलोड नहीं किया गया है।</div>';
+  }
+
+  const sylTbl = document.getElementById('adSyllabusTable');
+  if (sylTbl) {
+    sylTbl.innerHTML = bps.length
+      ? `<div class="tbl-wrap"><table><tr><th>भर्ती / पोस्ट</th><th>फाइल</th><th>अपडेट</th><th>ऑटो पैटर्न (प्रश्न / समय)</th><th>कार्रवाई</th></tr>${bps.map((bp, idx) => `<tr><td><b>${bp.PostFolder}</b><br><small>${BHARTI_LABELS[bp.Bharti]||bp.Bharti}</small></td><td>${bp.FileName}</td><td>${bp.UpdatedAt}</td><td style="font-size:12px;">${String(bp.LevelAnalysis||'').slice(0,180)}...</td><td><button class="btn btn-red btn-sm" onclick="deleteBlueprintByIdx(${idx})">🗑️ डिलीट</button></td></tr>`).join('')}</table></div>`
+      : '<div class="alert a-info">अभी कोई सिलेबस / सैंपल PDF अपलोड नहीं हुआ है।</div>';
+  }
+
+  ensureCustomBhartiListBox_();
+  const cbBox = document.getElementById('adCustomBhartiBox');
+  if (cbBox) {
+    const items = d.customBhartiItems || [];
+    if (!items.length) {
+      cbBox.innerHTML = '<div class="alert a-info" style="margin:0;">अभी कोई नई कस्टम भर्ती या कस्टम पोस्ट नहीं जोड़ी गई है।</div>';
+    } else {
+      cbBox.innerHTML = `
+        <h4 style="margin:6px 0;color:var(--navy);">📋 जोड़ी गई कस्टम भर्तियाँ व पोस्ट</h4>
+        <div class="tbl-wrap">
+          <table>
+            <tr><th>भर्ती का नाम</th><th>जोड़ी गई कस्टम पोस्ट (डिलीट हेतु क्लिक करें)</th><th>भर्ती कार्रवाई</th></tr>
+            ${items.map((it, bIdx) => `
+              <tr>
+                <td><b>${it.label}</b> ${it.isCustomBharti ? '<span class="badge b-purp">कस्टम भर्ती</span>' : '<span class="badge b-info">मुख्य भर्ती</span>'}</td>
+                <td>${it.customPosts.map((p, pIdx) => `<span style="display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:3px 7px;margin:2px;"><b>${p}</b> <button type="button" class="btn btn-red btn-sm" style="padding:2px 6px;" onclick="deleteCustomPostByIdx(${bIdx},${pIdx})">✖</button></span>`).join('')}</td>
+                <td>${it.isCustomBharti ? `<button type="button" class="btn btn-red btn-sm" onclick="deleteCustomBhartiByIdx(${bIdx})">🗑️ पूरी भर्ती हटाएँ</button>` : '<small style="color:var(--gray);">केवल पोस्ट हटाएँ</small>'}</td>
+              </tr>
+            `).join('')}
+          </table>
+        </div>`;
+    }
+  }
+};
+
+async function deleteBlueprintByIdx(idx) {
+  const bp = ADMIN_DATA && ADMIN_DATA.blueprints ? ADMIN_DATA.blueprints[idx] : null;
+  if (!bp) return;
+  if (!confirm(`क्या आप "${bp.PostFolder}" की फाइल "${bp.FileName}" (सिलेबस / सैंपल पेपर) को स्थायी रूप से डिलीट करना चाहते हैं?`)) return;
+  const res = await rpc('adminDeleteBlueprint', ADMIN_PASS, bp.BlueprintKey, bp.Bharti, bp.PostFolder);
+  alert(res.ok ? '✅ ' + res.message : '❌ ' + res.error);
+  if (res.ok) {
+    PUBLIC_STATE = await rpc('getPublicState');
+    PUBLIC_STATE._allMocks = (PUBLIC_STATE.savedMocks || []).slice();
+    renderHome();
+    renderDailySubjectCards();
+    refreshAdmin();
+  }
+}
+
+async function deleteCustomPostByIdx(bIdx, pIdx) {
+  const it = ADMIN_DATA && ADMIN_DATA.customBhartiItems ? ADMIN_DATA.customBhartiItems[bIdx] : null;
+  if (!it) return;
+  const pName = it.customPosts[pIdx];
+  if (!pName) return;
+  if (!confirm(`क्या आप भर्ती "${it.label}" से कस्टम पोस्ट "${pName}" को डिलीट करना चाहते हैं?`)) return;
+  const res = await rpc('adminDeleteCustomBhartiOrPost', ADMIN_PASS, 'POST', it.bhartiId, pName);
+  alert(res.ok ? '✅ ' + res.message : '❌ ' + res.error);
+  if (res.ok) {
+    PUBLIC_STATE = await rpc('getPublicState');
+    PUBLIC_STATE._allMocks = (PUBLIC_STATE.savedMocks || []).slice();
+    if (typeof syncBhartiConfigUI_ === 'function') syncBhartiConfigUI_(PUBLIC_STATE.bhartiConfig);
+    renderHome();
+    refreshAdmin();
+  }
+}
+
+async function deleteCustomBhartiByIdx(bIdx) {
+  const it = ADMIN_DATA && ADMIN_DATA.customBhartiItems ? ADMIN_DATA.customBhartiItems[bIdx] : null;
+  if (!it) return;
+  if (!confirm(`क्या आप कस्टम भर्ती "${it.label}" और इसकी सभी पोस्ट को स्थायी रूप से डिलीट करना चाहते हैं?`)) return;
+  const res = await rpc('adminDeleteCustomBhartiOrPost', ADMIN_PASS, 'BHARTI', it.bhartiId, '');
+  alert(res.ok ? '✅ ' + res.message : '❌ ' + res.error);
+  if (res.ok) {
+    PUBLIC_STATE = await rpc('getPublicState');
+    PUBLIC_STATE._allMocks = (PUBLIC_STATE.savedMocks || []).slice();
+    if (typeof syncBhartiConfigUI_ === 'function') syncBhartiConfigUI_(PUBLIC_STATE.bhartiConfig);
+    renderHome();
+    refreshAdmin();
+  }
+}
