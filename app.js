@@ -1608,3 +1608,21 @@ async function deleteCustomBhartiByIdx(bIdx) {
     refreshAdmin();
   }
 }
+// =========================================================================
+// AUTO-FILL ADMIT CARD LINK FROM SATURDAY EMAIL (Paste at Bottom of app.js)
+// =========================================================================
+
+const _prev_onPortalReadyCustom_admitExt = (typeof onPortalReadyCustom === 'function') ? onPortalReadyCustom : null;
+onPortalReadyCustom = function() {
+  if (_prev_onPortalReadyCustom_admitExt) _prev_onPortalReadyCustom_admitExt();
+  if (INIT_PARAMS.tab === 'admit') {
+    showTab('admit');
+    const idVal = INIT_PARAMS.roll || INIT_PARAMS.reg || '';
+    const pwVal = INIT_PARAMS.pass || '';
+    if (document.getElementById('ad_id') && idVal) document.getElementById('ad_id').value = idVal;
+    if (document.getElementById('ad_pass') && pwVal) document.getElementById('ad_pass').value = pwVal;
+    if (idVal && pwVal && PUBLIC_STATE && PUBLIC_STATE.admitCardReleased) {
+      loadAdmitCard();
+    }
+  }
+};
