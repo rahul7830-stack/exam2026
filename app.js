@@ -726,9 +726,7 @@ function uploadSamplePdf() {
   };
   reader.readAsDataURL(file);
 }
-```[cite: 2]
 
-इसे कमिट करने के बाद 1–2 मिनट में `Ctrl + Shift + R` करके चेक कर लें—Admin Panel के **🤖 AI ऑटो-प्रश्न** टैब में सैंपल PDF अपलोड और तेज़ स्पीड दोनों काम करने लगेंगे।
 function renderAdminStudents() {
   const d = ADMIN_DATA, q = (document.getElementById('adSearch').value||'').toLowerCase(), bFilt = document.getElementById('adFilterBharti').value, cat = document.getElementById('adFilterCat').value, ex = document.getElementById('adFilterExam').value;
   const attMap = {}, rollMap = {};
