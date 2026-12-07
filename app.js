@@ -1748,3 +1748,96 @@ onPortalReadyCustom = function() {
   updateDynamicHeadersFromSyllabus_();
   renderDailySubjectCards();
 };
+// =========================================================================
+// ZERO-TIMEOUT FAST SUBJECT-BY-SUBJECT MOCK GENERATOR UI (Paste at Bottom)
+// =========================================================================
+
+function sleepMs_(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+runDailyAI = async function(force) {
+  const b = document.getElementById('ai_bharti').value;
+  const p = document.getElementById('ai_post').value;
+  showLoader(true, `[${p}] का सिलेबस पैटर्न जाँचा जा रहा है...`);
+  try {
+    const plan = await rpc('adminGetGenerationPlan', ADMIN_PASS, 'DAILY', '', b, p);
+    if (!plan.ok) {
+      alert('❌ ' + plan.error);
+      return;
+    }
+
+    const doneMsgs = [];
+    const errMsgs = [];
+    for (let i = 0; i < plan.subjects.length; i++) {
+      const sub = plan.subjects[i];
+      const cnt = plan.counts[sub] || 25;
+      showLoader(true, `[${p}] दैनिक मिनी-मॉक बन रहा है: ${sub.toUpperCase()} (${cnt}Q) — चरण ${i + 1}/${plan.subjects.length}...`);
+      try {
+        const res = await rpc('adminGenerateDailySingleSubject', ADMIN_PASS, !!force, b, p, sub);
+        if (res.ok) doneMsgs.push(res.message || `${sub.toUpperCase()}(${res.count}Q)`);
+        else errMsgs.push(`${sub.toUpperCase()}: ${res.error}`);
+      } catch (e) {
+        errMsgs.push(`${sub.toUpperCase()}: सर्वर त्रुटि`);
+      }
+      if (i < plan.subjects.length - 1) await sleepMs_(1500);
+    }
+
+    showLoader(false);
+    let summary = '';
+    if (doneMsgs.length) summary += `✅ तैयार विषय: ${doneMsgs.join(', ')}\n`;
+    if (errMsgs.length) summary += `⚠️ असफल विषय:\n${errMsgs.join('\n')}`;
+    alert(summary || 'प्रक्रिया पूर्ण हुई।');
+
+    PUBLIC_STATE = await rpc('getPublicState');
+    PUBLIC_STATE._allMocks = (PUBLIC_STATE.savedMocks || []).slice();
+    renderHome();
+    renderSavedDailyDates();
+    refreshAdmin();
+  } catch (e) {
+    showLoader(false);
+  }
+};
+
+runSundayAI = async function() {
+  const dt = document.getElementById('ai_sun_date').value || PUBLIC_STATE.nextSunday;
+  const b = document.getElementById('ai_bharti').value;
+  const p = document.getElementById('ai_post').value;
+  showLoader(true, `[${p}] के फुल मॉक की तैयारी शुरू हो रही है...`);
+  try {
+    const plan = await rpc('adminGetGenerationPlan', ADMIN_PASS, 'FULL', dt, b, p);
+    if (!plan.ok) {
+      alert('❌ ' + plan.error);
+      return;
+    }
+
+    const draftKey = 'D' + Date.now();
+    for (let i = 0; i < plan.subjects.length; i++) {
+      const sub = plan.subjects[i];
+      const cnt = plan.counts[sub] || 25;
+      showLoader(true, `[${p}] फुल मॉक बन रहा है: ${sub.toUpperCase()} (${cnt} प्रश्न) — चरण ${i + 1}/${plan.subjects.length}...`);
+      const res = await rpc('adminGenerateFullMockSingleSubject', ADMIN_PASS, dt, b, p, sub, draftKey);
+      if (!res.ok) {
+        showLoader(false);
+        alert(`❌ ${sub.toUpperCase()} बनाते समय त्रुटि: ${res.error}`);
+        return;
+      }
+      if (i < plan.subjects.length - 1) await sleepMs_(1500);
+    }
+
+    showLoader(true, `[${p}] का फुल मॉक सर्वर पर सेव और रोल नंबर जारी हो रहे हैं...`);
+    const fin = await rpc('adminFinalizeFullMock', ADMIN_PASS, dt, b, p, draftKey);
+    showLoader(false);
+    alert(fin.ok ? '✅ ' + fin.message : '❌ ' + fin.error);
+
+    if (fin.ok) {
+      PUBLIC_STATE = await rpc('getPublicState');
+      PUBLIC_STATE._allMocks = (PUBLIC_STATE.savedMocks || []).slice();
+      renderHome();
+      renderSavedFullMocks();
+      refreshAdmin();
+    }
+  } catch (e) {
+    showLoader(false);
+  }
+};
