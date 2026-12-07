@@ -1432,3 +1432,57 @@ onPortalReadyCustom = function() {
     renderDailySubjectCards();
   }
 };
+// =========================================================================
+// DELETE OLD FULL MOCK & DAILY MINI MOCK EXTENSION (Paste at Bottom)
+// =========================================================================
+
+const _prev_renderAdminAll_del = renderAdminAll;
+renderAdminAll = function() {
+  _prev_renderAdminAll_del();
+  if (!ADMIN_DATA) return;
+  const d = ADMIN_DATA;
+
+  const dailyTbl = document.getElementById('adDailyTable');
+  if (dailyTbl) {
+    dailyTbl.innerHTML = (d.dailyBanks && d.dailyBanks.length)
+      ? `<table><tr><th>तिथि</th><th>भर्ती / पोस्ट</th><th>विषय</th><th>तैयार समय</th><th>कार्रवाई</th></tr>${d.dailyBanks.map((b, idx) => `<tr><td><b>${b.DateKey}</b></td><td>${b.PostFolder||b.Bharti||'-'}</td><td>${b.Subject.toUpperCase()}</td><td>${b.CreatedAt}</td><td><button class="btn btn-red btn-sm" onclick="deleteDailyMockByIdx(${idx})">🗑️ डिलीट</button></td></tr>`).join('')}</table>`
+      : '<div class="alert a-info">अभी कोई दैनिक मिनी-मॉक बैंक नहीं बना है।</div>';
+  }
+
+  const mockList = document.getElementById('adMockList');
+  if (mockList) {
+    mockList.innerHTML = (d.mocks && d.mocks.length)
+      ? `<h4>सर्वर पर सेव्ड फुल मॉक (${d.mocks.length})</h4><div class="tbl-wrap"><table><tr><th>Mock ID</th><th>भर्ती / पोस्ट</th><th>शीर्षक</th><th>तिथि</th><th>कार्रवाई</th></tr>${d.mocks.map((m, idx) => `<tr><td><b>${m.MockId}</b></td><td>${m.PostFolder||m.Bharti||'-'}</td><td>${m.Title}</td><td>${m.ExamDate}</td><td><button class="btn btn-red btn-sm" onclick="deleteFullMockByIdx(${idx})">🗑️ डिलीट</button></td></tr>`).join('')}</table></div>`
+      : '<h4>सर्वर पर सेव्ड फुल मॉक (0)</h4><div class="alert a-info">अभी कोई फुल मॉक सेव नहीं है।</div>';
+  }
+};
+
+async function deleteFullMockByIdx(idx) {
+  const m = ADMIN_DATA && ADMIN_DATA.mocks ? ADMIN_DATA.mocks[idx] : null;
+  if (!m) return;
+  if (!confirm(`क्या आप फुल मॉक "${m.MockId} — ${m.Title}" को स्थायी रूप से डिलीट करना चाहते हैं?\n(इससे जुड़े रोल नंबर व अटेम्प्ट भी हट जाएँगे)`)) return;
+  const res = await rpc('adminDeleteFullMock', ADMIN_PASS, m.MockId);
+  alert(res.ok ? '✅ ' + res.message : '❌ ' + res.error);
+  if (res.ok) {
+    PUBLIC_STATE = await rpc('getPublicState');
+    PUBLIC_STATE._allMocks = (PUBLIC_STATE.savedMocks || []).slice();
+    renderHome();
+    renderSavedFullMocks();
+    refreshAdmin();
+  }
+}
+
+async function deleteDailyMockByIdx(idx) {
+  const b = ADMIN_DATA && ADMIN_DATA.dailyBanks ? ADMIN_DATA.dailyBanks[idx] : null;
+  if (!b) return;
+  if (!confirm(`क्या आप [${b.PostFolder || b.Bharti}] का दिनांक ${b.DateKey} (${b.Subject.toUpperCase()}) वाला मिनी मॉक स्थायी रूप से डिलीट करना चाहते हैं?`)) return;
+  const res = await rpc('adminDeleteDailyMock', ADMIN_PASS, b.DateKey, b.Subject, b.Bharti, b.PostFolder);
+  alert(res.ok ? '✅ ' + res.message : '❌ ' + res.error);
+  if (res.ok) {
+    PUBLIC_STATE = await rpc('getPublicState');
+    PUBLIC_STATE._allMocks = (PUBLIC_STATE.savedMocks || []).slice();
+    renderHome();
+    renderSavedDailyDates();
+    refreshAdmin();
+  }
+}
