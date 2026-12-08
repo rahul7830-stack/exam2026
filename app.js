@@ -1315,3 +1315,187 @@ async function confirmResetPassword() {
   hideStuRefresh_();
   if (typeof ADM_DATA !== 'undefined' && ADM_DATA) renderMultiBlueprints_();
 })();
+// =========================================================================
+// v10.0 BILINGUAL UI + FULL-OPTION OBJECTION + MANDATORY PROOF + 1-CLICK SWITCH
+// Paste at the VERY BOTTOM of app.js -> Commit changes
+// =========================================================================
+
+(function() {
+  let v10Seq = 0;
+  const escJs = s => esc(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+  // --- 1. BILINGUAL QUESTION & OPTION HELPERS ---
+  function v10Q_(qObj) {
+    if (!qObj) return '';
+    const hi = esc(qObj.q || '');
+    const en = qObj.q_en ? `<div style="font-weight:500;font-size:13.5px;color:#334155;margin-top:4px;line-height:1.45;">${esc(qObj.q_en)}</div>` : '';
+    return `<div>${hi}</div>${en}`;
+  }
+
+  function v10Opt_(qObj, idx) {
+    if (!qObj || !Array.isArray(qObj.o)) return '-';
+    const hi = esc(qObj.o[idx] || '');
+    const enVal = (Array.isArray(qObj.o_en) && qObj.o_en[idx]) ? String(qObj.o_en[idx]).trim() : '';
+    if (!enVal || enVal === String(qObj.o[idx] || '').trim()) return `<span>${hi}</span>`;
+    return `<span>${hi}<div style="font-size:12.5px;color:#475569;font-weight:400;margin-top:1px;">${esc(enVal)}</div></span>`;
+  }
+
+  function v10OptTxt_(qObj, idx) {
+    if (!qObj || !Array.isArray(qObj.o) || qObj.o[idx] === undefined) return '';
+    const L = String.fromCharCode(65 + Number(idx)), hi = String(qObj.o[idx] || '').trim();
+    const en = (Array.isArray(qObj.o_en) && qObj.o_en[idx]) ? String(qObj.o_en[idx]).trim() : '';
+    return (en && en !== hi) ? `${L}) ${hi} / ${en}` : `${L}) ${hi}`;
+  }
+
+  // --- 2. REMOVE SWITCH BUTTON + INSTANT 1-CLICK BACKGROUND BHARTI SWITCH ---
+  function v10HideSwitchBtn_() {
+    const btn = document.querySelector('#studentPortalView button[onclick*="onSwitchPostChange"]');
+    if (btn && btn.parentElement) {
+      btn.parentElement.style.display = 'none';
+      const grid = btn.parentElement.parentElement;
+      if (grid && grid.classList.contains('g3')) { grid.classList.remove('g3'); grid.classList.add('g2'); }
+    }
+  }
+
+  window.onSwitchPostChange = function() {
+    if (!PROF) return;
+    const nb = $('sw_bharti').value, np = $('sw_post').value;
+    PROF.Bharti = nb; PROF.PostFolder = np; saveProf(PROF);
+    renderDailyDateDropdown(); renderDailyCards(); renderFullMocksList();
+    const seq = ++v10Seq;
+    rpc('switchStudentPost', PROF.RegNo, nb, np).then(r => {
+      if (seq === v10Seq && r && r.ok) applySync(r, PROF.Password);
+    }).catch(() => {});
+  };
+
+  window.onSwitchBhartiChange = function() {
+    const b = $('sw_bharti').value, cfg = (PUB && PUB.bhartiConfig) || {};
+    $('sw_post').innerHTML = ((cfg[b] && cfg[b].posts) || []).map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+    window.onSwitchPostChange();
+  };
+
+  const _origSetView = window.setView;
+  window.setView = function(mode) {
+    if (typeof _origSetView === 'function') _origSetView(mode);
+    if (mode === 'student') v10HideSwitchBtn_();
+  };
+
+  // --- 3. BILINGUAL DAILY MINI MOCK, FULL CBT & ANSWER REVIEW ---
+  window.renderDailyQ = function() {
+    const i = DAILY.qIdx, q = DAILY.questions[i], ch = DAILY.responses[i];
+    $('dlQBody').innerHTML =
+      `<div style="font-weight:700;font-size:15px;margin-bottom:10px;"><b>Q${i + 1}.</b> ${v10Q_(q)}</div>` +
+      q.o.map((_, idx) => `<div class="opt ${ch===idx?'sel':''}" onclick="DAILY.responses[${i}]=${idx};renderDailyQ()"><b>(${String.fromCharCode(65+idx)})</b> ${v10Opt_(q, idx)}</div>`).join('') +
+      (ch !== undefined ? `<button type="button" class="btn btn-out btn-sm mt" onclick="delete DAILY.responses[${i}];renderDailyQ()">उत्तर हटाएँ</button>` : '');
+    $('dlPalette').innerHTML = DAILY.questions.map((_, idx) => `<button type="button" class="p-dot ${DAILY.responses[idx]!==undefined?'ans':''} ${idx===i?'cur':''}" onclick="DAILY.qIdx=${idx};renderDailyQ()">${idx+1}</button>`).join('');
+  };
+
+  window.renderCBT = function() {
+    const sec = CBT.secs[CBT.secIdx], list = CBT.questions[sec.key] || [], i = CBT.qIdx, q = list[i], k = `${sec.key}_${i}`, ch = CBT.responses[k];
+    $('cbtSecTabs').innerHTML = CBT.secs.map((s, idx) => `<button type="button" class="tab-btn ${idx===CBT.secIdx?'active':''}" onclick="CBT.secIdx=${idx};CBT.qIdx=0;renderCBT()">${esc(s.name)} (${(CBT.questions[s.key]||[]).length})</button>`).join('');
+    $('cbtQBody').innerHTML =
+      `<div style="font-weight:700;font-size:15px;margin-bottom:10px;"><b>[${esc(sec.name)}] Q${i + 1}.</b> ${v10Q_(q)}</div>` +
+      q.o.map((_, idx) => `<div class="opt ${ch===idx?'sel':''}" onclick="CBT.responses['${k}']=${idx};renderCBT()"><b>(${String.fromCharCode(65+idx)})</b> ${v10Opt_(q, idx)}</div>`).join('') +
+      (ch !== undefined ? `<button type="button" class="btn btn-out btn-sm mt" onclick="delete CBT.responses['${k}'];renderCBT()">उत्तर हटाएँ</button>` : '');
+    $('cbtPalTitle').textContent = `${sec.name} — प्रश्न पैलेट (1–${list.length})`;
+    $('cbtPalette').innerHTML = list.map((_, idx) => { const pk = `${sec.key}_${idx}`, cl = CBT.marked[pk]?'mrk':(CBT.responses[pk]!==undefined?'ans':''); return `<button type="button" class="p-dot ${cl} ${idx===i?'cur':''}" onclick="CBT.qIdx=${idx};renderCBT()">${idx+1}</button>`; }).join('');
+  };
+
+  window.qReviewCard = function(item, idx, chosen, objLabel, canObj, mockId, secKey, isDaily) {
+    const hasCh = chosen !== undefined && chosen !== null && chosen !== '';
+    const ok = item.bonus === true || (hasCh && Number(chosen) === Number(item.ans));
+    const bd = item.bonus ? '<span class="badge b-info">बोनस</span>' : (!hasCh ? '<span class="badge b-off">छोड़ा</span>' : (ok ? '<span class="badge b-on">सही</span>' : '<span class="badge b-red">गलत</span>'));
+    const objPart = objLabel
+      ? `<div style="font-size:12px;color:var(--purp);margin-top:4px;">${esc(objLabel)}</div>`
+      : (canObj ? `<button type="button" class="btn btn-out btn-sm mt no-print" onclick="openObjModal('${escJs(mockId)}','${escJs(secKey)}',${idx},${item.ans},${!!isDaily})">⚠️ आपत्ति दर्ज करें</button>` : '');
+    return `<div class="q-box">
+      <div class="between" style="align-items:flex-start;"><div><b>Q${idx + 1}.</b> ${v10Q_(item)}</div>${bd}</div>
+      <div style="font-size:13px;margin:6px 0;">आपका उत्तर: <b>${hasCh ? esc(v10OptTxt_(item, chosen)) : 'नहीं दिया'}</b><br>सही उत्तर: <b style="color:var(--green);">${esc(v10OptTxt_(item, item.ans))}</b></div>
+      <div style="font-size:12px;background:#fff;padding:7px;border-radius:6px;border:1px solid #e2e8f0;"><b>हल:</b> ${esc(item.sol || '-')}</div>${objPart}
+    </div>`;
+  };
+
+  // --- 4. OBJECTION MODAL: FULL OPTION TEXT + MANDATORY PROOF (JPG/PNG/PDF/OTHER) ---
+  function findObjQ_(sec, qi, isD) {
+    if (isD && DAILY && Array.isArray(DAILY.questions)) return DAILY.questions[qi] || null;
+    if (!isD && LAST_KEY && LAST_KEY.questions && Array.isArray(LAST_KEY.questions[sec])) return LAST_KEY.questions[sec][qi] || null;
+    return null;
+  }
+
+  window.openObjModal = function(mid, sec, qi, offAns, isD) {
+    const qIt = findObjQ_(sec, qi, isD);
+    const optChoices = qIt && Array.isArray(qIt.o)
+      ? qIt.o.map((_, idx) => `<option value="${idx}">${esc(v10OptTxt_(qIt, idx))}</option>`).join('')
+      : '<option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option>';
+    const offLbl = qIt ? v10OptTxt_(qIt, offAns) : String.fromCharCode(65 + Number(offAns));
+    const qBox = qIt ? `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;font-size:13px;margin-bottom:8px;"><b>Q${qi + 1}.</b> ${v10Q_(qIt)}<div style="margin-top:5px;font-size:12px;color:#166534;"><b>आधिकारिक उत्तर:</b> ${esc(offLbl)}</div></div>` : '';
+
+    openModal(`
+      <div class="between mb"><h3 style="color:var(--navy);">⚠️ आपत्ति दर्ज करें (Q${qi + 1})</h3><button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button></div>
+      ${qBox}
+      <div class="grid">
+        <div><label>आपत्ति का प्रकार *</label><select id="ob_nat"><option>आधिकारिक उत्तर गलत है</option><option>प्रश्न त्रुटिपूर्ण / अस्पष्ट है</option><option>सभी विकल्प गलत हैं</option><option>अनुवाद (Hindi/English) में त्रुटि है</option></select></div>
+        <div><label>सही उत्तर चुनें (आपका दावा) *</label><select id="ob_clm">${optChoices}</select></div>
+        <div><label>स्पष्ट कारण / संदर्भ (किताब व पृष्ठ संख्या आदि) *</label><textarea id="ob_rem" rows="3" placeholder="अपना तर्क लिखें..."></textarea></div>
+        <div><label>📎 प्रमाण फाइल — JPG / PNG / PDF / अन्य फॉर्मेट (अनिवार्य, अधिकतम 5 MB) *</label><input id="ob_proof" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.txt,image/*,application/pdf"></div>
+        <div class="flex" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-out" onclick="closeModal()">रद्द करें</button>
+          <button type="button" class="btn btn-blue" onclick="submitObj('${escJs(mid)}','${escJs(sec)}',${qi},${offAns},${!!isD})">📤 प्रमाण सहित जमा करें</button>
+        </div>
+      </div>`);
+  };
+
+  function readFile_(file) {
+    return new Promise((res, rej) => { const rd = new FileReader(); rd.onload = () => res(rd.result); rd.onerror = () => rej(new Error('फाइल पढ़ी नहीं जा सकी।')); rd.readAsDataURL(file); });
+  }
+
+  window.submitObj = async function(mid, sec, qi, offAns, isD) {
+    const rem = ($('ob_rem').value || '').trim(), file = $('ob_proof') && $('ob_proof').files ? $('ob_proof').files[0] : null;
+    if (!rem) return alert('कृपया आपत्ति का कारण / संदर्भ लिखें।');
+    if (!file) return alert('कृपया आपत्ति का प्रमाण (JPG / PNG / PDF या अन्य फाइल) अनिवार्य रूप से अपलोड करें।');
+    if (file.size > 5 * 1024 * 1024) return alert('प्रमाण फाइल का साइज 5 MB से कम होना चाहिए।');
+
+    const qIt = findObjQ_(sec, qi, isD), clmIdx = Number($('ob_clm').value);
+    const officialText = qIt ? v10OptTxt_(qIt, offAns) : String.fromCharCode(65 + Number(offAns));
+    const claimedText = qIt ? v10OptTxt_(qIt, clmIdx) : String.fromCharCode(65 + clmIdx);
+
+    showLoader(true);
+    try {
+      const b64 = await readFile_(file);
+      const r = await rpc('raiseObjection', {
+        mockId: mid, rollNo: PROF.RegNo, regNo: PROF.RegNo, studentName: PROF.Name,
+        section: sec, qIndex: qi, officialAns: offAns, claimedAns: clmIdx, officialText, claimedText,
+        nature: $('ob_nat').value, remarks: rem, proofName: file.name, proofMime: file.type || 'application/octet-stream', proofData: b64
+      });
+      showLoader(false);
+      if (!r || !r.ok) return alert(safeErr(r && r.error));
+      closeModal();
+      alert(`आपत्ति प्रमाण सहित दर्ज हो गई (${r.objId})${r.note || ''}`);
+      if (isD && DAILY) {
+        DAILY.objections[qi] = r.objId;
+        const m = getDA(), dk = dKey(DAILY.dateKey, DAILY.bharti, DAILY.postFolder, DAILY.subject);
+        if (m[dk]) { m[dk].objections = Object.assign({}, DAILY.objections); setDA(m); }
+        renderDailyResult();
+      } else if (LAST_KEY) viewFullResult(LAST_KEY.attempt.MockId);
+    } catch (e) { showLoader(false); alert('कृपया थोड़ी देर बाद प्रयास करें।'); }
+  };
+
+  // --- 5. ADMIN OBJECTIONS TABLE: SHOW FULL CLAIMED TEXT + CLICKABLE PROOF ---
+  const _origAdm = window.renderAdminDashboard;
+  window.renderAdminDashboard = function() {
+    if (typeof _origAdm === 'function') _origAdm();
+    if (!ADM_DATA) return;
+    const list = (ADM_DATA.objections || []).slice().reverse();
+    $('admObjsTable').innerHTML = tbl(['ID','मॉक / प्रश्न','छात्र','दावा, तर्क व प्रमाण','स्थिति','कार्रवाई'], list.map(o => {
+      const clm = o.ClaimedText ? esc(o.ClaimedText) : ('विकल्प ' + String.fromCharCode(65 + Number(o.ClaimedAns || 0)));
+      const off = o.OfficialText ? `<div style="font-size:11px;color:#475569;">आधिकारिक: ${esc(o.OfficialText)}</div>` : '';
+      const prf = o.ProofUrl ? `<div style="margin-top:4px;"><a href="${esc(o.ProofUrl)}" target="_blank" class="btn btn-out btn-sm" style="text-decoration:none;">📎 ${esc(o.ProofName || 'Proof देखें')}</a></div>` : '';
+      const acts = o.Status === 'PENDING'
+        ? `<div class="flex"><button type="button" class="btn btn-purp btn-sm" onclick="admAIObj('${escJs(o.ObjId)}')">🤖 AI</button><button type="button" class="btn btn-green btn-sm" onclick="admResObj('${escJs(o.ObjId)}','BONUS')">बोनस</button><button type="button" class="btn btn-red btn-sm" onclick="admResObj('${escJs(o.ObjId)}','REJECT')">रद्द</button></div>`
+        : esc(o.AdminRemark || '-');
+      return `<tr><td><b>${esc(o.ObjId)}</b></td><td>${esc(o.MockId)}<br>${esc(o.Section)} Q${Number(o.QIndex)+1}</td><td>${esc(o.StudentName)}</td><td><b>दावा:</b> ${clm}${off}<div style="font-size:12px;margin-top:3px;">${esc(o.Remarks)}</div>${prf}</td><td><span class="badge ${o.Status==='PENDING'?'b-warn':'b-on'}">${esc(o.Status)}</span></td><td>${acts}</td></tr>`;
+    }), 'कोई आपत्ति नहीं है।');
+  };
+
+  v10HideSwitchBtn_();
+})();
