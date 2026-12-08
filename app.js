@@ -2612,3 +2612,1128 @@ onPortalReadyCustom = function() {
   }
   renderStudentQuickHub_();
 })();
+// =========================================================================
+// PARIKSHA SETU v6.0 MASTER FRONTEND ENGINE (Paste at Bottom of app.js)
+// No changes needed in index.html — Safe IIFE wrapper (Zero const conflicts)
+// =========================================================================
+
+(function() {
+  const V6_PROF_KEY = 'ps_v6_student_profile';
+  const V6_PUB_KEY = 'ps_v6_public_state';
+  const v6DailyMem = {};
+  const v6FullMem = {};
+  const v6Inflight = {};
+  let v6Booted = false;
+
+  const _origShowLoader = window.showLoader;
+  const _origShowTab = window.showTab;
+  const _origRenderHome = window.renderHome;
+  const _origApplyLocks = window.applyLocks;
+  const _origRenderDailyResult = window.renderDailyResultUI;
+  const _origSubmitDailyObj = window.submitDailyObj;
+  const _origRenderAdminAll = window.renderAdminAll;
+  const _origLogoutAdmin = window.logoutAdmin;
+  const _origSyncBharti = window.syncBhartiConfigUI_;
+  const _origOnReady = window.onPortalReadyCustom;
+
+  function isAdminView_() {
+    const el = document.getElementById('tab-admin');
+    return !!(el && !el.classList.contains('hidden'));
+  }
+
+  function cleanErr_(msg) {
+    const s = String(msg || '').trim();
+    if (!s || /pdf|सिलेबस|cache|कैश|json|undefined|null|referenceerror|http|gemini|quota|exec/i.test(s)) {
+      return 'कृपया थोड़ी देर बाद पुनः प्रयास करें।';
+    }
+    return s;
+  }
+
+  function waitMs_(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  async function rpcBg_(fn, ...args) {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ fn, args })
+    });
+    return await res.json();
+  }
+
+  // --- 1. CLEAN SPINNER ("Please wait..." ONLY FOR STUDENTS) ---
+  window.showLoader = function(show, msg) {
+    if (typeof _origShowLoader === 'function') {
+      _origShowLoader(show, isAdminView_() ? (msg || 'कृपया प्रतीक्षा करें...') : 'Please wait...');
+    }
+  };
+
+  // --- 2. REMOVE ADMIT CARD & ONLINE FORM FROM UI ---
+  function hideRemovedUI_() {
+    ['admit', 'apply'].forEach(t => {
+      document.querySelectorAll(`#mainNav button[data-tab="${t}"]`).forEach(b => b.classList.add('hidden'));
+      const sec = document.getElementById('tab-' + t);
+      if (sec) sec.classList.add('hidden');
+    });
+    document.querySelectorAll('[onclick*="showTab(\'admit\'"],[onclick*="showTab(\'apply\'"],[onclick*="loadAdmitCard"]').forEach(el => {
+      el.classList.add('hidden');
+    });
+    const af = document.getElementById('autoFillNotice');
+    if (af) af.classList.add('hidden');
+  }
+
+  function setHubVis_(show) {
+    const h = document.getElementById('studentQuickHub');
+    if (h) h.classList.toggle('hidden', !show);
+  }
+
+  // --- 3. LOCAL STORAGE HELPERS (PROFILE & ATTEMPTS) ---
+  function getProf_() {
+    try { return JSON.parse(localStorage.getItem(V6_PROF_KEY) || 'null'); } catch (e) { return null; }
+  }
+  function setProf_(p) {
+    try { localStorage.setItem(V6_PROF_KEY, JSON.stringify(p)); } catch (e) {}
+  }
+  function clearProf_() {
+    try {
+      localStorage.removeItem(V6_PROF_KEY);
+      localStorage.removeItem('ps_mobile_student_v1');
+      localStorage.removeItem('pariksha_setu_student');
+    } catch (e) {}
+  }
+  function ownerTag_() {
+    const p = getProf_();
+    return (p && p.RegNo) ? p.RegNo.toUpperCase() : 'GUEST';
+  }
+  function getDAttMap_(tagOpt) {
+    try { return JSON.parse(localStorage.getItem('ps_v6_datt_' + (tagOpt || ownerTag_())) || '{}'); } catch (e) { return {}; }
+  }
+  function setDAttMap_(m, tagOpt) {
+    try {
+      const ks = Object.keys(m || {});
+      if (ks.length > 80) ks.sort().slice(0, ks.length - 80).forEach(k => delete m[k]);
+      localStorage.setItem('ps_v6_datt_' + (tagOpt || ownerTag_()), JSON.stringify(m));
+    } catch (e) {}
+  }
+  function getFAttMap_(tagOpt) {
+    try { return JSON.parse(localStorage.getItem('ps_v6_fatt_' + (tagOpt || ownerTag_())) || '{}'); } catch (e) { return {}; }
+  }
+  function setFAttMap_(m, tagOpt) {
+    try { localStorage.setItem('ps_v6_fatt_' + (tagOpt || ownerTag_()), JSON.stringify(m)); } catch (e) {}
+  }
+  function mergeAtts_(fMap, dMap, owner) {
+    const tag = owner ? String(owner).toUpperCase() : ownerTag_();
+    if (fMap && typeof fMap === 'object') {
+      const cur = getFAttMap_(tag);
+      Object.assign(cur, fMap);
+      setFAttMap_(cur, tag);
+    }
+    if (dMap && typeof dMap === 'object') {
+      const cur = getDAttMap_(tag);
+      Object.assign(cur, dMap);
+      setDAttMap_(cur, tag);
+    }
+  }
+  function dKey_(dt, b, p, sub) { return `${String(dt || '').slice(0, 10)}|${b}|${p}|${sub}`; }
+
+  // --- 4. BHARTI CONFIG & DYNAMIC SYLLABUS SUBJECTS ---
+  window.syncBhartiConfigUI_ = function(cfg) {
+    if (cfg && typeof cfg === 'object') {
+      if (typeof BHARTI_LABELS !== 'undefined') {
+        Object.keys(BHARTI_LABELS).forEach(k => { if (!cfg[k]) delete BHARTI_LABELS[k]; });
+      }
+      if (typeof BHARTI_POSTS !== 'undefined') {
+        Object.keys(BHARTI_POSTS).forEach(k => { if (!cfg[k]) delete BHARTI_POSTS[k]; });
+      }
+      Object.keys(cfg).forEach(k => {
+        const c = cfg[k];
+        if (!c) return;
+        if (typeof BHARTI_LABELS !== 'undefined') BHARTI_LABELS[k] = c.label || k;
+        if (typeof BHARTI_POSTS !== 'undefined') BHARTI_POSTS[k] = Array.isArray(c.posts) ? c.posts.slice() : ['General Post'];
+      });
+    }
+    if (typeof _origSyncBharti === 'function') {
+      try { _origSyncBharti(cfg); } catch (e) {}
+    }
+    ['dl_bharti', 'ex_bharti', 'ai_bharti'].forEach(id => {
+      const sel = document.getElementById(id);
+      if (!sel || !cfg) return;
+      const old = sel.value;
+      sel.innerHTML = Object.keys(cfg).map(k => `<option value="${k}">${cfg[k].label || k}</option>`).join('');
+      if (old && cfg[old]) sel.value = old;
+    });
+  };
+
+  function getPat_(b, p) {
+    return (PUBLIC_STATE && PUBLIC_STATE.blueprintPatterns) ? (PUBLIC_STATE.blueprintPatterns[`${b}__${p}`] || null) : null;
+  }
+
+  function getDynamicSubjects_(b, p, dt) {
+    const pat = getPat_(b, p);
+    if (pat && Array.isArray(pat.subjects) && pat.subjects.length) {
+      return pat.subjects;
+    }
+    const meta = (PUBLIC_STATE && Array.isArray(PUBLIC_STATE.allDailyMeta)) ? PUBLIC_STATE.allDailyMeta : [];
+    const seen = {}, list = [];
+    meta.forEach(m => {
+      if (m.b !== b || m.p !== p) return;
+      if (dt && m.d !== dt) return;
+      if (!seen[m.s]) {
+        seen[m.s] = true;
+        list.push({ key: m.s, name: m.sn || m.s, miniCount: 0, miniMinutes: 0 });
+      }
+    });
+    return list;
+  }
+
+  function syncSecMeta_(subjectsArr, questionsObj) {
+    if (typeof SEC_META === 'undefined' || !Array.isArray(SEC_META)) return [];
+    const out = [];
+    if (Array.isArray(subjectsArr) && subjectsArr.length) {
+      subjectsArr.forEach(s => {
+        if (!questionsObj || (questionsObj[s.key] && questionsObj[s.key].length)) {
+          out.push({ key: s.key, name: s.name || s.key });
+        }
+      });
+    }
+    if (!out.length && questionsObj) {
+      Object.keys(questionsObj).forEach(k => {
+        if (Array.isArray(questionsObj[k]) && questionsObj[k].length) {
+          out.push({ key: k, name: k.toUpperCase() });
+        }
+      });
+    }
+    if (out.length) {
+      SEC_META.splice(0, SEC_META.length, ...out);
+    }
+    return out;
+  }
+
+  function buildLocalDailyDates_(b, p) {
+    const meta = (PUBLIC_STATE && Array.isArray(PUBLIC_STATE.allDailyMeta)) ? PUBLIC_STATE.allDailyMeta : [];
+    const map = {};
+    meta.forEach(m => {
+      if (b && m.b !== b) return;
+      if (p && m.p !== p) return;
+      if (!map[m.d]) map[m.d] = [];
+      if (map[m.d].indexOf(m.s) === -1) map[m.d].push(m.s);
+    });
+    return Object.keys(map).sort().reverse().map(dt => ({ dateKey: dt, subjects: map[dt] }));
+  }
+
+  function syncDropdownsToPost_(b, p) {
+    const cfg = (PUBLIC_STATE && PUBLIC_STATE.bhartiConfig) ? PUBLIC_STATE.bhartiConfig : null;
+    ['dl_bharti', 'ex_bharti'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.disabled = false;
+      if (cfg && cfg[b]) el.value = b;
+    });
+    ['dl_post', 'ex_post'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.disabled = false;
+      const posts = (cfg && cfg[b] && cfg[b].posts) ? cfg[b].posts : [p];
+      el.innerHTML = posts.map(x => `<option value="${x}">${x}</option>`).join('');
+      if (p && posts.indexOf(p) !== -1) el.value = p;
+    });
+  }
+
+  function autoFillInputs_(prof) {
+    if (!prof || !prof.RegNo) return;
+    const setV = (id, v) => { const e = document.getElementById(id); if (e && v) e.value = v; };
+    setV('ex_roll', prof.RegNo);
+    setV('ex_pass', prof.Password || '');
+    setV('ak_roll', prof.RegNo);
+    setV('ak_pass', prof.Password || '');
+    setV('rs_id', prof.RegNo);
+    setV('dl_reg', prof.RegNo);
+    setV('dl_name', prof.Name || '');
+    if (prof.Bharti && prof.PostFolder) syncDropdownsToPost_(prof.Bharti, prof.PostFolder);
+  }
+
+  function cleanUrl_() {
+    try {
+      if (!window.history || !window.history.replaceState) return;
+      const u = new URL(window.location.href);
+      let ch = false;
+      ['pass', 'roll', 'reg', 'name', 'mock', 'date', 'bharti', 'post'].forEach(k => {
+        if (u.searchParams.has(k)) { u.searchParams.delete(k); ch = true; }
+      });
+      if (ch) window.history.replaceState(null, '', u.pathname + (u.searchParams.toString() ? '?' + u.searchParams.toString() : '') + u.hash);
+    } catch (e) {}
+  }
+
+  // --- 5. SILENT BACKGROUND PREFETCH (INVISIBLE TO STUDENT) ---
+  function prefetchDailyBg_(b, p, dt) {
+    if (!b || !p || !dt) return;
+    const k = `${dt}|${b}|${p}`;
+    if (v6DailyMem[k] || v6Inflight['D_' + k]) return;
+    const saved = (PUBLIC_STATE && PUBLIC_STATE.savedDailyDates) ? PUBLIC_STATE.savedDailyDates : [];
+    if (!saved.some(x => x.dateKey === dt && x.subjects && x.subjects.length)) return;
+    v6Inflight['D_' + k] = true;
+    rpcBg_('getDailyBundleForPost', b, p, dt).then(r => {
+      if (r && r.ok && r.bundle) v6DailyMem[k] = r.bundle;
+    }).catch(() => {}).finally(() => { delete v6Inflight['D_' + k]; });
+  }
+
+  function prefetchFullBg_(mockId) {
+    const mId = String(mockId || '').trim();
+    if (!mId || v6FullMem[mId] || v6Inflight['F_' + mId]) return;
+    v6Inflight['F_' + mId] = true;
+    rpcBg_('getSafeFullMockQuestions', mId).then(r => {
+      if (r && r.ok && r.questions) v6FullMem[mId] = { questions: r.questions, subjects: r.subjects || [] };
+    }).catch(() => {}).finally(() => { delete v6Inflight['F_' + mId]; });
+  }
+
+  // --- 6. CLEAN 1-ACCOUNT STUDENT HUB + ALL-BHARTI SWITCHER ---
+  function ensureHub_() {
+    const wrap = document.querySelector('.wrap');
+    if (!wrap) return null;
+    let box = document.getElementById('studentQuickHub');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'studentQuickHub';
+      box.className = 'card no-print';
+      box.style.background = '#f8fafc';
+      box.style.border = '1px solid #cbd5e1';
+      wrap.insertBefore(box, wrap.firstChild);
+    }
+    return box;
+  }
+
+  function renderHub_(modeOpt) {
+    const box = ensureHub_();
+    if (!box) return;
+    const prof = getProf_();
+    const cfg = (PUBLIC_STATE && PUBLIC_STATE.bhartiConfig) ? PUBLIC_STATE.bhartiConfig : {};
+    const bKeys = Object.keys(cfg);
+
+    if (!prof || !prof.RegNo) {
+      const isSignup = modeOpt === 'signup';
+      const bOpts = bKeys.map(k => `<option value="${k}">${cfg[k].label || k}</option>`).join('');
+      const firstB = bKeys[0] || 'DEFENCE';
+      const pOpts = ((cfg[firstB] && cfg[firstB].posts) || []).map(x => `<option value="${x}">${x}</option>`).join('');
+
+      box.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <b style="color:var(--navy);font-size:15px;">🎓 छात्र पोर्टल (एक बार खाता — सभी भर्तियों के टेस्ट)</b>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn ${!isSignup ? 'btn-blue' : 'btn-outline'} btn-sm" onclick="v6HubMode('login')">लॉगिन</button>
+            <button type="button" class="btn ${isSignup ? 'btn-green' : 'btn-outline'} btn-sm" onclick="v6HubMode('signup')">नया खाता बनाएँ</button>
+          </div>
+        </div>
+        ${!isSignup ? `
+          <div class="grid g3">
+            <input id="v6_lid" placeholder="छात्र ID / मोबाइल नंबर / ईमेल">
+            <input id="v6_lpw" type="password" placeholder="पासवर्ड">
+            <button type="button" class="btn btn-green" onclick="v6DoLogin()">लॉगिन करें</button>
+          </div>
+        ` : `
+          <div class="grid g3">
+            <input id="v6_sname" placeholder="पूरा नाम *">
+            <input id="v6_smob" placeholder="10 अंकों का मोबाइल नंबर *" maxlength="10">
+            <input id="v6_semail" type="email" placeholder="ईमेल पता *">
+            <select id="v6_scat"><option value="UR">UR / General</option><option value="OBC">OBC</option><option value="EWS">EWS</option><option value="SC">SC</option><option value="ST">ST</option></select>
+            <select id="v6_sb" onchange="v6FillPosts('v6_sb','v6_sp')">${bOpts}</select>
+            <select id="v6_sp">${pOpts}</select>
+          </div>
+          <div style="margin-top:8px;">
+            <button type="button" class="btn btn-green" onclick="v6DoSignup()">खाता बनाएँ व शुरू करें</button>
+          </div>
+        `}
+      `;
+      return;
+    }
+
+    const curB = (cfg[prof.Bharti] ? prof.Bharti : (bKeys[0] || 'DEFENCE'));
+    const posts = (cfg[curB] && cfg[curB].posts) ? cfg[curB].posts : [prof.PostFolder];
+    const curP = posts.indexOf(prof.PostFolder) !== -1 ? prof.PostFolder : posts[0];
+
+    box.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+        <div>
+          <b style="color:var(--navy);font-size:15px;">👤 ${prof.Name}</b>
+          <span class="badge b-info" style="margin-left:6px;">${prof.RegNo}</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <button type="button" class="btn btn-blue btn-sm" onclick="v6Go('daily')">⚡ मिनी मॉक</button>
+          <button type="button" class="btn btn-green btn-sm" onclick="v6Go('exam')">💻 फुल मॉक</button>
+          <button type="button" class="btn btn-amber btn-sm" onclick="v6Go('key')">🔑 उत्तर कुंजी</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="v6Refresh()">🔄 रिफ्रेश</button>
+          <button type="button" class="btn btn-red btn-sm" onclick="v6Logout()">लॉगआउट</button>
+        </div>
+      </div>
+      <div class="grid g3" style="align-items:center;">
+        <select id="v6_sw_b" onchange="v6OnHubBhartiChange()">
+          ${bKeys.map(k => `<option value="${k}" ${k === curB ? 'selected' : ''}>${cfg[k].label || k}</option>`).join('')}
+        </select>
+        <select id="v6_sw_p" onchange="v6SwitchPost()">
+          ${posts.map(p => `<option value="${p}" ${p === curP ? 'selected' : ''}>${p}</option>`).join('')}
+        </select>
+        <div style="font-size:12px;color:#475569;">भर्ती बदलते ही उसके टेस्ट खुल जाएँगे</div>
+      </div>
+    `;
+  }
+
+  function applySyncData_(res, passFallback) {
+    if (res.publicState) {
+      PUBLIC_STATE = res.publicState;
+      PUBLIC_STATE._allMocks = (res.publicState.savedMocks || []).slice();
+      try { localStorage.setItem(V6_PUB_KEY, JSON.stringify(res.publicState)); } catch (e) {}
+      window.syncBhartiConfigUI_(res.publicState.bhartiConfig);
+    }
+    const oldP = getProf_() || {};
+    const prof = {
+      RegNo: res.student.RegNo,
+      Name: res.student.Name,
+      Mobile: res.student.Mobile || oldP.Mobile || '',
+      Email: res.student.Email || oldP.Email || '',
+      Category: res.student.Category || 'UR',
+      Bharti: res.student.Bharti,
+      PostFolder: res.student.PostFolder,
+      Password: passFallback || res.student.Password || oldP.Password || ''
+    };
+    setProf_(prof);
+    LOCKED_STUDENT = null;
+    mergeAtts_(res.fullAttemptsMap, res.dailyAttemptsMap, prof.RegNo);
+    autoFillInputs_(prof);
+
+    PUBLIC_STATE.savedMocks = res.savedMocks || [];
+    PUBLIC_STATE.savedDailyDates = res.savedDailyDates || [];
+
+    if (res.dailyBundle && res.dailyBundleDate) {
+      v6DailyMem[`${res.dailyBundleDate}|${prof.Bharti}|${prof.PostFolder}`] = res.dailyBundle;
+    }
+    if (res.latestFullMockId && res.latestFullQuestions) {
+      v6FullMem[res.latestFullMockId] = { questions: res.latestFullQuestions, subjects: res.latestFullSubjects || [] };
+    }
+
+    renderHub_();
+    window.renderHome();
+    window.applyLocks();
+    window.renderSavedFullMocks();
+    window.renderSavedDailyDates();
+  }
+
+  async function syncStudent_(idVal, pwVal, bOpt, pOpt, silent) {
+    if (!silent) window.showLoader(true, 'Please wait...');
+    try {
+      const res = await (silent ? rpcBg_ : rpc)('studentOneClickSync', idVal, pwVal || '', bOpt || '', pOpt || '');
+      if (!silent) window.showLoader(false);
+      if (!res || !res.ok) {
+        if (!silent) alert(cleanErr_(res && res.error));
+        return false;
+      }
+      applySyncData_(res, pwVal);
+      return true;
+    } catch (e) {
+      if (!silent) window.showLoader(false);
+      return false;
+    }
+  }
+
+  window.v6HubMode = function(m) { renderHub_(m); };
+
+  window.v6FillPosts = function(bIdEl, pIdEl) {
+    const b = document.getElementById(bIdEl).value;
+    const pEl = document.getElementById(pIdEl);
+    const cfg = (PUBLIC_STATE && PUBLIC_STATE.bhartiConfig) ? PUBLIC_STATE.bhartiConfig : {};
+    const posts = (cfg[b] && cfg[b].posts) ? cfg[b].posts : [];
+    pEl.innerHTML = posts.map(x => `<option value="${x}">${x}</option>`).join('');
+  };
+
+  window.v6DoLogin = async function() {
+    const id = (document.getElementById('v6_lid').value || '').trim();
+    const pw = (document.getElementById('v6_lpw').value || '').trim();
+    if (!id || !pw) return alert('कृपया छात्र ID / मोबाइल और पासवर्ड दर्ज करें।');
+    await syncStudent_(id, pw, '', '', false);
+  };
+
+  window.v6DoSignup = async function() {
+    const name = (document.getElementById('v6_sname').value || '').trim();
+    const mobile = (document.getElementById('v6_smob').value || '').trim();
+    const email = (document.getElementById('v6_semail').value || '').trim();
+    const category = document.getElementById('v6_scat').value;
+    const bharti = document.getElementById('v6_sb').value;
+    const postFolder = document.getElementById('v6_sp').value;
+    if (!name || mobile.replace(/\D/g, '').length !== 10 || !email) {
+      return alert('कृपया सही नाम, 10 अंकों का मोबाइल नंबर और ईमेल दर्ज करें।');
+    }
+    window.showLoader(true, 'Please wait...');
+    try {
+      const res = await rpc('registerStudent', { name, mobile, email, category, bharti, postFolder });
+      window.showLoader(false);
+      if (!res || !res.ok) return alert(cleanErr_(res && res.error));
+      alert(`खाता तैयार है!\nछात्र ID: ${res.student.RegNo}\nपासवर्ड: ${res.student.Password}\n${res.emailDetail || ''}`);
+      await syncStudent_(res.student.RegNo, res.student.Password, bharti, postFolder, false);
+    } catch (e) { window.showLoader(false); }
+  };
+
+  window.v6OnHubBhartiChange = function() {
+    window.v6FillPosts('v6_sw_b', 'v6_sw_p');
+    window.v6SwitchPost();
+  };
+
+  window.v6SwitchPost = async function() {
+    const prof = getProf_();
+    const b = document.getElementById('v6_sw_b').value;
+    const p = document.getElementById('v6_sw_p').value;
+    if (!prof || !prof.RegNo) return;
+
+    prof.Bharti = b;
+    prof.PostFolder = p;
+    setProf_(prof);
+    syncDropdownsToPost_(b, p);
+
+    if (PUBLIC_STATE && PUBLIC_STATE._allMocks) {
+      PUBLIC_STATE.savedMocks = PUBLIC_STATE._allMocks.filter(m => m.Bharti === b && m.PostFolder === p);
+      PUBLIC_STATE.savedDailyDates = buildLocalDailyDates_(b, p);
+      window.renderSavedFullMocks();
+      window.renderSavedDailyDates();
+    }
+
+    rpcBg_('switchStudentPost', prof.RegNo, b, p).then(res => {
+      if (res && res.ok) applySyncData_(res, prof.Password);
+    }).catch(() => {});
+  };
+
+  window.v6Refresh = async function() {
+    const prof = getProf_();
+    Object.keys(v6DailyMem).forEach(k => delete v6DailyMem[k]);
+    Object.keys(v6FullMem).forEach(k => delete v6FullMem[k]);
+    if (prof && prof.RegNo) {
+      await syncStudent_(prof.RegNo, prof.Password, prof.Bharti, prof.PostFolder, false);
+    } else {
+      window.showLoader(true, 'Please wait...');
+      try {
+        const st = await rpc('getPublicState');
+        window.showLoader(false);
+        if (st && st.portalName) {
+          PUBLIC_STATE = st;
+          PUBLIC_STATE._allMocks = (st.savedMocks || []).slice();
+          window.syncBhartiConfigUI_(st.bhartiConfig);
+          window.renderHome();
+          window.renderSavedFullMocks();
+          window.renderSavedDailyDates();
+        }
+      } catch (e) { window.showLoader(false); }
+    }
+  };
+
+  window.v6Logout = function() {
+    if (!confirm('क्या आप लॉगआउट करना चाहते हैं?')) return;
+    clearProf_();
+    LOCKED_STUDENT = null;
+    renderHub_('login');
+    window.renderDailySubjectCards();
+    window.renderSavedFullMocks();
+  };
+
+  window.v6Go = async function(tab) {
+    const prof = getProf_();
+    if (prof) autoFillInputs_(prof);
+    window.showTab(tab);
+    if (tab === 'key' && prof && prof.Password && typeof window.loadAnswerKey === 'function') {
+      window.loadAnswerKey();
+    }
+  };
+
+  // --- 7. DAILY MINI MOCK: DYNAMIC SYLLABUS FOLDERS + VIEW RESULT / RE-ATTEMPT ---
+  window.refreshDailyArchiveForSelection = async function() {
+    const b = document.getElementById('dl_bharti') ? document.getElementById('dl_bharti').value : '';
+    const p = document.getElementById('dl_post') ? document.getElementById('dl_post').value : '';
+    const prof = getProf_();
+    if (prof && prof.RegNo && (prof.Bharti !== b || prof.PostFolder !== p)) {
+      prof.Bharti = b; prof.PostFolder = p; setProf_(prof);
+      renderHub_();
+      rpcBg_('switchStudentPost', prof.RegNo, b, p).then(r => { if (r && r.ok) applySyncData_(r, prof.Password); }).catch(() => {});
+    }
+    if (PUBLIC_STATE && Array.isArray(PUBLIC_STATE.allDailyMeta)) {
+      PUBLIC_STATE.savedDailyDates = buildLocalDailyDates_(b, p);
+      window.renderSavedDailyDates();
+    }
+  };
+
+  window.renderDailySubjectCards = function() {
+    const today = (PUBLIC_STATE && PUBLIC_STATE.today) ? PUBLIC_STATE.today : '';
+    const savedDates = (PUBLIC_STATE && PUBLIC_STATE.savedDailyDates) ? PUBLIC_STATE.savedDailyDates : [];
+    const selDate = document.getElementById('dl_date') ? (document.getElementById('dl_date').value || today) : today;
+    const selB = document.getElementById('dl_bharti') ? document.getElementById('dl_bharti').value : '';
+    const selP = document.getElementById('dl_post') ? document.getElementById('dl_post').value : '';
+
+    const navBtn = document.querySelector('#mainNav button[data-tab="daily"]');
+    if (navBtn) navBtn.textContent = '⚡ दैनिक मिनी मॉक';
+    const h2 = document.querySelector('#dailyMenuCard h2');
+    if (h2) h2.textContent = `⚡ दैनिक मिनी मॉक टेस्ट — ${selP || ''}`;
+
+    const dMap = {};
+    savedDates.forEach(d => { dMap[d.dateKey] = d.subjects || []; });
+    const availSubs = dMap[selDate] || [];
+    const chipDates = [];
+    if (today) chipDates.push(today);
+    savedDates.slice(0, 10).forEach(d => { if (d.dateKey && chipDates.indexOf(d.dateKey) === -1) chipDates.push(d.dateKey); });
+
+    const chipBox = document.getElementById('dailyDateQuickChips');
+    if (chipBox) {
+      chipBox.innerHTML = chipDates.length > 1
+        ? `<div style="font-size:12px;color:var(--gray);margin-bottom:4px;"><b>तिथि चुनें:</b></div>` +
+          chipDates.map(dt => `<button type="button" class="archive-chip ${dt === selDate ? 'active' : ''}" onclick="pickDailyDate('${dt}')">📅 ${dt}${dt === today ? ' (आज)' : ''}</button>`).join('')
+        : '';
+    }
+
+    const cardBox = document.getElementById('dailySubjectCards');
+    if (!cardBox) return;
+
+    const subjects = getDynamicSubjects_(selB, selP, selDate === today ? '' : selDate);
+    if (!subjects.length) {
+      cardBox.innerHTML = `<div class="alert a-info" style="grid-column:1/-1;">इस भर्ती के नए टेस्ट जल्द ही उपलब्ध होंगे।</div>`;
+      return;
+    }
+
+    const attMap = getDAttMap_();
+    const isToday = selDate === today;
+
+    cardBox.innerHTML = subjects.map(sub => {
+      const hasSaved = availSubs.indexOf(sub.key) !== -1;
+      const canStart = hasSaved || isToday;
+      const att = attMap[dKey_(selDate, selB, selP, sub.key)] || null;
+      const infoLine = (sub.miniCount && sub.miniMinutes) ? `${sub.miniCount} प्रश्न • ${sub.miniMinutes} मिनट` : selDate;
+
+      if (att) {
+        const tot = att.total ? `/${att.total}` : '';
+        return `
+          <div class="stat">
+            <b>${sub.name}</b>
+            <span>${infoLine}</span>
+            <div style="margin:6px 0;"><span class="badge b-on">✅ पूर्ण (अंक: ${att.score}${tot})</span></div>
+            <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">
+              <button type="button" class="btn btn-green btn-sm" onclick="v6ViewDailyResult('${sub.key}')">📊 रिजल्ट देखें</button>
+              <button type="button" class="btn btn-amber btn-sm" onclick="v6ReattemptDaily('${sub.key}')">🔁 री-अटेम्प्ट</button>
+            </div>
+          </div>`;
+      }
+
+      return `
+        <div class="stat">
+          <b>${sub.name}</b>
+          <span>${infoLine}</span>
+          <div style="margin:6px 0;">${hasSaved ? '<span class="badge b-on">✅ उपलब्ध</span>' : (isToday ? '<span class="badge b-info">⚡ आज का टेस्ट</span>' : '<span class="badge b-off">उपलब्ध नहीं</span>')}</div>
+          <button type="button" class="btn btn-blue btn-sm" ${canStart ? '' : 'disabled'} onclick="startDaily('${sub.key}')">
+            ${canStart ? '🚀 टेस्ट शुरू करें' : 'उपलब्ध नहीं'}
+          </button>
+        </div>`;
+    }).join('');
+
+    prefetchDailyBg_(selB, selP, selDate);
+  };
+
+  function openDailyHall_(res, subKey, b, p) {
+    const subs = getDynamicSubjects_(b, p, '');
+    const sObj = subs.find(x => x.key === subKey);
+    const subName = res.subjectName || (sObj ? sObj.name : subKey);
+    const durMin = Number(res.durationMinutes || 25);
+
+    DAILY = {
+      subject: subKey, subName, dateKey: res.dateKey, bharti: b, postFolder: p,
+      questions: res.questions, qIdx: 0, responses: {}, objections: {}, secondsLeft: durMin * 60
+    };
+    document.getElementById('dailyMenuCard').classList.add('hidden');
+    document.getElementById('dailyResultCard').classList.add('hidden');
+    document.getElementById('dailyHall').classList.remove('hidden');
+    setHubVis_(false);
+    document.getElementById('dlTitle').textContent = `⚡ ${p} — ${subName} (${res.questions.length}Q / ${durMin}m)`;
+    document.getElementById('dlTimer').textContent = `${String(durMin).padStart(2, '0')}:00`;
+    renderDailyQ();
+    const pal = document.getElementById('dlPalette');
+    if (pal && pal.previousElementSibling) pal.previousElementSibling.textContent = `प्रश्न (1–${DAILY.questions.length})`;
+
+    clearInterval(DL_TIMER);
+    DL_TIMER = setInterval(() => {
+      DAILY.secondsLeft--;
+      const m = Math.floor(DAILY.secondsLeft / 60), s = DAILY.secondsLeft % 60;
+      document.getElementById('dlTimer').textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      if (DAILY.secondsLeft <= 0) { clearInterval(DL_TIMER); window.submitDaily(); }
+    }, 1000);
+  }
+
+  window.startDaily = async function(subKey) {
+    const dt = document.getElementById('dl_date').value || (PUBLIC_STATE ? PUBLIC_STATE.today : '');
+    const b = document.getElementById('dl_bharti').value;
+    const p = document.getElementById('dl_post').value;
+    const bk = `${dt}|${b}|${p}`;
+
+    if (v6DailyMem[bk] && v6DailyMem[bk][subKey]) {
+      openDailyHall_(v6DailyMem[bk][subKey], subKey, b, p);
+      return;
+    }
+    window.showLoader(true, 'Please wait...');
+    try {
+      const res = await rpc('getDailyMiniTest', subKey, dt, b, p);
+      window.showLoader(false);
+      if (!res || !res.ok) return alert(cleanErr_(res && res.error));
+      if (!v6DailyMem[bk]) v6DailyMem[bk] = {};
+      v6DailyMem[bk][subKey] = res;
+      openDailyHall_(res, subKey, b, p);
+    } catch (e) { window.showLoader(false); }
+  };
+
+  window.submitDaily = async function() {
+    clearInterval(DL_TIMER);
+    let c = 0, w = 0;
+    DAILY.questions.forEach((q, i) => {
+      if (q.bonus === true) c++;
+      else if (DAILY.responses[i] !== undefined) { if (Number(DAILY.responses[i]) === Number(q.ans)) c++; else w++; }
+    });
+    DAILY.summary = { correct: c, wrong: w };
+
+    const m = getDAttMap_();
+    m[dKey_(DAILY.dateKey, DAILY.bharti, DAILY.postFolder, DAILY.subject)] = {
+      dateKey: DAILY.dateKey, subject: DAILY.subject, bharti: DAILY.bharti, postFolder: DAILY.postFolder,
+      correct: c, wrong: w, score: c, total: DAILY.questions.length,
+      responses: Object.assign({}, DAILY.responses), objections: Object.assign({}, DAILY.objections || {}),
+      submittedAt: new Date().toLocaleString('en-IN')
+    };
+    setDAttMap_(m);
+
+    document.getElementById('dailyHall').classList.add('hidden');
+    setHubVis_(true);
+    window.renderDailyResultUI();
+
+    const prof = getProf_();
+    rpcBg_('submitDailyMiniTest', {
+      regNo: (prof && prof.RegNo) || (document.getElementById('dl_reg') ? document.getElementById('dl_reg').value.trim() : 'GUEST'),
+      studentName: (prof && prof.Name) || (document.getElementById('dl_name') ? document.getElementById('dl_name').value.trim() : 'छात्र'),
+      dateKey: DAILY.dateKey, subject: DAILY.subject, bharti: DAILY.bharti, postFolder: DAILY.postFolder,
+      correct: c, wrong: w, score: c, total: DAILY.questions.length, responses: DAILY.responses
+    }).catch(() => {});
+  };
+
+  window.renderDailyResultUI = function() {
+    if (typeof _origRenderDailyResult === 'function') _origRenderDailyResult();
+    const card = document.getElementById('dailyResultCard');
+    if (!card || !DAILY) return;
+    const backBtn = card.querySelector('button[onclick="backToDailyMenu()"]');
+    if (backBtn && !card.querySelector('.v6-re-daily')) {
+      const rb = document.createElement('button');
+      rb.type = 'button';
+      rb.className = 'btn btn-amber no-print v6-re-daily';
+      rb.style.margin = '10px 0 10px 8px';
+      rb.textContent = '🔁 दोबारा दें (Re-attempt)';
+      rb.onclick = () => window.v6ReattemptDaily(DAILY.subject);
+      backBtn.insertAdjacentElement('afterend', rb);
+    }
+  };
+
+  window.v6ViewDailyResult = async function(subKey) {
+    const dt = document.getElementById('dl_date').value || (PUBLIC_STATE ? PUBLIC_STATE.today : '');
+    const b = document.getElementById('dl_bharti').value;
+    const p = document.getElementById('dl_post').value;
+    const att = getDAttMap_()[dKey_(dt, b, p, subKey)];
+    if (!att) return alert('रिजल्ट रिकॉर्ड नहीं मिला।');
+
+    const bk = `${dt}|${b}|${p}`;
+    let tData = (v6DailyMem[bk] && v6DailyMem[bk][subKey]) ? v6DailyMem[bk][subKey] : null;
+    if (!tData) {
+      window.showLoader(true, 'Please wait...');
+      try {
+        const r = await rpc('getDailyMiniTest', subKey, dt, b, p);
+        window.showLoader(false);
+        if (!r || !r.ok) return alert(cleanErr_(r && r.error));
+        tData = r;
+        if (!v6DailyMem[bk]) v6DailyMem[bk] = {};
+        v6DailyMem[bk][subKey] = r;
+      } catch (e) { window.showLoader(false); return; }
+    }
+    const resp = att.responses || {};
+    let c = 0, w = 0;
+    tData.questions.forEach((q, i) => {
+      if (q.bonus === true) c++;
+      else if (resp[i] !== undefined && resp[i] !== null && resp[i] !== '') {
+        if (Number(resp[i]) === Number(q.ans)) c++; else w++;
+      }
+    });
+    const subs = getDynamicSubjects_(b, p, '');
+    const sObj = subs.find(x => x.key === subKey);
+    DAILY = {
+      subject: subKey, subName: tData.subjectName || (sObj ? sObj.name : subKey),
+      dateKey: tData.dateKey || dt, bharti: b, postFolder: p, questions: tData.questions,
+      qIdx: 0, responses: resp, objections: att.objections || {},
+      summary: { correct: Object.keys(resp).length ? c : att.correct, wrong: Object.keys(resp).length ? w : att.wrong },
+      secondsLeft: 0
+    };
+    document.getElementById('dailyMenuCard').classList.add('hidden');
+    document.getElementById('dailyHall').classList.add('hidden');
+    window.renderDailyResultUI();
+  };
+
+  window.v6ReattemptDaily = function(subKey) {
+    if (!confirm('क्या आप यह मिनी मॉक दोबारा (Re-attempt) देना चाहते हैं?')) return;
+    window.startDaily(subKey);
+  };
+
+  window.backToDailyMenu = function() {
+    document.getElementById('dailyResultCard').classList.add('hidden');
+    document.getElementById('dailyMenuCard').classList.remove('hidden');
+    window.renderDailySubjectCards();
+  };
+
+  window.submitDailyObj = async function(qIdx) {
+    if (typeof _origSubmitDailyObj === 'function') await _origSubmitDailyObj(qIdx);
+    if (DAILY && DAILY.objections && DAILY.objections[qIdx]) {
+      const m = getDAttMap_(), k = dKey_(DAILY.dateKey, DAILY.bharti, DAILY.postFolder, DAILY.subject);
+      if (m[k]) { m[k].objections = Object.assign({}, DAILY.objections); setDAttMap_(m); }
+    }
+  };
+
+  // --- 8. FULL CBT MOCK: DYNAMIC SYLLABUS SUBJECTS + VIEW RESULT / RE-ATTEMPT ---
+  window.reloadFilteredArchiveForExam = function() {
+    const b = document.getElementById('ex_bharti') ? document.getElementById('ex_bharti').value : '';
+    const p = document.getElementById('ex_post') ? document.getElementById('ex_post').value : '';
+    if (PUBLIC_STATE && PUBLIC_STATE._allMocks) {
+      PUBLIC_STATE.savedMocks = PUBLIC_STATE._allMocks.filter(m => m.Bharti === b && m.PostFolder === p);
+    }
+    window.renderSavedFullMocks();
+  };
+
+  window.renderSavedFullMocks = function() {
+    const b = document.getElementById('ex_bharti') ? document.getElementById('ex_bharti').value : '';
+    const p = document.getElementById('ex_post') ? document.getElementById('ex_post').value : '';
+    const pat = getPat_(b, p);
+    const h2 = document.querySelector('#examLoginCard h2');
+    if (h2) {
+      h2.textContent = pat
+        ? `💻 ऑनलाइन फुल मॉक परीक्षा — ${p} (${pat.totalQuestions} प्रश्न • ${pat.durationMinutes} मिनट)`
+        : `💻 ऑनलाइन फुल मॉक परीक्षा — ${p || ''}`;
+    }
+
+    const mocks = (PUBLIC_STATE && PUBLIC_STATE.savedMocks) ? PUBLIC_STATE.savedMocks : [];
+    const sel = document.getElementById('ex_mock');
+    if (sel) {
+      const old = sel.value;
+      sel.innerHTML = mocks.length
+        ? mocks.map(m => `<option value="${m.MockId}">${m.MockId} — ${m.Title}</option>`).join('')
+        : '<option value="">अभी कोई टेस्ट उपलब्ध नहीं</option>';
+      if (old && mocks.some(m => m.MockId === old)) sel.value = old;
+      if (!sel.dataset.v6Bound) {
+        sel.dataset.v6Bound = '1';
+        sel.addEventListener('change', () => prefetchFullBg_(sel.value));
+      }
+      if (sel.value) prefetchFullBg_(sel.value);
+    }
+
+    const box = document.getElementById('savedFullMockArchive');
+    if (!box) return;
+    if (!mocks.length) {
+      box.innerHTML = '<div class="alert a-info">इस भर्ती के नए फुल मॉक टेस्ट जल्द ही उपलब्ध होंगे।</div>';
+      return;
+    }
+
+    const fAtt = getFAttMap_();
+    box.innerHTML = `<div class="tbl-wrap"><table><tr><th>मॉक ID</th><th>शीर्षक</th><th>तिथि</th><th>कार्रवाई</th></tr>` +
+      mocks.map(m => {
+        const a = fAtt[m.MockId];
+        const act = a
+          ? `<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;"><span class="badge b-on">✅ ${a.finalScore} अंक</span><button type="button" class="btn btn-green btn-sm" onclick="v6ViewFullResult('${m.MockId}')">📊 रिजल्ट देखें</button><button type="button" class="btn btn-amber btn-sm" onclick="v6ReattemptFull('${m.MockId}')">🔁 री-अटेम्प्ट</button></div>`
+          : `<button type="button" class="btn btn-blue btn-sm" onclick="v6SelectAndStartFull('${m.MockId}')">🚀 शुरू करें</button>`;
+        return `<tr><td><b>${m.MockId}</b></td><td>${m.Title}</td><td>${m.ExamDate}</td><td>${act}</td></tr>`;
+      }).join('') + `</table></div>`;
+  };
+
+  window.v6SelectAndStartFull = function(mockId) {
+    const sel = document.getElementById('ex_mock');
+    if (sel) sel.value = mockId;
+    const prof = getProf_();
+    if (prof) autoFillInputs_(prof);
+    startCBTFlow_(false);
+  };
+
+  window.v6ViewFullResult = async function(mockId) {
+    const prof = getProf_();
+    const id = (prof && prof.RegNo) || (document.getElementById('ex_roll') ? document.getElementById('ex_roll').value.trim() : '');
+    const pw = (prof && prof.Password) || (document.getElementById('ex_pass') ? document.getElementById('ex_pass').value.trim() : '');
+    if (!id || !pw) { window.showTab('key'); return alert('कृपया अपना छात्र ID व पासवर्ड दर्ज करें।'); }
+    window.showLoader(true, 'Please wait...');
+    try {
+      const res = await rpc('fetchAnswerKeyAndResponse', id, pw, mockId);
+      window.showLoader(false);
+      if (!res || !res.ok) return alert(cleanErr_(res && res.error));
+      syncSecMeta_(res.subjects, res.questions);
+      LAST_KEY_DATA = res;
+      document.getElementById('ak_roll').value = id;
+      document.getElementById('ak_pass').value = pw;
+      window.showTab('key');
+      renderAnswerKeyUI();
+      const topCard = document.querySelector('#keyContent .card');
+      if (topCard && !topCard.querySelector('.v6-re-full')) {
+        const rb = document.createElement('button');
+        rb.type = 'button';
+        rb.className = 'btn btn-amber btn-sm no-print v6-re-full';
+        rb.style.marginTop = '10px';
+        rb.textContent = '🔁 दोबारा दें (Re-attempt)';
+        rb.onclick = () => window.v6ReattemptFull(res.attempt.MockId);
+        topCard.appendChild(rb);
+      }
+    } catch (e) { window.showLoader(false); }
+  };
+
+  window.v6ReattemptFull = function(mockId) {
+    if (!confirm(`क्या आप फुल मॉक (${mockId}) दोबारा (Re-attempt) देना चाहते हैं?`)) return;
+    closeModal();
+    const sel = document.getElementById('ex_mock');
+    if (sel) sel.value = mockId;
+    const prof = getProf_();
+    if (prof) autoFillInputs_(prof);
+    window.showTab('exam');
+    startCBTFlow_(true);
+  };
+
+  function openAlreadyModal_(mockId, scoreVal) {
+    openModal(`
+      <h3>✅ यह फुल मॉक (${mockId}) आप पहले दे चुके हैं</h3>
+      <div class="alert a-ok">आप अपना रिजल्ट व हल देख सकते हैं या दोबारा (Re-attempt) दे सकते हैं।${scoreVal !== undefined && scoreVal !== '' ? `<br><b>प्राप्तांक:</b> ${scoreVal} अंक` : ''}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px;">
+        <button type="button" class="btn btn-outline" onclick="closeModal()">बंद करें</button>
+        <button type="button" class="btn btn-green" onclick="closeModal();v6ViewFullResult('${mockId}')">📊 रिजल्ट देखें</button>
+        <button type="button" class="btn btn-amber" onclick="v6ReattemptFull('${mockId}')">🔁 री-अटेम्प्ट</button>
+      </div>
+    `);
+  }
+
+  async function startCBTFlow_(allowRe) {
+    const prof = getProf_();
+    const roll = (document.getElementById('ex_roll') ? document.getElementById('ex_roll').value.trim() : '') || (prof ? prof.RegNo : '');
+    const pass = (document.getElementById('ex_pass') ? document.getElementById('ex_pass').value.trim() : '') || (prof ? prof.Password : '');
+    const mock = document.getElementById('ex_mock') ? document.getElementById('ex_mock').value.trim() : '';
+    const errEl = document.getElementById('examErr');
+    if (errEl) errEl.classList.add('hidden');
+    if (!roll || !pass) return alert('कृपया पहले ऊपर छात्र पोर्टल में लॉगिन करें।');
+    if (!mock) return alert('कृपया उपलब्ध मॉक टेस्ट चुनें।');
+
+    if (!allowRe) {
+      const localA = getFAttMap_()[mock];
+      if (localA) return openAlreadyModal_(mock, localA.finalScore);
+    }
+
+    const cached = v6FullMem[mock] || null;
+    window.showLoader(true, 'Please wait...');
+    try {
+      const res = await rpc('startSundayExam', roll, pass, mock, !!cached, !!allowRe);
+      window.showLoader(false);
+      if (!res || !res.ok) {
+        if (res && res.alreadyAttempted) return openAlreadyModal_(res.mockId, '');
+        if (errEl) { errEl.textContent = cleanErr_(res && res.error); errEl.classList.remove('hidden'); }
+        else alert(cleanErr_(res && res.error));
+        return;
+      }
+
+      let finalQ = res.questions, subjList = res.subjects || [];
+      if (res.questionsSkipped && cached) {
+        finalQ = cached.questions;
+        if (!subjList.length) subjList = cached.subjects || [];
+      } else if (!finalQ) {
+        window.showLoader(true, 'Please wait...');
+        const qr = await rpc('getSafeFullMockQuestions', res.roll.MockId);
+        window.showLoader(false);
+        if (!qr || !qr.ok) return alert(cleanErr_(qr && qr.error));
+        finalQ = qr.questions;
+        if (!subjList.length) subjList = qr.subjects || [];
+      }
+      v6FullMem[res.roll.MockId] = { questions: finalQ, subjects: subjList };
+
+      const activeSecs = syncSecMeta_(subjList, finalQ);
+      if (!activeSecs.length) return alert('यह टेस्ट अभी उपलब्ध नहीं है।');
+
+      const dur = Number(res.durationMinutes || 120);
+      const firstVis = {};
+      firstVis[`${activeSecs[0].key}_0`] = true;
+
+      CBT = {
+        roll: res.roll, password: pass, student: res.student, mockTitle: res.mockTitle,
+        neg: res.negativeMarking, isReattempt: !!(allowRe || res.isReattempt),
+        questions: finalQ, activeSecs, secIdx: 0, qIdx: 0,
+        responses: {}, visited: firstVis, marked: {}, secondsLeft: dur * 60
+      };
+      document.getElementById('examLoginCard').classList.add('hidden');
+      document.getElementById('examDoneCard').classList.add('hidden');
+      document.getElementById('cbtHall').classList.remove('hidden');
+      setHubVis_(false);
+      document.getElementById('cbtTitle').textContent = `${CBT.mockTitle} (${CBT.roll.MockId})`;
+      document.getElementById('cbtUser').textContent = `${CBT.student.Name} | ${CBT.student.PostFolder}`;
+      document.getElementById('cbtNegBadge').textContent = CBT.neg > 0 ? `नेगेटिव: -${CBT.neg}` : 'नेगेटिव: 0';
+      document.getElementById('cbtTimer').textContent = `${String(dur).padStart(2, '0')}:00`;
+      renderCBTSecTabs();
+      renderCBTQuestion();
+
+      clearInterval(CBT_TIMER);
+      CBT_TIMER = setInterval(() => {
+        CBT.secondsLeft--;
+        const m = Math.floor(CBT.secondsLeft / 60), s = CBT.secondsLeft % 60;
+        document.getElementById('cbtTimer').textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        if (CBT.secondsLeft <= 0) { clearInterval(CBT_TIMER); window.finalSubmitCBT(); }
+      }, 1000);
+    } catch (e) { window.showLoader(false); }
+  }
+
+  window.startCBT = function() { return startCBTFlow_(false); };
+
+  window.finalSubmitCBT = async function() {
+    closeModal();
+    clearInterval(CBT_TIMER);
+    const lRoll = CBT.roll.RollNo, lMock = CBT.roll.MockId, sName = CBT.student.Name, sPost = CBT.student.PostFolder, wasRe = !!CBT.isReattempt;
+    window.showLoader(true, 'Please wait...');
+    try {
+      const res = await rpc('submitSundayExam', { rollNo: lRoll, mockId: lMock, responses: CBT.responses, isReattempt: wasRe });
+      window.showLoader(false);
+      if (!res || !res.ok) return alert(cleanErr_(res && res.error));
+
+      const fm = getFAttMap_();
+      fm[lMock] = { attemptId: res.attemptId, mockId: lMock, rollNo: lRoll, correct: res.correct, wrong: res.wrong, finalScore: res.finalScore, submittedAt: res.submittedAt };
+      setFAttMap_(fm);
+
+      document.getElementById('cbtHall').classList.add('hidden');
+      setHubVis_(true);
+      document.getElementById('examDoneCard').innerHTML = `
+        <h2>✅ परीक्षा सफलतापूर्वक जमा हो गई!</h2>
+        <div class="alert a-ok"><b>अभ्यर्थी:</b> ${sName} | <b>पोस्ट:</b> ${sPost}<br><b>अंतिम स्कोर:</b> <b>${res.finalScore} अंक</b> (सही: ${res.correct}, गलत: ${res.wrong})</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-green" onclick="v6ViewFullResult('${lMock}')">📊 रिजल्ट व हल देखें</button>
+          <button type="button" class="btn btn-amber" onclick="v6ReattemptFull('${lMock}')">🔁 दोबारा दें (Re-attempt)</button>
+          <button type="button" class="btn btn-outline" onclick="v6BackToExamMenu()">📋 सभी टेस्ट</button>
+        </div>`;
+      document.getElementById('examDoneCard').classList.remove('hidden');
+      CBT = null;
+      window.renderSavedFullMocks();
+    } catch (e) { window.showLoader(false); }
+  };
+
+  window.v6BackToExamMenu = function() {
+    document.getElementById('examDoneCard').classList.add('hidden');
+    document.getElementById('examLoginCard').classList.remove('hidden');
+    window.renderSavedFullMocks();
+  };
+
+  // --- 9. ADMIN PANEL v6.0 COMPATIBILITY (DYNAMIC SUBJECTS GENERATION) ---
+  window.runDailyAI = async function(force) {
+    const b = document.getElementById('ai_bharti').value;
+    const p = document.getElementById('ai_post').value;
+    window.showLoader(true, `[${p}] सिलेबस पैटर्न जाँचा जा रहा है...`);
+    try {
+      const plan = await rpc('adminGetGenerationPlan', ADMIN_PASS, 'DAILY', '', b, p);
+      if (!plan || !plan.ok) { window.showLoader(false); return alert('❌ ' + ((plan && plan.error) || 'त्रुटि')); }
+      const done = [], errs = [];
+      for (let i = 0; i < plan.subjects.length; i++) {
+        const sk = plan.subjects[i], sn = (plan.subjectNames && plan.subjectNames[sk]) || sk, cnt = plan.counts[sk] || 20;
+        window.showLoader(true, `[${p}] मिनी मॉक: ${sn} (${cnt}Q) — चरण ${i + 1}/${plan.subjects.length}...`);
+        const r = await rpc('adminGenerateDailySingleSubject', ADMIN_PASS, !!force, b, p, sk);
+        if (r && r.ok) done.push(r.message || sn);
+        else errs.push(`${sn}: ${(r && r.error) || 'त्रुटि'}`);
+        if (i < plan.subjects.length - 1) await waitMs_(1500);
+      }
+      window.showLoader(false);
+      alert((done.length ? `✅ तैयार: ${done.join(', ')}\n` : '') + (errs.length ? `⚠️ असफल:\n${errs.join('\n')}` : ''));
+      PUBLIC_STATE = await rpc('getPublicState');
+      PUBLIC_STATE._allMocks = (PUBLIC_STATE.savedMocks || []).slice();
+      window.renderSavedDailyDates();
+      refreshAdmin();
+    } catch (e) { window.showLoader(false); }
+  };
+
+  window.runSundayAI = async function() {
+    const dt = document.getElementById('ai_sun_date').value || PUBLIC_STATE.nextSunday;
+    const b = document.getElementById('ai_bharti').value;
+    const p = document.getElementById('ai_post').value;
+    window.showLoader(true, `[${p}] फुल मॉक पैटर्न जाँचा जा रहा है...`);
+    try {
+      const plan = await rpc('adminGetGenerationPlan', ADMIN_PASS, 'FULL', dt, b, p);
+      if (!plan || !plan.ok) { window.showLoader(false); return alert('❌ ' + ((plan && plan.error) || 'त्रुटि')); }
+      const dk = 'D' + Date.now();
+      for (let i = 0; i < plan.subjects.length; i++) {
+        const sk = plan.subjects[i], sn = (plan.subjectNames && plan.subjectNames[sk]) || sk, cnt = plan.counts[sk] || 25;
+        window.showLoader(true, `[${p}] फुल मॉक: ${sn} (${cnt}Q) — चरण ${i + 1}/${plan.subjects.length}...`);
+        const r = await rpc('adminGenerateFullMockSingleSubject', ADMIN_PASS, dt, b, p, sk, dk);
+        if (!r || !r.ok) { window.showLoader(false); return alert(`❌ ${sn}: ${(r && r.error) || 'त्रुटि'}`); }
+        if (i < plan.subjects.length - 1) await waitMs_(1500);
+      }
+      window.showLoader(true, `[${p}] फुल मॉक सेव हो रहा है...`);
+      const fin = await rpc('adminFinalizeFullMock', ADMIN_PASS, dt, b, p, dk);
+      window.showLoader(false);
+      alert(fin && fin.ok ? '✅ ' + fin.message : '❌ ' + ((fin && fin.error) || 'त्रुटि'));
+      if (fin && fin.ok) {
+        PUBLIC_STATE = await rpc('getPublicState');
+        PUBLIC_STATE._allMocks = (PUBLIC_STATE.savedMocks || []).slice();
+        window.renderSavedFullMocks();
+        refreshAdmin();
+      }
+    } catch (e) { window.showLoader(false); }
+  };
+
+  window.renderAdminAll = function() {
+    if (typeof _origRenderAdminAll === 'function') _origRenderAdminAll();
+    if (!ADMIN_DATA) return;
+    const dailyTbl = document.getElementById('adDailyTable');
+    if (dailyTbl) {
+      const list = ADMIN_DATA.dailyBanks || [];
+      dailyTbl.innerHTML = list.length
+        ? `<table><tr><th>तिथि</th><th>भर्ती / पोस्ट</th><th>विषय</th><th>समय</th><th>कार्रवाई</th></tr>${list.map((b, i) => `<tr><td><b>${b.DateKey}</b></td><td>${b.PostFolder || b.Bharti}</td><td>${b.SubjectName || b.Subject}</td><td>${b.CreatedAt}</td><td><button class="btn btn-red btn-sm" onclick="deleteDailyMockByIdx(${i})">🗑️ डिलीट</button></td></tr>`).join('')}</table>`
+        : '<div class="alert a-info">अभी कोई दैनिक मिनी मॉक नहीं है।</div>';
+    }
+  };
+
+  // --- 10. TAB HOOKS & CLEAN BOOT ---
+  window.showTab = function(tab) {
+    if (tab === 'admit' || tab === 'apply') {
+      tab = 'daily';
+      if (!getProf_()) renderHub_('signup');
+    }
+    if (typeof _origShowTab === 'function') _origShowTab(tab);
+    hideRemovedUI_();
+    const inHall = (document.getElementById('cbtHall') && !document.getElementById('cbtHall').classList.contains('hidden')) ||
+                   (document.getElementById('dailyHall') && !document.getElementById('dailyHall').classList.contains('hidden'));
+    setHubVis_(tab !== 'admin' && !inHall);
+    if (tab === 'daily') window.renderDailySubjectCards();
+    if (tab === 'exam') window.renderSavedFullMocks();
+  };
+
+  window.renderHome = function() {
+    if (typeof _origRenderHome === 'function') _origRenderHome();
+    hideRemovedUI_();
+  };
+
+  window.applyLocks = function() {
+    if (typeof _origApplyLocks === 'function') _origApplyLocks();
+    hideRemovedUI_();
+  };
+
+  window.onPortalReadyCustom = function() {
+    if (typeof _origOnReady === 'function') { try { _origOnReady(); } catch (e) {} }
+    hideRemovedUI_();
+    if (INIT_PARAMS.admin === '1' || v6Booted) return;
+    v6Booted = true;
+
+    const prof = getProf_();
+    const uId = INIT_PARAMS.reg || INIT_PARAMS.roll || '';
+    const uPw = INIT_PARAMS.pass || '';
+    const uB = INIT_PARAMS.bharti || '';
+    const uP = INIT_PARAMS.post || '';
+
+    if (uId) {
+      syncStudent_(uId, uPw, uB, uP, false).then(ok => {
+        if (ok) {
+          cleanUrl_();
+          if (INIT_PARAMS.tab === 'exam') window.showTab('exam');
+          else if (INIT_PARAMS.tab === 'daily') window.showTab('daily');
+        }
+      });
+    } else if (prof && prof.RegNo) {
+      autoFillInputs_(prof);
+      renderHub_();
+      syncStudent_(prof.RegNo, prof.Password, prof.Bharti, prof.PostFolder, true);
+    } else {
+      renderHub_('login');
+    }
+  };
+
+  hideRemovedUI_();
+  renderHub_();
+})();
