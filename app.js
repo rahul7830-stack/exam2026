@@ -1841,3 +1841,245 @@ runSundayAI = async function() {
     showLoader(false);
   }
 };
+// =========================================================================
+// TURBO SPEED BOOST UI — 0 MS INSTANT OPEN, INSTANT FILTER & PREFETCH (Bottom)
+// =========================================================================
+
+const PS_CACHE_KEY_PUB = 'ps_public_state_v4';
+const DAILY_PREFETCH_MEM = {};
+let _PREFETCH_INFLIGHT = {};
+let _HAS_INSTANT_BOOT_CACHE = false;
+
+async function rpcSilent(fnName, ...args) {
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    redirect: 'follow',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ fn: fnName, args: args })
+  });
+  return await res.json();
+}
+
+function savePublicCache_(st) {
+  try {
+    localStorage.setItem(PS_CACHE_KEY_PUB, JSON.stringify({ ts: Date.now(), data: st }));
+  } catch (e) {}
+}
+
+function loadPublicCache_() {
+  try {
+    const raw = localStorage.getItem(PS_CACHE_KEY_PUB);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    return (obj && obj.data) ? obj.data : null;
+  } catch (e) { return null; }
+}
+
+function buildLocalDailyDates_(bFilt, pFilt) {
+  const meta = (PUBLIC_STATE && PUBLIC_STATE.allDailyMeta) ? PUBLIC_STATE.allDailyMeta : [];
+  const byDate = {};
+  meta.forEach(m => {
+    if (bFilt && m.b !== bFilt) return;
+    if (pFilt && m.p !== pFilt) return;
+    if (!byDate[m.d]) byDate[m.d] = [];
+    if (byDate[m.d].indexOf(m.s) === -1) byDate[m.d].push(m.s);
+  });
+  return Object.keys(byDate).sort().reverse().map(dt => ({ dateKey: dt, subjects: byDate[dt] }));
+}
+
+function prefetchDailyInBackground_() {
+  const b = document.getElementById('dl_bharti') ? document.getElementById('dl_bharti').value : '';
+  const p = document.getElementById('dl_post') ? document.getElementById('dl_post').value : '';
+  const dt = document.getElementById('dl_date') ? document.getElementById('dl_date').value : (PUBLIC_STATE ? PUBLIC_STATE.today : '');
+  if (!b || !p || !dt) return;
+  const bKey = `${dt}|${b}|${p}`;
+  if (DAILY_PREFETCH_MEM[bKey] || _PREFETCH_INFLIGHT[bKey]) return;
+
+  const savedDates = (PUBLIC_STATE && PUBLIC_STATE.savedDailyDates) ? PUBLIC_STATE.savedDailyDates : [];
+  const match = savedDates.find(x => x.dateKey === dt);
+  if (!match || !match.subjects || !match.subjects.length) return;
+
+  _PREFETCH_INFLIGHT[bKey] = true;
+  rpcSilent('getDailyBundleForPost', b, p, dt).then(res => {
+    if (res && res.ok && res.bundle) {
+      DAILY_PREFETCH_MEM[bKey] = res.bundle;
+    }
+  }).catch(() => {}).finally(() => {
+    delete _PREFETCH_INFLIGHT[bKey];
+  });
+}
+
+const _orig_rpc_turbo = rpc;
+rpc = async function(fnName, ...args) {
+  if (fnName === 'getPublicState' && _HAS_INSTANT_BOOT_CACHE) {
+    const fresh = await rpcSilent('getPublicState');
+    if (fresh && fresh.portalName) savePublicCache_(fresh);
+    return fresh;
+  }
+  if (fnName === 'getStudentApprovedArchive' && _HAS_INSTANT_BOOT_CACHE) {
+    return await rpcSilent(fnName, ...args);
+  }
+  const out = await _orig_rpc_turbo(fnName, ...args);
+  if (fnName === 'getPublicState' && out && out.portalName) {
+    savePublicCache_(out);
+  }
+  return out;
+};
+
+refreshDailyArchiveForSelection = async function() {
+  const b = document.getElementById('dl_bharti').value;
+  const p = document.getElementById('dl_post').value;
+  if (PUBLIC_STATE && Array.isArray(PUBLIC_STATE.allDailyMeta)) {
+    PUBLIC_STATE.savedDailyDates = buildLocalDailyDates_(b, p);
+    renderSavedDailyDates();
+    prefetchDailyInBackground_();
+    return;
+  }
+  const res = await rpcSilent('getSavedTestsArchive', b, p);
+  if (res && res.ok) {
+    PUBLIC_STATE.savedDailyDates = res.savedDailyDates;
+    renderSavedDailyDates();
+    prefetchDailyInBackground_();
+  }
+};
+
+const _prev_renderDailySubjectCards_turbo = renderDailySubjectCards;
+renderDailySubjectCards = function() {
+  _prev_renderDailySubjectCards_turbo();
+  prefetchDailyInBackground_();
+};
+
+function openDailyHallImmediate_(res, subject, bVal, pVal) {
+  const subName = SEC_META.find(s => s.key === subject)?.name || subject;
+  const durMin = Number(res.durationMinutes || 30);
+  DAILY = {
+    subject,
+    subName,
+    dateKey: res.dateKey,
+    bharti: bVal,
+    postFolder: pVal,
+    questions: res.questions,
+    qIdx: 0,
+    responses: {},
+    objections: {},
+    secondsLeft: durMin * 60
+  };
+  document.getElementById('dailyMenuCard').classList.add('hidden');
+  document.getElementById('dailyResultCard').classList.add('hidden');
+  document.getElementById('dailyHall').classList.remove('hidden');
+  document.getElementById('dlTitle').textContent = `⚡ ${pVal} — ${subName} (${res.dateKey}) • ${res.questions.length}Q / ${durMin}m`;
+  document.getElementById('dlTimer').textContent = `${String(durMin).padStart(2,'0')}:00`;
+  renderDailyQ();
+  const palBox = document.getElementById('dlPalette');
+  const palTitle = palBox && palBox.previousElementSibling;
+  if (palTitle) palTitle.textContent = `प्रश्न (1–${DAILY.questions.length})`;
+
+  clearInterval(DL_TIMER);
+  DL_TIMER = setInterval(() => {
+    DAILY.secondsLeft--;
+    const m = Math.floor(DAILY.secondsLeft / 60), s = DAILY.secondsLeft % 60;
+    document.getElementById('dlTimer').textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    if (DAILY.secondsLeft <= 0) { clearInterval(DL_TIMER); submitDaily(); }
+  }, 1000);
+}
+
+startDaily = async function(subject) {
+  const chosenDate = document.getElementById('dl_date').value || (PUBLIC_STATE ? PUBLIC_STATE.today : '');
+  const bVal = document.getElementById('dl_bharti').value;
+  const pVal = document.getElementById('dl_post').value;
+  const regVal = document.getElementById('dl_reg').value.trim() || (LOCKED_STUDENT ? LOCKED_STUDENT.RegNo : '');
+
+  if (LOCKED_STUDENT && (LOCKED_STUDENT.Bharti !== bVal || LOCKED_STUDENT.PostFolder !== pVal)) {
+    return alert(`आपको केवल अपनी पोस्ट (${LOCKED_STUDENT.PostFolder}) का मिनी मॉक देने की अनुमति है।`);
+  }
+
+  const bKey = `${chosenDate}|${bVal}|${pVal}`;
+  if (DAILY_PREFETCH_MEM[bKey] && DAILY_PREFETCH_MEM[bKey][subject]) {
+    openDailyHallImmediate_(DAILY_PREFETCH_MEM[bKey][subject], subject, bVal, pVal);
+    return;
+  }
+
+  showLoader(true, `[${pVal}] प्रश्न लोड हो रहे हैं...`);
+  try {
+    const res = await rpc('getDailyMiniTest', subject, chosenDate, bVal, pVal, regVal);
+    if (!res.ok) return alert(res.error);
+    if (!DAILY_PREFETCH_MEM[bKey]) DAILY_PREFETCH_MEM[bKey] = {};
+    DAILY_PREFETCH_MEM[bKey][subject] = res;
+    openDailyHallImmediate_(res, subject, bVal, pVal);
+  } catch (e) {}
+};
+
+submitDaily = async function() {
+  clearInterval(DL_TIMER);
+  let c = 0, w = 0;
+  DAILY.questions.forEach((q, i) => {
+    if (q.bonus === true) c++;
+    else if (DAILY.responses[i] !== undefined) {
+      if (Number(DAILY.responses[i]) === Number(q.ans)) c++; else w++;
+    }
+  });
+  DAILY.summary = { correct: c, wrong: w };
+  document.getElementById('dailyHall').classList.add('hidden');
+  renderDailyResultUI();
+
+  rpcSilent('submitDailyMiniTest', {
+    regNo: document.getElementById('dl_reg').value.trim() || (LOCKED_STUDENT ? LOCKED_STUDENT.RegNo : ''),
+    studentName: document.getElementById('dl_name').value.trim() || (LOCKED_STUDENT ? LOCKED_STUDENT.Name : 'अभ्यर्थी'),
+    dateKey: DAILY.dateKey,
+    subject: DAILY.subject,
+    bharti: DAILY.bharti,
+    postFolder: DAILY.postFolder,
+    correct: c, wrong: w, score: c
+  }).catch(() => {});
+};
+
+const _prev_showTab_turbo = showTab;
+showTab = function(tab) {
+  _prev_showTab_turbo(tab);
+  if (tab === 'daily') prefetchDailyInBackground_();
+};
+
+const _prev_onPortalReadyCustom_turbo = (typeof onPortalReadyCustom === 'function') ? onPortalReadyCustom : null;
+onPortalReadyCustom = function() {
+  if (_prev_onPortalReadyCustom_turbo) _prev_onPortalReadyCustom_turbo();
+  if (!LOCKED_STUDENT && PUBLIC_STATE && Array.isArray(PUBLIC_STATE.allDailyMeta)) {
+    const b = document.getElementById('dl_bharti') ? document.getElementById('dl_bharti').value : '';
+    const p = document.getElementById('dl_post') ? document.getElementById('dl_post').value : '';
+    PUBLIC_STATE.savedDailyDates = buildLocalDailyDates_(b, p);
+    renderSavedDailyDates();
+  }
+  prefetchDailyInBackground_();
+};
+
+(function instantBootFromCache_() {
+  const cached = loadPublicCache_();
+  if (!cached) return;
+  _HAS_INSTANT_BOOT_CACHE = true;
+  PUBLIC_STATE = cached;
+  PUBLIC_STATE._allMocks = (cached.savedMocks || []).slice();
+  const savedStu = getLocalStudent_();
+  if (savedStu && !INIT_PARAMS.roll && !INIT_PARAMS.reg) {
+    LOCKED_STUDENT = savedStu;
+  }
+  onApplyBhartiChange();
+  if (typeof syncBhartiConfigUI_ === 'function' && cached.bhartiConfig) {
+    syncBhartiConfigUI_(cached.bhartiConfig);
+  }
+  renderHome();
+  applyLocks();
+  if (LOCKED_STUDENT) {
+    PUBLIC_STATE.savedMocks = PUBLIC_STATE._allMocks.filter(m =>
+      m.Bharti === LOCKED_STUDENT.Bharti && m.PostFolder === LOCKED_STUDENT.PostFolder
+    );
+    if (Array.isArray(PUBLIC_STATE.allDailyMeta)) {
+      PUBLIC_STATE.savedDailyDates = buildLocalDailyDates_(LOCKED_STUDENT.Bharti, LOCKED_STUDENT.PostFolder);
+    }
+  } else if (Array.isArray(PUBLIC_STATE.allDailyMeta)) {
+    const b = document.getElementById('dl_bharti') ? document.getElementById('dl_bharti').value : '';
+    const p = document.getElementById('dl_post') ? document.getElementById('dl_post').value : '';
+    PUBLIC_STATE.savedDailyDates = buildLocalDailyDates_(b, p);
+  }
+  renderSavedFullMocks();
+  renderSavedDailyDates();
+  prefetchDailyInBackground_();
+})();
