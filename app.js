@@ -3407,3 +3407,218 @@ async function confirmResetPassword() {
   };
   if (typeof ADM_DATA !== 'undefined' && ADM_DATA) patchModelOptionsV122_();
 })();
+// =========================================================================
+// v13.1 UNIVERSAL SAFE SVG FIGURE RENDERER (ALL QUESTIONS + 4 VISUAL OPTIONS)
+// Works in Daily Hall, Full CBT Hall, Result Split View & Objection Modal
+// Paste at the VERY BOTTOM of app.js -> Commit changes (No index.html edit needed)
+// =========================================================================
+
+(function() {
+  function injectV13Css_() {
+    if ($('v13FigCss')) return;
+    const st = document.createElement('style');
+    st.id = 'v13FigCss';
+    st.textContent =
+      '.ps13-fig-wrap{margin:10px 0;padding:10px;background:#ffffff;border:1.5px solid #cbd5e1;border-radius:10px;text-align:center;overflow:hidden;}' +
+      '.ps13-fig-img{display:block;margin:0 auto;max-width:100%;width:auto;max-height:240px;height:auto;object-fit:contain;background:#fff;}' +
+      '.ps13-opt-grid{display:grid;grid-template-columns:repeat(2,minmax(130px,1fr));gap:8px;margin:8px 0;}' +
+      '@media(max-width:540px){.ps13-opt-grid{grid-template-columns:1fr;}}' +
+      '.ps13-opt-fig{display:block;margin-top:6px;max-width:100%;max-height:110px;height:auto;border:1px solid #e2e8f0;border-radius:6px;background:#fff;padding:4px;}';
+    document.head.appendChild(st);
+  }
+
+  // Strict client-side SVG sanitizer + DOMParser XML check + <img> data URI (blocks script execution)
+  function v13CleanSvg_(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    const m = raw.trim().match(/<svg[\s\S]*<\/svg>/i);
+    if (!m) return '';
+    let s = m[0]
+      .replace(/<!DOCTYPE[\s\S]*?>/gi, '')
+      .replace(/<\?[\s\S]*?\?>/gi, '')
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/<(script|foreignObject|iframe|object|embed|style|link|meta|audio|video|animate|set|animateTransform|animateMotion|a|image|feImage|use|switch)[^>]*>[\s\S]*?<\/\1>/gi, '')
+      .replace(/<(script|foreignObject|iframe|object|embed|style|link|meta|audio|video|animate|set|animateTransform|animateMotion|a|image|feImage|use|switch)[^>]*\/?>/gi, '')
+      .replace(/\s+on[a-z0-9_-]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/\s+(?:xlink:)?href\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/javascript\s*:/gi, '')
+      .replace(/data\s*:/gi, '');
+
+    if (!/xmlns\s*=\s*["']http:\/\/www\.w3\.org\/2000\/svg["']/i.test(s)) {
+      s = s.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+    }
+    if (!/viewBox\s*=/i.test(s)) {
+      s = s.replace(/^<svg\b/i, '<svg viewBox="0 0 240 150"');
+    }
+
+    try {
+      const doc = new DOMParser().parseFromString(s, 'image/svg+xml');
+      if (!doc || !doc.documentElement || doc.querySelector('parsererror')) return '';
+      if (String(doc.documentElement.localName || '').toLowerCase() !== 'svg') return '';
+      return new XMLSerializer().serializeToString(doc.documentElement);
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function v13SvgUri_(svgStr) {
+    const clean = v13CleanSvg_(svgStr);
+    return clean ? ('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(clean)) : '';
+  }
+
+  function v13FigBoxHtml_(qObj) {
+    if (!qObj || !qObj.svg) return '';
+    const uri = v13SvgUri_(qObj.svg);
+    return uri ? ('<div class="ps13-fig-wrap"><img class="ps13-fig-img" src="' + uri + '" alt="प्रश्न आकृति (Question Diagram)" loading="eager"></div>') : '';
+  }
+
+  function v13OptSvgHtml_(qObj, idx) {
+    if (!qObj || !Array.isArray(qObj.o_svg) || !qObj.o_svg[idx]) return '';
+    const uri = v13SvgUri_(qObj.o_svg[idx]);
+    return uri ? ('<img class="ps13-opt-fig" src="' + uri + '" alt="विकल्प ' + String.fromCharCode(65 + idx) + ' आकृति" loading="eager">') : '';
+  }
+
+  function getLangMode_() {
+    try {
+      const v = localStorage.getItem('ps10_exam_lang');
+      if (v === 'hi' || v === 'en' || v === 'both') return v;
+    } catch (e) {}
+    return 'both';
+  }
+
+  function v13QText_(qObj) {
+    if (!qObj) return '';
+    const m = getLangMode_(), hi = esc(qObj.q || ''), en = (qObj.q_en && String(qObj.q_en).trim()) ? esc(qObj.q_en) : '';
+    const txt = (m === 'hi' || !en) ? ('<div>' + hi + '</div>')
+      : (m === 'en' ? ('<div>' + en + '</div>')
+        : ('<div>' + hi + '</div><div style="font-weight:500;font-size:13.5px;color:#334155;margin-top:4px;line-height:1.45;">' + en + '</div>'));
+    return txt + v13FigBoxHtml_(qObj);
+  }
+
+  function v13OptContent_(qObj, idx) {
+    if (!qObj || !Array.isArray(qObj.o)) return '-';
+    const m = getLangMode_(), hi = String(qObj.o[idx] || '').trim();
+    const en = (Array.isArray(qObj.o_en) && qObj.o_en[idx]) ? String(qObj.o_en[idx]).trim() : '';
+    const txt = (m === 'hi' || !en) ? ('<span>' + esc(hi) + '</span>')
+      : (m === 'en' ? ('<span>' + esc(en) + '</span>')
+        : (en === hi ? ('<span>' + esc(hi) + '</span>')
+          : ('<span>' + esc(hi) + '<div style="font-size:12px;color:#475569;font-weight:400;margin-top:1px;">' + esc(en) + '</div></span>')));
+    return '<div style="width:100%;">' + txt + v13OptSvgHtml_(qObj, idx) + '</div>';
+  }
+
+  // 1. Daily Mini Mock Hall
+  const _v13OrigDailyQ = window.renderDailyQ;
+  window.renderDailyQ = function() {
+    injectV13Css_();
+    if (typeof _v13OrigDailyQ === 'function') _v13OrigDailyQ();
+    if (!DAILY || !Array.isArray(DAILY.questions)) return;
+    const i = DAILY.qIdx, q = DAILY.questions[i], ch = DAILY.responses[i];
+    if (!q || (!q.svg && !q.o_svg)) return;
+
+    const hasOptFigs = Array.isArray(q.o_svg) && q.o_svg.some(Boolean);
+    const optsHtml = q.o.map((_, idx) =>
+      '<div class="opt ' + (ch === idx ? 'sel' : '') + '" onclick="DAILY.responses[' + i + ']=' + idx + ';renderDailyQ()"><b>(' + String.fromCharCode(65 + idx) + ')</b> ' + v13OptContent_(q, idx) + '</div>'
+    ).join('');
+
+    $('dlQBody').innerHTML =
+      '<div style="font-weight:700;font-size:15px;margin-bottom:10px;"><b>Q' + (i + 1) + '.</b> ' + v13QText_(q) + '</div>' +
+      (hasOptFigs ? '<div class="ps13-opt-grid">' + optsHtml + '</div>' : optsHtml) +
+      (ch !== undefined ? '<button type="button" class="btn btn-out btn-sm mt" onclick="delete DAILY.responses[' + i + '];renderDailyQ()">उत्तर हटाएँ</button>' : '');
+  };
+
+  // 2. Full CBT Hall
+  const _v13OrigCBT = window.renderCBT;
+  window.renderCBT = function() {
+    injectV13Css_();
+    if (typeof _v13OrigCBT === 'function') _v13OrigCBT();
+    if (!CBT || !CBT.secs || !CBT.secs[CBT.secIdx]) return;
+    const sec = CBT.secs[CBT.secIdx], list = CBT.questions[sec.key] || [], i = CBT.qIdx, q = list[i];
+    if (!q || (!q.svg && !q.o_svg)) return;
+
+    const k = sec.key + '_' + i, ch = CBT.responses[k];
+    const hasOptFigs = Array.isArray(q.o_svg) && q.o_svg.some(Boolean);
+    const optsHtml = q.o.map((_, idx) =>
+      '<div class="opt ' + (ch === idx ? 'sel' : '') + '" onclick="CBT.responses[\'' + k + '\']=' + idx + ';renderCBT()"><b>(' + String.fromCharCode(65 + idx) + ')</b> ' + v13OptContent_(q, idx) + '</div>'
+    ).join('');
+
+    $('cbtQBody').innerHTML =
+      '<div style="font-weight:700;font-size:15px;margin-bottom:10px;"><b>[' + esc(sec.name) + '] Q' + (i + 1) + '.</b> ' + v13QText_(q) + '</div>' +
+      (hasOptFigs ? '<div class="ps13-opt-grid">' + optsHtml + '</div>' : optsHtml) +
+      (ch !== undefined ? '<button type="button" class="btn btn-out btn-sm mt" onclick="delete CBT.responses[\'' + k + '\'];renderCBT()">उत्तर हटाएँ</button>' : '');
+  };
+
+  // 3. Result Split View (Daily + Full Answer Key) & Objection Modal
+  function v13InjectResultFigs_(containerEl, qLookupFn) {
+    if (!containerEl) return;
+    injectV13Css_();
+    containerEl.querySelectorAll('.ps12-qcard').forEach(card => {
+      if (card.dataset.v13Done) return;
+      const objBtn = card.querySelector('button[onclick*="openObjModal"]');
+      let qObj = null;
+      if (objBtn) {
+        const oc = objBtn.getAttribute('onclick') || '';
+        const m = oc.match(/openObjModal\('([^']*)','([^']*)',(\d+),/);
+        if (m) qObj = qLookupFn(m[2], Number(m[3]), card);
+      }
+      if (!qObj) {
+        const bEl = card.querySelector('b');
+        const qm = bEl && String(bEl.textContent || '').match(/^Q(\d+)\./);
+        if (qm) qObj = qLookupFn(null, Number(qm[1]) - 1, card);
+      }
+      if (!qObj || (!qObj.svg && !qObj.o_svg)) return;
+      card.dataset.v13Done = '1';
+
+      if (qObj.svg) {
+        const optsWrap = card.querySelector('.ps12-opts');
+        if (optsWrap) optsWrap.insertAdjacentHTML('beforebegin', v13FigBoxHtml_(qObj));
+      }
+      if (Array.isArray(qObj.o_svg)) {
+        card.querySelectorAll('.ps12-opt').forEach((row, oIdx) => {
+          const figHtml = v13OptSvgHtml_(qObj, oIdx);
+          if (figHtml) (row.querySelector('.ps12-opt-l') || row).insertAdjacentHTML('beforeend', figHtml);
+        });
+      }
+    });
+  }
+
+  const _v13OrigDailyRes = window.renderDailyResult;
+  window.renderDailyResult = function() {
+    if (typeof _v13OrigDailyRes === 'function') _v13OrigDailyRes();
+    if (!DAILY || !Array.isArray(DAILY.questions)) return;
+    v13InjectResultFigs_($('dailyResultCard'), (_, idx) => DAILY.questions[idx] || null);
+  };
+
+  const _v13OrigAnsKey = window.renderAnswerKey;
+  window.renderAnswerKey = function(d) {
+    if (typeof _v13OrigAnsKey === 'function') _v13OrigAnsKey(d);
+    if (!d || !d.questions) return;
+    const secNameToKey = {};
+    const secs = (typeof buildSecs === 'function') ? buildSecs(d.questions, d.subjects) : [];
+    secs.forEach(s => { secNameToKey[String(s.name || '').trim()] = s.key; });
+
+    v13InjectResultFigs_($('keyContent'), (sec, idx, cardEl) => {
+      if (sec && d.questions[sec]) return d.questions[sec][idx] || null;
+      if (cardEl) {
+        const bdg = cardEl.querySelector('.between .badge.b-info');
+        const sk = bdg ? secNameToKey[String(bdg.textContent || '').trim()] : '';
+        if (sk && d.questions[sk]) return d.questions[sk][idx] || null;
+      }
+      const ks = Object.keys(d.questions);
+      return ks.length === 1 ? (d.questions[ks[0]][idx] || null) : null;
+    });
+  };
+
+  const _v13OrigOpenObj = window.openObjModal;
+  window.openObjModal = function(mid, sec, qi, offAns, isD) {
+    if (typeof _v13OrigOpenObj === 'function') _v13OrigOpenObj(mid, sec, qi, offAns, isD);
+    injectV13Css_();
+    let qIt = null;
+    if (isD && DAILY && Array.isArray(DAILY.questions)) qIt = DAILY.questions[qi] || null;
+    else if (!isD && LAST_KEY && LAST_KEY.questions && LAST_KEY.questions[sec]) qIt = LAST_KEY.questions[sec][qi] || null;
+    if (!qIt || !qIt.svg) return;
+    const modal = $('modalBox') || $('modalBg');
+    const preview = modal && modal.querySelector('div[style*="background:#f8fafc"]');
+    if (preview && !preview.querySelector('.ps13-fig-wrap')) {
+      preview.insertAdjacentHTML('beforeend', v13FigBoxHtml_(qIt));
+    }
+  };
+})();
