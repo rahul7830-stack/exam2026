@@ -2788,3 +2788,463 @@ async function confirmResetPassword() {
     renderAdminFolders_();
   }
 })();
+// =========================================================================
+// v12.0 RESULT ANALYTICS: SCORE & RANK PIE CHARTS + RIGHT/WRONG SPLIT VIEW
+// + SUBJECT-WISE BREAKDOWN + ALL 4 OPTIONS + ON-CLICK SOLUTION TOGGLE
+// Paste at the VERY BOTTOM of app.js -> Commit changes (No index.html edit needed)
+// =========================================================================
+
+(function() {
+  let dViewMode = 'split';
+  let fViewMode = 'split';
+  let fSubFilter = 'ALL';
+  let solCounter = 0;
+
+  const escJs = s => esc(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+  function getLangMode_() {
+    try {
+      const v = localStorage.getItem('ps10_exam_lang');
+      if (v === 'hi' || v === 'en' || v === 'both') return v;
+    } catch (e) {}
+    return 'both';
+  }
+
+  function v12QHtml_(qObj) {
+    if (!qObj) return '';
+    const m = getLangMode_(), hi = esc(qObj.q || ''), en = (qObj.q_en && String(qObj.q_en).trim()) ? esc(qObj.q_en) : '';
+    if (m === 'hi' || !en) return '<div>' + hi + '</div>';
+    if (m === 'en') return '<div>' + en + '</div>';
+    return '<div>' + hi + '</div><div style="font-weight:500;font-size:13px;color:#334155;margin-top:3px;">' + en + '</div>';
+  }
+
+  function v12OptHtml_(qObj, idx) {
+    if (!qObj || !Array.isArray(qObj.o)) return '-';
+    const m = getLangMode_(), hi = String(qObj.o[idx] || '').trim();
+    const en = (Array.isArray(qObj.o_en) && qObj.o_en[idx]) ? String(qObj.o_en[idx]).trim() : '';
+    if (m === 'hi' || !en) return '<span>' + esc(hi) + '</span>';
+    if (m === 'en') return '<span>' + esc(en) + '</span>';
+    if (en === hi) return '<span>' + esc(hi) + '</span>';
+    return '<span>' + esc(hi) + '<div style="font-size:12px;color:#475569;font-weight:400;margin-top:1px;">' + esc(en) + '</div></span>';
+  }
+
+  function injectV12Css_() {
+    if ($('v12ResCss')) return;
+    const st = document.createElement('style');
+    st.id = 'v12ResCss';
+    st.textContent =
+      '.ps12-dash{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(265px,1fr));align-items:center;background:linear-gradient(135deg,#f8fafc,#eff6ff);border:1px solid #bfdbfe;border-radius:12px;padding:14px;margin:10px 0 14px;}' +
+      '.ps12-pie-wrap{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;}' +
+      '.ps12-svg-box{position:relative;width:148px;height:148px;flex-shrink:0;}' +
+      '.ps12-svg-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;padding:10px;}' +
+      '.ps12-legend{display:flex;flex-direction:column;gap:6px;font-size:13px;min-width:128px;}' +
+      '.ps12-leg-row{display:flex;align-items:center;justify-content:space-between;gap:8px;}' +
+      '.ps12-dot{width:11px;height:11px;border-radius:3px;display:inline-block;margin-right:6px;}' +
+      '.ps12-kpi-grid{display:grid;grid-template-columns:repeat(2,minmax(115px,1fr));gap:8px;}' +
+      '.ps12-kpi{background:#fff;border:1px solid #dbeafe;border-radius:10px;padding:9px;text-align:center;}' +
+      '.ps12-kpi small{display:block;font-size:11px;color:#475569;font-weight:700;}' +
+      '.ps12-kpi b{display:block;font-size:17px;color:#0f172a;margin-top:2px;}' +
+      '.ps12-kpi.kpi-rank{background:linear-gradient(135deg,#fef3c7,#fffbeb);border-color:#fcd34d;}' +
+      '.ps12-kpi.kpi-score{background:linear-gradient(135deg,#dcfce7,#f0fdf4);border-color:#86efac;}' +
+      '.ps12-sub-bar,.ps12-mode-bar{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0;align-items:center;}' +
+      '.ps12-pill{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:99px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;}' +
+      '.ps12-pill[aria-pressed="true"]{background:#1d4ed8;color:#fff;border-color:#1d4ed8;}' +
+      '.ps12-pill.p-ok[aria-pressed="true"]{background:#15803d;border-color:#15803d;}' +
+      '.ps12-pill.p-bad[aria-pressed="true"]{background:#b91c1c;border-color:#b91c1c;}' +
+      '.ps12-pill.p-skp[aria-pressed="true"]{background:#475569;border-color:#475569;}' +
+      '.ps12-split{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start;}' +
+      '@media(max-width:860px){.ps12-split{grid-template-columns:1fr;}}' +
+      '.ps12-col{border-radius:12px;padding:10px;border:1.5px solid #e2e8f0;background:#fff;}' +
+      '.ps12-col-ok{border-color:#86efac;background:#f0fdf4;}' +
+      '.ps12-col-bad{border-color:#fecaca;background:#fef2f2;}' +
+      '.ps12-col-hdr{font-size:14px;font-weight:800;padding:7px 10px;border-radius:8px;margin-bottom:9px;display:flex;justify-content:space-between;align-items:center;}' +
+      '.ps12-col-ok .ps12-col-hdr{background:#dcfce7;color:#166534;}' +
+      '.ps12-col-bad .ps12-col-hdr{background:#fee2e2;color:#991b1b;}' +
+      '.ps12-qcard{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:10px;}' +
+      '.ps12-qcard.q-ok{border-left:4px solid #16a34a;}' +
+      '.ps12-qcard.q-bad{border-left:4px solid #dc2626;}' +
+      '.ps12-qcard.q-skp{border-left:4px solid #64748b;}' +
+      '.ps12-opts{display:grid;gap:6px;margin:8px 0;}' +
+      '.ps12-opt{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;font-size:13px;}' +
+      '.ps12-opt-l{display:flex;align-items:flex-start;gap:7px;}' +
+      '.ps12-opt.opt-correct{background:#dcfce7;border-color:#16a34a;color:#14532d;font-weight:700;}' +
+      '.ps12-opt.opt-wrong{background:#fee2e2;border-color:#dc2626;color:#7f1d1d;font-weight:700;}' +
+      '.ps12-sol-box{margin-top:8px;padding:9px 11px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:12.5px;color:#1e293b;line-height:1.55;}' +
+      '.ps12-bar-bg{height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden;display:flex;min-width:90px;}';
+    document.head.appendChild(st);
+  }
+
+  function langBarHtml_() {
+    if (typeof setExamLanguage !== 'function') return '';
+    const m = getLangMode_();
+    return '<div class="v105-lang-wrap"><div class="between no-print v105-lang-bar" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:6px 10px;margin:0 0 8px;">' +
+      '<span style="font-size:12px;font-weight:700;color:#334155;">🌐 भाषा (Language):</span>' +
+      '<div class="flex" style="gap:5px;">' +
+      '<button type="button" class="btn btn-sm ' + (m === 'both' ? 'btn-blue' : 'btn-out') + '" onclick="setExamLanguage(\'both\')">दोनों (HI + EN)</button>' +
+      '<button type="button" class="btn btn-sm ' + (m === 'hi' ? 'btn-blue' : 'btn-out') + '" onclick="setExamLanguage(\'hi\')">केवल हिंदी</button>' +
+      '<button type="button" class="btn btn-sm ' + (m === 'en' ? 'btn-blue' : 'btn-out') + '" onclick="setExamLanguage(\'en\')">Only English</button>' +
+      '</div></div></div>';
+  }
+
+  // --- 1. ACCESSIBLE, PRINT-SAFE SVG PIE CHARTS (SCORE PIE + RANK/PERCENTILE RING) ---
+  function buildAnalyticsChartsHtml_(correct, wrong, skipped, scoreVal, maxScore, rankInfo, negMarks) {
+    const c = Math.max(0, Number(correct) || 0);
+    const w = Math.max(0, Number(wrong) || 0);
+    const u = Math.max(0, Number(skipped) || 0);
+    const tot = Math.max(1, c + w + u);
+    const r = 54, circ = 2 * Math.PI * r;
+
+    const lenC = (c / tot) * circ;
+    const lenW = (w / tot) * circ;
+    const lenU = Math.max(0, circ - lenC - lenW);
+    const pctC = Math.round((c / tot) * 100);
+    const pctW = Math.round((w / tot) * 100);
+    const pctU = Math.max(0, 100 - pctC - pctW);
+    const acc = (c + w) > 0 ? Math.round((c / (c + w)) * 100) : 0;
+
+    const hasRk = !!(rankInfo && rankInfo.rank);
+    const rkTxt = hasRk ? ('#' + rankInfo.rank + ' / ' + rankInfo.totalStudents) : 'लोड हो रहा...';
+    const pctNum = hasRk ? Math.max(0, Math.min(100, Number(rankInfo.percentile || 0))) : 0;
+    const pctLen = (pctNum / 100) * circ;
+    const pctileTxt = hasRk ? (pctNum + '%ile') : '—';
+    const topTxt = (hasRk && rankInfo.topScore !== undefined) ? String(rankInfo.topScore) : '—';
+
+    const segC = lenC > 0 ? '<circle cx="74" cy="74" r="' + r + '" fill="none" stroke="#16a34a" stroke-width="20" stroke-dasharray="' + lenC.toFixed(2) + ' ' + circ.toFixed(2) + '" stroke-dashoffset="0" transform="rotate(-90 74 74)"></circle>' : '';
+    const segW = lenW > 0 ? '<circle cx="74" cy="74" r="' + r + '" fill="none" stroke="#dc2626" stroke-width="20" stroke-dasharray="' + lenW.toFixed(2) + ' ' + circ.toFixed(2) + '" stroke-dashoffset="' + (-lenC).toFixed(2) + '" transform="rotate(-90 74 74)"></circle>' : '';
+    const segU = lenU > 0 ? '<circle cx="74" cy="74" r="' + r + '" fill="none" stroke="#94a3b8" stroke-width="20" stroke-dasharray="' + lenU.toFixed(2) + ' ' + circ.toFixed(2) + '" stroke-dashoffset="' + (-(lenC + lenW)).toFixed(2) + '" transform="rotate(-90 74 74)"></circle>' : '';
+    const negRow = negMarks ? '<div class="ps12-leg-row" style="color:#b91c1c;border-top:1px dashed #cbd5e1;padding-top:4px;"><span>नेगेटिव मार्किंग</span><b>-' + negMarks + '</b></div>' : '';
+
+    const aria1 = 'स्कोर ' + scoreVal + '/' + maxScore + ', सही ' + c + ' (' + pctC + '%), गलत ' + w + ' (' + pctW + '%), छोड़े ' + u;
+    const aria2 = 'रैंक ' + rkTxt + ', परसेंटाइल ' + pctileTxt;
+
+    return '<div class="ps12-dash">' +
+      '<div class="ps12-pie-wrap">' +
+        '<div class="ps12-svg-box">' +
+          '<svg width="148" height="148" viewBox="0 0 148 148" role="img" aria-label="' + esc(aria1) + '">' +
+            '<circle cx="74" cy="74" r="' + r + '" fill="none" stroke="#e2e8f0" stroke-width="20"></circle>' +
+            segC + segW + segU +
+          '</svg>' +
+          '<div class="ps12-svg-center"><span style="font-size:11px;color:#475569;font-weight:700;">स्कोर</span><b style="font-size:19px;color:#0f172a;line-height:1.1;">' + esc(String(scoreVal)) + '</b><span style="font-size:11px;color:#64748b;">/ ' + maxScore + '</span></div>' +
+        '</div>' +
+        '<div class="ps12-legend">' +
+          '<div class="ps12-leg-row"><span><i class="ps12-dot" style="background:#16a34a;"></i>सही (Right)</span><b>' + c + ' (' + pctC + '%)</b></div>' +
+          '<div class="ps12-leg-row"><span><i class="ps12-dot" style="background:#dc2626;"></i>गलत (Wrong)</span><b>' + w + ' (' + pctW + '%)</b></div>' +
+          '<div class="ps12-leg-row"><span><i class="ps12-dot" style="background:#94a3b8;"></i>छोड़े (Skip)</span><b>' + u + ' (' + pctU + '%)</b></div>' +
+          negRow +
+        '</div>' +
+      '</div>' +
+      '<div class="ps12-pie-wrap">' +
+        '<div class="ps12-svg-box">' +
+          '<svg width="148" height="148" viewBox="0 0 148 148" role="img" aria-label="' + esc(aria2) + '">' +
+            '<circle cx="74" cy="74" r="' + r + '" fill="none" stroke="#fde68a" stroke-width="18"></circle>' +
+            '<circle class="v12-rk-arc" cx="74" cy="74" r="' + r + '" fill="none" stroke="#d97706" stroke-width="18" stroke-dasharray="' + pctLen.toFixed(2) + ' ' + circ.toFixed(2) + '" stroke-dashoffset="0" transform="rotate(-90 74 74)"></circle>' +
+          '</svg>' +
+          '<div class="ps12-svg-center"><span style="font-size:11px;color:#92400e;font-weight:700;">🏆 रैंक</span><b class="v12-rank-val" style="font-size:16px;color:#0f172a;line-height:1.15;">' + esc(rkTxt) + '</b><span class="v12-pct-mini" style="font-size:11px;color:#b45309;font-weight:700;">' + esc(pctileTxt) + '</span></div>' +
+        '</div>' +
+        '<div class="ps12-kpi-grid">' +
+          '<div class="ps12-kpi kpi-score"><small>📊 स्कोर</small><b>' + esc(String(scoreVal)) + '/' + maxScore + '</b></div>' +
+          '<div class="ps12-kpi kpi-rank"><small>🎯 सटीकता</small><b>' + acc + '%</b></div>' +
+          '<div class="ps12-kpi" style="grid-column:1/-1;"><small>👑 टॉपर स्कोर / परसेंटाइल</small><b class="v12-pct-val" style="font-size:14px;">Top: ' + esc(topTxt) + ' • ' + esc(pctileTxt) + '</b></div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function patchLiveRankDom_(containerEl, rk) {
+    if (!containerEl || !rk || !rk.rank) return;
+    const rv = containerEl.querySelector('.v12-rank-val');
+    const pm = containerEl.querySelector('.v12-pct-mini');
+    const pv = containerEl.querySelector('.v12-pct-val');
+    const arc = containerEl.querySelector('.v12-rk-arc');
+    if (rv) rv.textContent = '#' + rk.rank + ' / ' + rk.totalStudents;
+    if (pm) pm.textContent = rk.percentile + '%ile';
+    if (pv) pv.textContent = 'Top: ' + rk.topScore + ' • ' + rk.percentile + '%ile';
+    if (arc) {
+      const circ = 2 * Math.PI * 54;
+      const pLen = (Math.max(0, Math.min(100, Number(rk.percentile || 0))) / 100) * circ;
+      arc.setAttribute('stroke-dasharray', pLen.toFixed(2) + ' ' + circ.toFixed(2));
+    }
+  }
+
+  // --- 2. QUESTION CARD: ALL 4 OPTIONS + ON-CLICK SOLUTION DISCLOSURE (ARIA) ---
+  window.v12ToggleSol = function(btnEl, solId) {
+    const panel = $(solId);
+    if (!panel || !btnEl) return;
+    const isOpen = btnEl.getAttribute('aria-expanded') === 'true';
+    btnEl.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+    panel.hidden = isOpen;
+    btnEl.textContent = isOpen ? '💡 हल देखें (View Solution)' : '🔼 हल छिपाएँ (Hide Solution)';
+  };
+
+  window.v12ToggleAllSols = function(containerId, showAll) {
+    const box = $(containerId);
+    if (!box) return;
+    box.querySelectorAll('button.v12-sol-btn').forEach(btn => {
+      const targetId = btn.getAttribute('aria-controls');
+      const panel = targetId ? $(targetId) : null;
+      if (!panel) return;
+      btn.setAttribute('aria-expanded', showAll ? 'true' : 'false');
+      panel.hidden = !showAll;
+      btn.textContent = showAll ? '🔼 हल छिपाएँ (Hide Solution)' : '💡 हल देखें (View Solution)';
+    });
+  };
+
+  function v12QuestionCard_(item, idx, chosen, objLabel, canObj, mockId, secKey, secLabel, isDaily) {
+    const hasCh = chosen !== undefined && chosen !== null && chosen !== '';
+    const chNum = hasCh ? Number(chosen) : -1;
+    const ansNum = Number(item.ans);
+    const isBonus = item.bonus === true;
+    const isRight = isBonus || (hasCh && chNum === ansNum);
+    const isWrong = !isBonus && hasCh && chNum !== ansNum;
+
+    const cardCls = isRight ? 'q-ok' : (isWrong ? 'q-bad' : 'q-skp');
+    const stBadge = isBonus
+      ? '<span class="badge b-info">🎁 बोनस</span>'
+      : (!hasCh ? '<span class="badge b-off">⏭️ छोड़ा</span>' : (isRight ? '<span class="badge b-on">✅ सही</span>' : '<span class="badge b-red">❌ गलत</span>'));
+
+    // ALL 4 OPTIONS displayed clearly
+    const opts = Array.isArray(item.o) ? item.o : [];
+    const optsHtml = opts.map((_, oIdx) => {
+      const L = String.fromCharCode(65 + oIdx);
+      const isCorrectOpt = oIdx === ansNum;
+      const isUserOpt = hasCh && oIdx === chNum;
+      let cls = '', tag = '';
+      if (isCorrectOpt && isUserOpt) { cls = 'opt-correct'; tag = '<span class="badge b-on">✅ आपका उत्तर (सही)</span>'; }
+      else if (isCorrectOpt) { cls = 'opt-correct'; tag = '<span class="badge b-on">✔ सही उत्तर</span>'; }
+      else if (isUserOpt) { cls = 'opt-wrong'; tag = '<span class="badge b-red">❌ आपका उत्तर</span>'; }
+      return '<div class="ps12-opt ' + cls + '"><div class="ps12-opt-l"><b>(' + L + ')</b> ' + v12OptHtml_(item, oIdx) + '</div><div style="flex-shrink:0;">' + tag + '</div></div>';
+    }).join('');
+
+    const solId = 'v12sol_' + (++solCounter);
+    const solTxt = esc(item.sol || 'इस प्रश्न के लिए विस्तृत हल उपलब्ध नहीं है।');
+    const objHtml = objLabel
+      ? '<span class="badge b-info">' + esc(objLabel) + '</span>'
+      : (canObj ? '<button type="button" class="btn btn-out btn-sm no-print" onclick="openObjModal(\'' + escJs(mockId) + '\',\'' + escJs(secKey) + '\',' + idx + ',' + ansNum + ',' + (!!isDaily) + ')">⚠️ आपत्ति दर्ज करें</button>' : '');
+    const secBadge = secLabel ? '<span class="badge b-info" style="margin-right:4px;">' + esc(secLabel) + '</span>' : '';
+
+    return '<div class="ps12-qcard ' + cardCls + '">' +
+      '<div class="between" style="align-items:flex-start;gap:8px;">' +
+        '<div style="font-size:14px;font-weight:700;color:#0f172a;">' + secBadge + '<b>Q' + (idx + 1) + '.</b> ' + v12QHtml_(item) + '</div>' +
+        stBadge +
+      '</div>' +
+      '<div class="ps12-opts">' + optsHtml + '</div>' +
+      '<div class="flex no-print" style="margin-top:6px;">' +
+        '<button type="button" class="btn btn-blue btn-sm v12-sol-btn" aria-expanded="false" aria-controls="' + solId + '" onclick="v12ToggleSol(this,\'' + solId + '\')">💡 हल देखें (View Solution)</button>' +
+        objHtml +
+      '</div>' +
+      '<div id="' + solId + '" class="ps12-sol-box" hidden><b>📘 विस्तृत हल:</b> ' + solTxt + '</div>' +
+    '</div>';
+  }
+
+  function renderSplitLayout_(items, viewMode, containerId, setModeFn) {
+    const rightItems = items.filter(x => x.status === 'right');
+    const wrongItems = items.filter(x => x.status === 'wrong');
+    const skipItems = items.filter(x => x.status === 'skipped');
+
+    const modeBar = '<div class="ps12-mode-bar no-print" role="group" aria-label="परिणाम दृश्य">' +
+      '<button type="button" class="ps12-pill" aria-pressed="' + (viewMode === 'split' ? 'true' : 'false') + '" onclick="' + setModeFn + '(\'split\')">⚖️ सही / गलत साथ-साथ</button>' +
+      '<button type="button" class="ps12-pill p-ok" aria-pressed="' + (viewMode === 'right' ? 'true' : 'false') + '" onclick="' + setModeFn + '(\'right\')">✅ केवल सही (' + rightItems.length + ')</button>' +
+      '<button type="button" class="ps12-pill p-bad" aria-pressed="' + (viewMode === 'wrong' ? 'true' : 'false') + '" onclick="' + setModeFn + '(\'wrong\')">❌ केवल गलत (' + wrongItems.length + ')</button>' +
+      '<button type="button" class="ps12-pill p-skp" aria-pressed="' + (viewMode === 'skipped' ? 'true' : 'false') + '" onclick="' + setModeFn + '(\'skipped\')">⏭️ छोड़े गए (' + skipItems.length + ')</button>' +
+      '<button type="button" class="ps12-pill" aria-pressed="' + (viewMode === 'all' ? 'true' : 'false') + '" onclick="' + setModeFn + '(\'all\')">📋 क्रम से सभी (' + items.length + ')</button>' +
+      '<button type="button" class="btn btn-out btn-sm" style="margin-left:auto;" onclick="v12ToggleAllSols(\'' + containerId + '\',true)">सभी हल खोलें</button>' +
+      '<button type="button" class="btn btn-out btn-sm" onclick="v12ToggleAllSols(\'' + containerId + '\',false)">सभी हल छिपाएँ</button>' +
+    '</div>';
+
+    let body = '';
+    if (viewMode === 'split') {
+      const rHtml = rightItems.length ? rightItems.map(x => x.html).join('') : '<div class="alert a-info">इस श्रेणी में कोई सही प्रश्न नहीं है।</div>';
+      const wHtml = wrongItems.length ? wrongItems.map(x => x.html).join('') : '<div class="alert a-ok">शानदार! इस श्रेणी में एक भी गलत प्रश्न नहीं है।</div>';
+      const sBlock = skipItems.length
+        ? '<details class="ps-folder mt" style="margin-top:12px;"><summary><span>⏭️ छोड़े गए प्रश्न (Unattempted — ' + skipItems.length + ')</span><span class="badge b-off">खोलकर देखें</span></summary><div class="ps-folder-body">' + skipItems.map(x => x.html).join('') + '</div></details>'
+        : '';
+      body = '<div class="ps12-split">' +
+        '<div class="ps12-col ps12-col-ok"><div class="ps12-col-hdr"><span>✅ सही प्रश्न (Right)</span><span>' + rightItems.length + '</span></div>' + rHtml + '</div>' +
+        '<div class="ps12-col ps12-col-bad"><div class="ps12-col-hdr"><span>❌ गलत प्रश्न (Wrong)</span><span>' + wrongItems.length + '</span></div>' + wHtml + '</div>' +
+      '</div>' + sBlock;
+    } else {
+      const list = viewMode === 'right' ? rightItems : (viewMode === 'wrong' ? wrongItems : (viewMode === 'skipped' ? skipItems : items));
+      body = list.length ? list.map(x => x.html).join('') : '<div class="alert a-info">इस फ़िल्टर में कोई प्रश्न नहीं है।</div>';
+    }
+    return modeBar + body;
+  }
+
+  // --- 3. DAILY MINI MOCK RESULT ---
+  window.v12SetDailyView = function(m) { dViewMode = m; window.renderDailyResult(); };
+
+  function fetchDailyRankBg_(dObj, attScore) {
+    if (!dObj || !PROF) return;
+    rpc('getDailyMiniRank', dObj.dateKey, dObj.subject, dObj.bharti, dObj.postFolder, PROF.RegNo, attScore).then(r => {
+      if (!r || !r.ok || !DAILY) return;
+      if (DAILY.dateKey !== dObj.dateKey || DAILY.subject !== dObj.subject) return;
+      DAILY.rankInfo = { rank: r.rank, totalStudents: r.totalStudents, percentile: r.percentile, topScore: r.topScore };
+      patchLiveRankDom_($('dailyResultCard'), DAILY.rankInfo);
+    }).catch(() => {});
+  }
+
+  window.submitDaily = function() {
+    clearInterval(DL_TMR);
+    let c = 0, w = 0;
+    DAILY.questions.forEach((q, i) => {
+      if (q.bonus === true) c++;
+      else if (DAILY.responses[i] !== undefined) { if (Number(DAILY.responses[i]) === Number(q.ans)) c++; else w++; }
+    });
+    DAILY.summary = { correct: c, wrong: w };
+    DAILY.rankInfo = null;
+    dViewMode = 'split';
+
+    const snap = { dateKey: DAILY.dateKey, subject: DAILY.subject, bharti: DAILY.bharti, postFolder: DAILY.postFolder };
+    const atts = getDA();
+    atts[dKey(DAILY.dateKey, DAILY.bharti, DAILY.postFolder, DAILY.subject)] = {
+      dateKey: DAILY.dateKey, subject: DAILY.subject, bharti: DAILY.bharti, postFolder: DAILY.postFolder,
+      correct: c, wrong: w, score: c, total: DAILY.questions.length,
+      responses: Object.assign({}, DAILY.responses), objections: Object.assign({}, DAILY.objections || {}),
+      submittedAt: new Date().toLocaleString('en-IN')
+    };
+    setDA(atts);
+    $('dailyHallCard').classList.add('hidden');
+    $('studentTabsBar').classList.remove('hidden');
+    window.renderDailyResult();
+
+    rpc('submitDailyMiniTest', {
+      regNo: PROF.RegNo, studentName: PROF.Name, dateKey: snap.dateKey, subject: snap.subject,
+      bharti: snap.bharti, postFolder: snap.postFolder, correct: c, wrong: w, score: c,
+      total: DAILY.questions.length, responses: DAILY.responses
+    }).then(() => fetchDailyRankBg_(snap, c)).catch(() => fetchDailyRankBg_(snap, c));
+  };
+
+  window.renderDailyResult = function() {
+    injectV12Css_();
+    if (!DAILY) return;
+    const c = DAILY.summary.correct, w = DAILY.summary.wrong, tot = DAILY.questions.length;
+    const u = Math.max(0, tot - c - w);
+    const mkId = 'DAILY|' + DAILY.dateKey + '|' + DAILY.bharti + '|' + DAILY.postFolder;
+
+    const items = DAILY.questions.map((q, i) => {
+      const ch = DAILY.responses[i], hasCh = ch !== undefined && ch !== null && ch !== '';
+      const isRight = q.bonus === true || (hasCh && Number(ch) === Number(q.ans));
+      const status = isRight ? 'right' : (hasCh ? 'wrong' : 'skipped');
+      const objLbl = (DAILY.objections && DAILY.objections[i]) ? ('आपत्ति दर्ज: ' + DAILY.objections[i]) : '';
+      return { status, html: v12QuestionCard_(q, i, ch, objLbl, true, mkId, DAILY.subject, '', true) };
+    });
+
+    const pieCard = buildAnalyticsChartsHtml_(c, w, u, c, tot, DAILY.rankInfo, 0);
+    const splitHtml = renderSplitLayout_(items, dViewMode, 'dailyResultCard', 'v12SetDailyView');
+
+    $('dailyResultCard').innerHTML =
+      langBarHtml_() +
+      '<div class="between mb"><h3>📊 मिनी मॉक परिणाम — ' + esc(DAILY.subName) + ' (' + esc(DAILY.dateKey) + ')</h3>' +
+      '<div class="flex no-print"><button type="button" class="btn btn-out btn-sm" onclick="backToDaily()">⬅️ फ़ोल्डर पर वापस</button>' +
+      '<button type="button" class="btn btn-amber btn-sm" onclick="reattemptDaily(\'' + escJs(DAILY.subject) + '\',\'' + escJs(DAILY.dateKey) + '\')">🔁 Re-attempt</button></div></div>' +
+      pieCard + splitHtml;
+    $('dailyResultCard').classList.remove('hidden');
+
+    if (!DAILY.rankInfo) fetchDailyRankBg_(DAILY, c);
+  };
+
+  // --- 4. FULL CBT MOCK SUBMIT & DETAILED ANSWER KEY RESULT ---
+  window.v12SetFullView = function(m) { fViewMode = m; if (LAST_KEY) window.renderAnswerKey(LAST_KEY); };
+  window.v12SetFullSub = function(s) { fSubFilter = s || 'ALL'; if (LAST_KEY) window.renderAnswerKey(LAST_KEY); };
+
+  window.submitCBT = async function() {
+    clearInterval(CBT_TMR);
+    const rn = CBT.roll.RollNo, mid = CBT.roll.MockId, sp = CBT.student.PostFolder, re = !!CBT.isReattempt;
+    showLoader(true);
+    try {
+      const r = await rpc('submitSundayExam', { rollNo: rn, mockId: mid, responses: CBT.responses, isReattempt: re });
+      if (!r || !r.ok) { showLoader(false); return alert(safeErr(r && r.error)); }
+
+      const fm = getFA();
+      fm[mid] = { attemptId: r.attemptId, mockId: mid, rollNo: rn, correct: r.correct, wrong: r.wrong, finalScore: r.finalScore, submittedAt: r.submittedAt };
+      setFA(fm);
+
+      $('cbtHallCard').classList.add('hidden');
+      $('studentTabsBar').classList.remove('hidden');
+      CBT = null;
+      renderFullMocksList();
+
+      // Immediately open full detailed Result Dashboard (Pie Charts + Rank + Subject-wise + Right/Wrong Split + 4 Options)
+      const kr = await rpc('fetchAnswerKeyAndResponse', PROF.RegNo, PROF.Password, mid).catch(() => null);
+      showLoader(false);
+      if (kr && kr.ok) {
+        LAST_KEY = kr;
+        fViewMode = 'split';
+        fSubFilter = 'ALL';
+        showStudentTab('key');
+        window.renderAnswerKey(kr);
+        return;
+      }
+
+      const totQ = (Number(r.correct) || 0) + (Number(r.wrong) || 0) + (Number(r.unattempted) || 0);
+      const rk = r.rank ? { rank: r.rank, totalStudents: r.totalStudents, percentile: r.percentile, topScore: r.topScore } : null;
+      $('fullDoneCard').innerHTML =
+        '<h3>✅ परीक्षा सफलतापूर्वक जमा हो गई — ' + esc(sp) + ' (' + esc(mid) + ')</h3>' +
+        buildAnalyticsChartsHtml_(r.correct, r.wrong, r.unattempted, r.finalScore, totQ || 100, rk, r.negativeMarks) +
+        '<div class="flex"><button type="button" class="btn btn-green" onclick="viewFullResult(\'' + escJs(mid) + '\')">📊 पूरा रिजल्ट व हल देखें</button>' +
+        '<button type="button" class="btn btn-amber" onclick="reattemptFull(\'' + escJs(mid) + '\')">🔁 Re-attempt</button>' +
+        '<button type="button" class="btn btn-out" onclick="$(\'fullDoneCard\').classList.add(\'hidden\');$(\'fullMenuCard\').classList.remove(\'hidden\');renderFullMocksList();">📋 सभी मॉक</button></div>';
+      $('fullDoneCard').classList.remove('hidden');
+    } catch (e) { showLoader(false); }
+  };
+
+  window.renderAnswerKey = function(d) {
+    injectV12Css_();
+    if (!d || !d.attempt) return;
+    const a = d.attempt, qO = d.questions || {}, secs = buildSecs(qO, d.subjects), oM = {};
+    (d.myObjections || []).forEach(o => { oM[o.Section + '_' + o.QIndex] = o; });
+
+    let totalQ = 0;
+    const subStats = [], allItems = [];
+
+    secs.forEach(s => {
+      const list = qO[s.key] || [];
+      let sc = 0, sw = 0, su = 0;
+      list.forEach((it, i) => {
+        totalQ++;
+        const k = s.key + '_' + i, ch = a.Responses[k];
+        const hasCh = ch !== undefined && ch !== null && ch !== '';
+        const isRight = it.bonus === true || (hasCh && Number(ch) === Number(it.ans));
+        const status = isRight ? 'right' : (hasCh ? 'wrong' : 'skipped');
+        if (status === 'right') sc++; else if (status === 'wrong') sw++; else su++;
+        const ob = oM[k], objLbl = ob ? ('आपत्ति (' + ob.ObjId + '): ' + ob.Status) : '';
+        allItems.push({ secKey: s.key, secName: s.name, status, html: v12QuestionCard_(it, i, ch, objLbl, d.objectionWindowOpen, a.MockId, s.key, s.name, false) });
+      });
+      subStats.push({ key: s.key, name: s.name, total: list.length, right: sc, wrong: sw, skipped: su });
+    });
+
+    if (fSubFilter !== 'ALL' && !secs.some(s => s.key === fSubFilter)) fSubFilter = 'ALL';
+    const filteredItems = fSubFilter === 'ALL' ? allItems : allItems.filter(x => x.secKey === fSubFilter);
+    const rkInfo = d.rankInfo || (a.Rank ? { rank: a.Rank, totalStudents: a.TotalStudents, percentile: a.Percentile, topScore: a.TopScore } : null);
+    const pieHtml = buildAnalyticsChartsHtml_(a.Correct, a.Wrong, a.Unattempted, a.FinalScore, totalQ || 100, rkInfo, a.NegativeMarks);
+
+    const subRows = subStats.map(st => {
+      const pR = st.total ? Math.round((st.right / st.total) * 100) : 0;
+      const pW = st.total ? Math.round((st.wrong / st.total) * 100) : 0;
+      const acc = (st.right + st.wrong) ? Math.round((st.right / (st.right + st.wrong)) * 100) : 0;
+      return '<tr><td><b>' + esc(st.name) + '</b></td><td>' + st.total + '</td>' +
+        '<td><span class="badge b-on">✅ ' + st.right + '</span></td>' +
+        '<td><span class="badge b-red">❌ ' + st.wrong + '</span></td>' +
+        '<td><span class="badge b-off">⏭️ ' + st.skipped + '</span></td>' +
+        '<td><div class="ps12-bar-bg"><div style="width:' + pR + '%;background:#16a34a;"></div><div style="width:' + pW + '%;background:#dc2626;"></div></div><small style="color:#475569;">सटीकता: ' + acc + '%</small></td></tr>';
+    }).join('');
+
+    const subSummaryCard = subStats.length > 1
+      ? '<div class="card" style="padding:12px;margin-bottom:12px;background:#f8fafc;"><h4 class="mb" style="color:var(--navy);">📚 विषयवार विश्लेषण (Subject-wise Right / Wrong)</h4><div class="tbl-wrap"><table><tr><th>विषय</th><th>कुल</th><th>सही</th><th>गलत</th><th>छोड़े</th><th>ग्राफ / सटीकता</th></tr>' + subRows + '</table></div></div>'
+      : '';
+
+    const subPills = subStats.length > 1
+      ? '<div class="ps12-sub-bar no-print" role="group" aria-label="विषय चुनें">' +
+        '<button type="button" class="ps12-pill" aria-pressed="' + (fSubFilter === 'ALL' ? 'true' : 'false') + '" onclick="v12SetFullSub(\'ALL\')">📚 सभी विषय (' + allItems.length + ')</button>' +
+        subStats.map(st => '<button type="button" class="ps12-pill" aria-pressed="' + (fSubFilter === st.key ? 'true' : 'false') + '" onclick="v12SetFullSub(\'' + escJs(st.key) + '\')">' + esc(st.name) + ' (✅' + st.right + ' / ❌' + st.wrong + ')</button>').join('') +
+      '</div>'
+      : '';
+
+    const splitHtml = renderSplitLayout_(filteredItems, fViewMode, 'keyContent', 'v12SetFullView');
+
+    $('keyContent').innerHTML =
+      langBarHtml_() +
+      '<div class="between mb"><div><b style="font-size:15px;color:var(--navy);">' + esc(a.StudentName) + '</b> <span class="badge b-info">' + esc(a.RegNo) + '</span> <span class="badge b-on">' + esc(a.PostFolder || '') + ' • ' + esc(a.MockId) + '</span></div>' +
+      '<button type="button" class="btn btn-amber btn-sm no-print" onclick="reattemptFull(\'' + escJs(a.MockId) + '\')">🔁 Re-attempt</button></div>' +
+      pieHtml + subSummaryCard + subPills + splitHtml;
+  };
+})();
