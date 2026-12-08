@@ -3378,3 +3378,32 @@ async function confirmResetPassword() {
   };
   if (typeof ADM_DATA !== 'undefined' && ADM_DATA) patchModelOptionsV121_();
 })();
+// =========================================================================
+// v12.2 ADD GEMINI 4 NEON (PAID TIER) TO ADMIN MODEL DROPDOWN
+// Paste at the VERY BOTTOM of app.js -> Commit changes (No index.html edit needed)
+// =========================================================================
+
+(function() {
+  function patchModelOptionsV122_() {
+    const sel = $('adm_api_model');
+    if (!sel) return;
+    const saved = (ADM_DATA && ADM_DATA.settings && ADM_DATA.settings.geminiModel) || 'gemini-4-hydrogen';
+    const opts = [
+      { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Free Tier — Recommended)' },
+      { id: 'gemini-4-neon', label: 'Gemini 4 Neon (Paid API Tier Only — Auto Free Backup)' },
+      { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (Free Tier — Fast)' },
+      { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash (Free Tier — Balanced)' },
+      { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (Free Tier — High Accuracy)' },
+      { id: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash-Lite (Free Tier — Backup)' }
+    ];
+    sel.innerHTML = opts.map(o => `<option value="${o.id}" ${saved === o.id ? 'selected' : ''}>${o.label}</option>`).join('');
+    if (!opts.some(o => o.id === saved)) sel.value = 'gemini-4-hydrogen';
+  }
+
+  const _v122OrigAdm = window.renderAdminDashboard;
+  window.renderAdminDashboard = function() {
+    if (typeof _v122OrigAdm === 'function') _v122OrigAdm();
+    patchModelOptionsV122_();
+  };
+  if (typeof ADM_DATA !== 'undefined' && ADM_DATA) patchModelOptionsV122_();
+})();
