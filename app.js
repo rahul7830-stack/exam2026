@@ -2083,3 +2083,183 @@ onPortalReadyCustom = function() {
   renderSavedDailyDates();
   prefetchDailyInBackground_();
 })();
+// =========================================================================
+// FAST startSundayExam (Full CBT Prefetch) & adminGetDashboard UI (Bottom)
+// =========================================================================
+
+const FULL_MOCK_PREFETCH_MEM = {};
+let _FULL_PREFETCH_INFLIGHT = {};
+const PS_ADM_SS_KEY = 'ps_admin_dash_session_v4';
+
+function prefetchFullMockInBackground_(mockIdOpt) {
+  const sel = document.getElementById('ex_mock');
+  const mId = String(mockIdOpt || (sel ? sel.value : '') || '').trim();
+  if (!mId || FULL_MOCK_PREFETCH_MEM[mId] || _FULL_PREFETCH_INFLIGHT[mId]) return;
+  _FULL_PREFETCH_INFLIGHT[mId] = true;
+  const callFn = (typeof rpcSilent === 'function') ? rpcSilent : rpc;
+  callFn('getSafeFullMockQuestions', mId).then(res => {
+    if (res && res.ok && res.questions) {
+      FULL_MOCK_PREFETCH_MEM[mId] = res.questions;
+    }
+  }).catch(() => {}).finally(() => {
+    delete _FULL_PREFETCH_INFLIGHT[mId];
+  });
+}
+
+const _prev_showTab_fast2 = showTab;
+showTab = function(tab) {
+  _prev_showTab_fast2(tab);
+  if (tab === 'exam') prefetchFullMockInBackground_();
+};
+
+const _prev_renderSavedFullMocks_fast2 = renderSavedFullMocks;
+renderSavedFullMocks = function() {
+  _prev_renderSavedFullMocks_fast2();
+  const sel = document.getElementById('ex_mock');
+  if (sel && !sel.dataset.pfBound) {
+    sel.dataset.pfBound = '1';
+    sel.addEventListener('change', () => prefetchFullMockInBackground_(sel.value));
+  }
+  prefetchFullMockInBackground_();
+};
+
+const _prev_selectSavedFullMock_fast2 = selectSavedFullMock;
+selectSavedFullMock = function(mockId) {
+  _prev_selectSavedFullMock_fast2(mockId);
+  prefetchFullMockInBackground_(mockId);
+};
+
+startCBT = async function() {
+  const roll = document.getElementById('ex_roll').value.trim();
+  const pass = document.getElementById('ex_pass').value.trim();
+  const mock = document.getElementById('ex_mock').value.trim();
+  const errEl = document.getElementById('examErr');
+  errEl.classList.add('hidden');
+  if (!roll || !pass) {
+    errEl.textContent = 'रोल/पंजीकरण नंबर व पासवर्ड दर्ज करें।';
+    errEl.classList.remove('hidden');
+    return;
+  }
+
+  const cachedQ = (mock && FULL_MOCK_PREFETCH_MEM[mock]) ? FULL_MOCK_PREFETCH_MEM[mock] : null;
+  showLoader(true, 'परीक्षा हॉल खुल रहा है...');
+  try {
+    const res = await rpc('startSundayExam', roll, pass, mock, !!cachedQ);
+    if (!res.ok) {
+      errEl.textContent = res.error;
+      errEl.classList.remove('hidden');
+      return;
+    }
+
+    let finalQuestions = res.questions;
+    if (res.questionsSkipped && cachedQ) {
+      finalQuestions = cachedQ;
+    } else if (!finalQuestions) {
+      const qRes = await rpc('getSafeFullMockQuestions', res.roll.MockId);
+      if (!qRes.ok) {
+        errEl.textContent = qRes.error || 'मॉक के प्रश्न लोड नहीं हो पाए।';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      finalQuestions = qRes.questions;
+      FULL_MOCK_PREFETCH_MEM[res.roll.MockId] = finalQuestions;
+    } else if (res.roll && res.roll.MockId) {
+      FULL_MOCK_PREFETCH_MEM[res.roll.MockId] = finalQuestions;
+    }
+
+    const activeSecs = SEC_META.filter(s => (finalQuestions[s.key] || []).length > 0);
+    if (!activeSecs.length) {
+      errEl.textContent = 'इस मॉक टेस्ट में कोई प्रश्न नहीं मिला।';
+      errEl.classList.remove('hidden');
+      return;
+    }
+
+    const durMin = Number(res.durationMinutes || 120);
+    const firstVisited = {};
+    firstVisited[`${activeSecs[0].key}_0`] = true;
+
+    CBT = {
+      roll: res.roll,
+      password: pass,
+      student: res.student,
+      mockTitle: res.mockTitle,
+      neg: res.negativeMarking,
+      questions: finalQuestions,
+      activeSecs: activeSecs,
+      secIdx: 0,
+      qIdx: 0,
+      responses: {},
+      visited: firstVisited,
+      marked: {},
+      secondsLeft: durMin * 60
+    };
+
+    document.getElementById('examLoginCard').classList.add('hidden');
+    document.getElementById('examDoneCard').classList.add('hidden');
+    document.getElementById('cbtHall').classList.remove('hidden');
+    document.getElementById('cbtTitle').textContent = `${CBT.mockTitle} (${CBT.roll.MockId})`;
+    document.getElementById('cbtUser').textContent = `${CBT.student.Name} | ${CBT.roll.RollNo} | ${CBT.student.PostFolder}`;
+    document.getElementById('cbtNegBadge').textContent = CBT.neg > 0 ? `⚠️ नेगेटिव: -${CBT.neg}` : '✅ नेगेटिव: 0';
+    document.getElementById('cbtTimer').textContent = `${String(durMin).padStart(2,'0')}:00`;
+    renderCBTSecTabs();
+    renderCBTQuestion();
+
+    clearInterval(CBT_TIMER);
+    CBT_TIMER = setInterval(() => {
+      CBT.secondsLeft--;
+      const m = Math.floor(CBT.secondsLeft / 60), s = CBT.secondsLeft % 60;
+      document.getElementById('cbtTimer').textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+      if (CBT.secondsLeft <= 0) { clearInterval(CBT_TIMER); finalSubmitCBT(); }
+    }, 1000);
+  } catch (e) {}
+};
+
+function saveAdminSessionCache_(data) {
+  try { sessionStorage.setItem(PS_ADM_SS_KEY, JSON.stringify({ ts: Date.now(), data: data })); } catch (e) {}
+}
+
+function loadAdminSessionCache_() {
+  try {
+    const raw = sessionStorage.getItem(PS_ADM_SS_KEY);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    return (obj && obj.data) ? obj.data : null;
+  } catch (e) { return null; }
+}
+
+doAdminLogin = async function() {
+  const p = document.getElementById('adm_pwd_in').value.trim();
+  const res = await rpc('adminGetDashboard', p);
+  if (!res.ok) return alert(res.error);
+  ADMIN_PASS = p;
+  ADMIN_DATA = res;
+  saveAdminSessionCache_(res);
+  closeModal();
+  renderAdminAll();
+  showTab('admin');
+};
+
+refreshAdmin = async function() {
+  if (!ADMIN_PASS) return;
+  const cached = loadAdminSessionCache_();
+  if (cached && !ADMIN_DATA) {
+    ADMIN_DATA = cached;
+    renderAdminAll();
+  }
+  const callFn = (typeof rpcSilent === 'function') ? rpcSilent : rpc;
+  try {
+    const res = await callFn('adminGetDashboard', ADMIN_PASS);
+    if (!res || !res.ok) return;
+    ADMIN_DATA = res;
+    saveAdminSessionCache_(res);
+    renderAdminAll();
+  } catch (e) {}
+};
+
+const _prev_logoutAdmin_fast2 = logoutAdmin;
+logoutAdmin = function() {
+  try { sessionStorage.removeItem(PS_ADM_SS_KEY); } catch (e) {}
+  _prev_logoutAdmin_fast2();
+};
+
+prefetchFullMockInBackground_();
