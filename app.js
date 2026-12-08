@@ -3776,3 +3776,201 @@ async function confirmResetPassword() {
 
   psRefreshPwaButtons_();
 })();
+// =========================================================================
+// v13.3 HIDDEN ADMIN LOGIN (STUDENT LOGIN OPEN, ADMIN VIA SECRET TRICKS)
+// Tricks: 1) Tap "परीक्षा सेतु" title/header 5 times (Mobile & PC)
+//         2) Press Alt + Shift + A (PC/Laptop)
+//         3) Open URL ending with #ps-admin (Auto-cleans URL after opening)
+// Paste at the VERY BOTTOM of app.js -> Commit changes (No Code.gs/index.html edit)
+// =========================================================================
+
+(function() {
+  const SECRET_HASH = '#ps-admin';
+  const TAP_NEEDED = 5;
+  const TAP_WINDOW_MS = 3000;
+  let tapCount = 0;
+  let tapTimer = null;
+
+  function injectV133Css_() {
+    if ($('v133HideAdmCss')) return;
+    const st = document.createElement('style');
+    st.id = 'v133HideAdmCss';
+    st.textContent = '.ps133-adm-hidden{display:none !important;visibility:hidden !important;}';
+    document.head.appendChild(st);
+  }
+
+  function isInsideProtectedArea_(el) {
+    if (!el || !el.closest) return false;
+    return !!el.closest(
+      '#adminPortalView, #adminView, #adminDashboard, #modalBox, #modalBg, [id^="atab-"]'
+    );
+  }
+
+  // 1. Hide every visible Admin Login button/tab on Home, Navbar & Student Login
+  function hideAdminButtons_() {
+    injectV133Css_();
+    const nodes = document.querySelectorAll('button, a, [role="button"], .tab, .nav-btn');
+    nodes.forEach(el => {
+      if (isInsideProtectedArea_(el)) return;
+      const oc = String(el.getAttribute('onclick') || '').toLowerCase();
+      const id = String(el.id || '').toLowerCase();
+      const txt = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+
+      const matchOnclick =
+        /(openadmin|showadmin|adminlogin|admlogin|setview\s*\(\s*['"]admin|switch.*['"]admin|openmodal\s*\(\s*['"]admin)/i.test(oc);
+      const matchId =
+        /^(btn_?adm|adm_?login|admin_?login|nav_?adm|tab_?adm|open_?adm)/i.test(id);
+      const matchText =
+        /^([^\w\u0900-\u097F]*)(एडमिन(\s*(लॉगिन|पैनल|प्रवेश))?|admin(\s*(login|panel))?)$/i.test(txt);
+
+      if (matchOnclick || matchId || matchText) {
+        el.classList.add('ps133-adm-hidden');
+        el.setAttribute('aria-hidden', 'true');
+        el.setAttribute('tabindex', '-1');
+      }
+    });
+
+    // If a standalone inline Admin Login card/box exists on public screen, hide it too
+    ['adminLoginCard', 'adminLoginView', 'admLoginBox', 'loginTabAdmin'].forEach(cid => {
+      const box = $(cid);
+      if (box && !isInsideProtectedArea_(box)) {
+        box.classList.add('ps133-adm-hidden');
+      }
+    });
+  }
+
+  // 2. Open Secret Admin Password Modal (Server-side verified via Code.gs)
+  window.v133OpenSecretAdmin = function() {
+    const admView = $('adminPortalView') || $('adminView') || $('adminDashboard');
+    if (admView && !admView.classList.contains('hidden') && admView.offsetParent !== null) {
+      return; // Already inside Admin Dashboard
+    }
+
+    openModal(
+      '<div class="between mb">' +
+        '<h3 style="color:var(--navy);">🔐 एडमिन सुरक्षित प्रवेश</h3>' +
+        '<button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button>' +
+      '</div>' +
+      '<div id="v133AdmErr" class="alert a-err hidden" style="margin-bottom:10px;"></div>' +
+      '<form onsubmit="event.preventDefault();v133SubmitSecretAdmin();">' +
+        '<label for="v133AdmPass">एडमिन पासवर्ड दर्ज करें</label>' +
+        '<div class="flex" style="gap:6px;margin-top:4px;">' +
+          '<input id="v133AdmPass" type="password" autocomplete="current-password" placeholder="एडमिन पासवर्ड..." required style="flex:1;">' +
+          '<button type="button" class="btn btn-out btn-sm" onclick="v133TogglePass()" title="पासवर्ड देखें">👁️</button>' +
+        '</div>' +
+        '<div class="flex" style="justify-content:flex-end;gap:8px;margin-top:14px;">' +
+          '<button type="button" class="btn btn-out" onclick="closeModal()">रद्द करें</button>' +
+          '<button type="submit" id="v133AdmGoBtn" class="btn btn-blue">🔓 लॉगिन करें</button>' +
+        '</div>' +
+      '</form>'
+    );
+
+    setTimeout(() => {
+      const inp = $('v133AdmPass');
+      if (inp) inp.focus();
+    }, 60);
+  };
+
+  window.v133TogglePass = function() {
+    const inp = $('v133AdmPass');
+    if (!inp) return;
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+  };
+
+  window.v133SubmitSecretAdmin = async function() {
+    const inp = $('v133AdmPass');
+    const errBox = $('v133AdmErr');
+    const btn = $('v133AdmGoBtn');
+    const pass = inp ? inp.value.trim() : '';
+    if (!pass) return;
+
+    if (errBox) { errBox.classList.add('hidden'); errBox.textContent = ''; }
+    if (btn) { btn.disabled = true; btn.textContent = 'जाँच हो रही है...'; }
+
+    try {
+      const r = await rpc('adminGetDashboard', pass);
+      if (!r || !r.ok) {
+        if (errBox) {
+          errBox.textContent = '❌ ' + ((r && r.error) || 'गलत एडमिन पासवर्ड।');
+          errBox.classList.remove('hidden');
+        } else {
+          alert('❌ ' + ((r && r.error) || 'गलत एडमिन पासवर्ड।'));
+        }
+        if (btn) { btn.disabled = false; btn.textContent = '🔓 लॉगिन करें'; }
+        if (inp) { inp.value = ''; inp.focus(); }
+        return;
+      }
+
+      ADM_PASS = pass;
+      ADM_DATA = r;
+      closeModal();
+      if (typeof setView === 'function') setView('admin');
+      if (typeof renderAdminDashboard === 'function') renderAdminDashboard();
+    } catch (e) {
+      if (errBox) {
+        errBox.textContent = '❌ लॉगिन नहीं हो सका: ' + ((e && e.message) || e);
+        errBox.classList.remove('hidden');
+      }
+      if (btn) { btn.disabled = false; btn.textContent = '🔓 लॉगिन करें'; }
+    }
+  };
+
+  // 3. TRICK 1: 5-Tap Secret Gesture on Header / "परीक्षा सेतु" Title (Mobile PWA & PC)
+  document.addEventListener('click', function(ev) {
+    const t = ev.target;
+    if (!t || !t.closest) return;
+    if (isInsideProtectedArea_(t)) return;
+    if (t.closest('button, a, input, select, textarea, label')) return;
+
+    const triggerZone = t.closest('header, nav, .hdr, .topbar, .navbar, .brand, .logo, .hero h1, .hero h2, h1');
+    if (!triggerZone) return;
+
+    tapCount++;
+    clearTimeout(tapTimer);
+    if (tapCount >= TAP_NEEDED) {
+      tapCount = 0;
+      window.v133OpenSecretAdmin();
+      return;
+    }
+    tapTimer = setTimeout(() => { tapCount = 0; }, TAP_WINDOW_MS);
+  });
+
+  // 4. TRICK 2: Keyboard Shortcut Alt + Shift + A (No conflict with Chrome Ctrl+Shift+A)
+  document.addEventListener('keydown', function(ev) {
+    if (ev.altKey && ev.shiftKey && !ev.ctrlKey && !ev.metaKey && String(ev.key || '').toLowerCase() === 'a') {
+      ev.preventDefault();
+      window.v133OpenSecretAdmin();
+    }
+  });
+
+  // 5. TRICK 3: Secret URL Hash (#ps-admin) with instant clean URL via replaceState
+  function checkSecretHash_() {
+    if (String(window.location.hash || '').toLowerCase() !== SECRET_HASH) return;
+    try {
+      const cleanUrl = window.location.pathname + window.location.search;
+      window.history.replaceState(null, '', cleanUrl);
+    } catch (e) {}
+    setTimeout(() => window.v133OpenSecretAdmin(), 250);
+  }
+  window.addEventListener('hashchange', checkSecretHash_);
+
+  // Keep Admin buttons hidden whenever views re-render
+  const _v133OrigHome = window.renderPublicHome;
+  window.renderPublicHome = function() {
+    if (typeof _v133OrigHome === 'function') _v133OrigHome();
+    hideAdminButtons_();
+  };
+
+  const _v133OrigSetView = window.setView;
+  window.setView = function(mode) {
+    if (typeof _v133OrigSetView === 'function') _v133OrigSetView(mode);
+    hideAdminButtons_();
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => { hideAdminButtons_(); checkSecretHash_(); });
+  } else {
+    hideAdminButtons_();
+    checkSecretHash_();
+  }
+})();
