@@ -1,0 +1,28 @@
+{
+  "name": "परीक्षा सेतु — ऑनलाइन मॉक टेस्ट पोर्टल",
+  "short_name": "परीक्षा सेतु",
+  "description": "सरकारी भर्ती परीक्षाओं के लिए निःशुल्क द्विभाषी दैनिक मिनी मॉक और फुल CBT मॉक टेस्ट पोर्टल",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#ffffff",
+  "theme_color": "#1e3a8a",
+  "lang": "hi-IN",
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
