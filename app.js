@@ -2263,3 +2263,352 @@ logoutAdmin = function() {
 };
 
 prefetchFullMockInBackground_();
+// =========================================================================
+// 1-CLICK STUDENT MOBILE HUB & AUTO-SYNC (Paste at Bottom of app.js)
+// Zero Tech Steps: Auto-Login, Auto-Fill All Tabs, Auto-Prefetch, 1-Tap Sync
+// =========================================================================
+
+const PS_MOBILE_PROFILE_KEY = 'ps_mobile_student_v1';
+const PS_MOBILE_SYNC_VER_KEY = 'ps_mobile_sync_ver_v1';
+let _ONECLICK_DONE_ONCE = false;
+
+function requestMobilePersistentStorage_() {
+  try {
+    if (navigator.storage && navigator.storage.persist) {
+      navigator.storage.persist().catch(() => {});
+    }
+  } catch (e) {}
+}
+
+function saveMobileProfile_(prof) {
+  try { localStorage.setItem(PS_MOBILE_PROFILE_KEY, JSON.stringify(prof)); } catch (e) {}
+}
+
+function loadMobileProfile_() {
+  try {
+    const raw = localStorage.getItem(PS_MOBILE_PROFILE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+
+function clearMobileProfile_() {
+  try {
+    localStorage.removeItem(PS_MOBILE_PROFILE_KEY);
+    localStorage.removeItem(PS_MOBILE_SYNC_VER_KEY);
+    localStorage.removeItem('pariksha_setu_student');
+  } catch (e) {}
+}
+
+function setStudentHubVisible_(show) {
+  const hub = document.getElementById('studentQuickHub');
+  if (hub) hub.classList.toggle('hidden', !show);
+}
+
+function cleanSensitiveUrlParams_() {
+  try {
+    if (!window.history || !window.history.replaceState) return;
+    const u = new URL(window.location.href);
+    let changed = false;
+    ['pass', 'roll', 'reg', 'name', 'mock', 'date', 'bharti', 'post'].forEach(k => {
+      if (u.searchParams.has(k)) { u.searchParams.delete(k); changed = true; }
+    });
+    if (changed) {
+      const q = u.searchParams.toString();
+      window.history.replaceState(null, '', u.pathname + (q ? '?' + q : '') + u.hash);
+    }
+  } catch (e) {}
+}
+
+function applyStudentAutoFillEverywhere_(prof) {
+  if (!prof || !prof.RegNo) return;
+  const idForExam = prof.RollNo || prof.RegNo;
+  const pw = prof.Password || '';
+
+  const setVal = (id, v) => {
+    const el = document.getElementById(id);
+    if (el && v !== undefined && v !== null && v !== '') el.value = v;
+  };
+
+  setVal('ex_roll', idForExam);
+  setVal('ex_pass', pw);
+  setVal('ad_id', idForExam);
+  setVal('ad_pass', pw);
+  setVal('ak_roll', idForExam);
+  setVal('ak_pass', pw);
+  setVal('rs_id', idForExam);
+  setVal('dl_reg', prof.RegNo);
+  setVal('dl_name', prof.Name);
+
+  LOCKED_STUDENT = {
+    RegNo: prof.RegNo,
+    Name: prof.Name,
+    Bharti: prof.Bharti,
+    PostFolder: prof.PostFolder
+  };
+  saveLocalStudent_(LOCKED_STUDENT);
+
+  ['ex_bharti', 'dl_bharti'].forEach(elId => {
+    const el = document.getElementById(elId);
+    if (el && [...el.options].some(o => o.value === prof.Bharti)) {
+      el.value = prof.Bharti;
+      el.disabled = true;
+    }
+  });
+  populatePostSelect(document.getElementById('ex_post'), prof.Bharti, false, prof.PostFolder);
+  populatePostSelect(document.getElementById('dl_post'), prof.Bharti, false, prof.PostFolder);
+  if (document.getElementById('ex_post')) document.getElementById('ex_post').disabled = true;
+  if (document.getElementById('dl_post')) document.getElementById('dl_post').disabled = true;
+
+  if (prof.MockId && typeof setMockDropdownValue === 'function') {
+    setMockDropdownValue(prof.MockId);
+  }
+}
+
+function ensureStudentQuickHub_() {
+  const wrap = document.querySelector('.wrap');
+  if (!wrap) return null;
+  let box = document.getElementById('studentQuickHub');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'studentQuickHub';
+    box.className = 'card no-print';
+    box.style.background = 'linear-gradient(135deg,#eff6ff 0%,#f0fdf4 100%)';
+    box.style.border = '1px solid #93c5fd';
+    wrap.insertBefore(box, wrap.firstChild);
+  }
+  return box;
+}
+
+function renderStudentQuickHub_(statusMsg) {
+  const box = ensureStudentQuickHub_();
+  if (!box) return;
+  const prof = loadMobileProfile_();
+
+  if (!prof || !prof.RegNo) {
+    box.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+        <b style="color:var(--navy);font-size:15px;">📱 1-Click छात्र सेटअप (एक बार लॉगिन — सब ऑटो-सेट)</b>
+        <button type="button" class="btn btn-outline btn-sm" onclick="showTab('apply')">📝 नया छात्र? फॉर्म भरें</button>
+      </div>
+      <div class="grid g3">
+        <input id="qh_id" placeholder="पंजीकरण संख्या या रोल नंबर (जैसे: RLY2026-001)">
+        <input id="qh_pass" type="password" placeholder="पासवर्ड (जैसे: TRD1234)">
+        <button type="button" class="btn btn-green" onclick="runStudentOneClickFromUI()">⚡ 1-Click सब सेट करें</button>
+      </div>
+      <div style="font-size:12px;color:#334155;margin-top:6px;">एक बार लॉगिन करते ही आपके फोन में टेस्ट, एडमिट कार्ड और उत्तर कुंजी अपने-आप सेट और फास्ट लोड हो जाएँगे।</div>
+    `;
+    return;
+  }
+
+  const readyTxt = statusMsg || '⚡ सभी टेस्ट व लॉगिन ऑटो-सेट हैं';
+  box.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <div>
+        <b style="color:var(--navy);font-size:15px;">👤 ${prof.Name}</b>
+        <span class="badge b-info" style="margin-left:4px;">${prof.PostFolder}</span>
+        <div style="font-size:12px;color:#15803d;font-weight:600;margin-top:3px;">${readyTxt} • Reg: ${prof.RegNo}</div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        <button type="button" class="btn btn-blue btn-sm" onclick="studentQuickGo('daily')">⚡ मिनी मॉक</button>
+        <button type="button" class="btn btn-green btn-sm" onclick="studentQuickGo('exam')">💻 फुल CBT</button>
+        <button type="button" class="btn btn-purple btn-sm" onclick="studentQuickGo('admit')">🎫 एडमिट कार्ड</button>
+        <button type="button" class="btn btn-amber btn-sm" onclick="studentQuickGo('key')">🔑 उत्तर कुंजी</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="studentOneClickRefresh()">🔄 ताज़ा करें</button>
+        <button type="button" class="btn btn-red btn-sm" onclick="studentOneClickLogout()">बदलें</button>
+      </div>
+    </div>
+  `;
+}
+
+async function executeStudentOneClickSync_(idVal, passVal, silentMode) {
+  const callFn = (silentMode && typeof rpcSilent === 'function') ? rpcSilent : rpc;
+  if (!silentMode) showLoader(true, 'आपका प्रोफाइल व सभी टेस्ट 1 क्लिक में सेट हो रहे हैं...');
+  try {
+    const res = await callFn('studentOneClickSync', idVal, passVal || '');
+    if (!silentMode) showLoader(false);
+    if (!res || !res.ok) {
+      if (!silentMode) alert('❌ ' + ((res && res.error) || 'लॉगिन असफल रहा।'));
+      return false;
+    }
+
+    requestMobilePersistentStorage_();
+
+    if (res.publicState) {
+      PUBLIC_STATE = res.publicState;
+      PUBLIC_STATE._allMocks = (res.publicState.savedMocks || []).slice();
+      if (typeof savePublicCache_ === 'function') savePublicCache_(res.publicState);
+      if (typeof syncBhartiConfigUI_ === 'function' && res.publicState.bhartiConfig) {
+        syncBhartiConfigUI_(res.publicState.bhartiConfig);
+      }
+      renderHome();
+      applyLocks();
+    }
+
+    const oldProf = loadMobileProfile_() || {};
+    const mergedProf = {
+      RegNo: res.student.RegNo,
+      Name: res.student.Name,
+      Bharti: res.student.Bharti,
+      PostFolder: res.student.PostFolder,
+      Category: res.student.Category,
+      RollNo: res.student.RollNo || res.student.RegNo,
+      MockId: res.student.MockId || '',
+      Password: passVal || res.student.Password || oldProf.Password || ''
+    };
+    saveMobileProfile_(mergedProf);
+    if (res.cacheVer) {
+      try { localStorage.setItem(PS_MOBILE_SYNC_VER_KEY, String(res.cacheVer)); } catch (e) {}
+    }
+
+    STUDENT_PATTERN = res.pattern || null;
+    applyStudentAutoFillEverywhere_(mergedProf);
+
+    PUBLIC_STATE.savedMocks = res.savedMocks || [];
+    PUBLIC_STATE.savedDailyDates = res.savedDailyDates || [];
+    renderSavedFullMocks();
+    renderSavedDailyDates();
+
+    if (res.dailyBundle && res.dailyBundleDate && typeof DAILY_PREFETCH_MEM !== 'undefined') {
+      const bKey = `${res.dailyBundleDate}|${mergedProf.Bharti}|${mergedProf.PostFolder}`;
+      DAILY_PREFETCH_MEM[bKey] = res.dailyBundle;
+    }
+    if (res.latestFullMockId && res.latestFullQuestions && typeof FULL_MOCK_PREFETCH_MEM !== 'undefined') {
+      FULL_MOCK_PREFETCH_MEM[res.latestFullMockId] = res.latestFullQuestions;
+    }
+
+    const dCnt = res.dailyBundle ? Object.keys(res.dailyBundle).length : 0;
+    const fReady = res.latestFullQuestions ? ' • फुल मॉक रेडी' : '';
+    renderStudentQuickHub_(`✅ 1-Click रेडी (${dCnt} मिनी मॉक प्री-लोडेड${fReady})`);
+    return true;
+  } catch (e) {
+    if (!silentMode) showLoader(false);
+    return false;
+  }
+}
+
+async function runStudentOneClickFromUI() {
+  const idVal = (document.getElementById('qh_id').value || '').trim();
+  const pwVal = (document.getElementById('qh_pass').value || '').trim();
+  if (!idVal || !pwVal) return alert('कृपया पंजीकरण/रोल नंबर और पासवर्ड दोनों दर्ज करें।');
+  const ok = await executeStudentOneClickSync_(idVal, pwVal, false);
+  if (ok) {
+    const notice = document.getElementById('autoFillNotice');
+    if (notice) notice.classList.remove('hidden');
+  }
+}
+
+async function studentOneClickRefresh() {
+  const prof = loadMobileProfile_();
+  if (!prof || !prof.RegNo) return;
+  try {
+    localStorage.removeItem('ps_public_state_v4');
+    if (typeof DAILY_PREFETCH_MEM !== 'undefined') Object.keys(DAILY_PREFETCH_MEM).forEach(k => delete DAILY_PREFETCH_MEM[k]);
+    if (typeof FULL_MOCK_PREFETCH_MEM !== 'undefined') Object.keys(FULL_MOCK_PREFETCH_MEM).forEach(k => delete FULL_MOCK_PREFETCH_MEM[k]);
+  } catch (e) {}
+  await executeStudentOneClickSync_(prof.RollNo || prof.RegNo, prof.Password || '', false);
+}
+
+async function studentOneClickLogout() {
+  if (!confirm('क्या आप इस फोन से अपना सेव किया हुआ छात्र लॉगिन हटाना चाहते हैं?')) return;
+  clearMobileProfile_();
+  if (typeof unlockStudentFilter === 'function') await unlockStudentFilter();
+  renderStudentQuickHub_();
+}
+
+async function studentQuickGo(targetTab) {
+  const prof = loadMobileProfile_();
+  if (prof) applyStudentAutoFillEverywhere_(prof);
+  showTab(targetTab);
+  if (targetTab === 'admit' && PUBLIC_STATE && PUBLIC_STATE.admitCardReleased && prof && prof.Password) {
+    await loadAdmitCard();
+  } else if (targetTab === 'key' && PUBLIC_STATE && PUBLIC_STATE.answerKeyPublished && prof && prof.Password) {
+    await loadAnswerKey();
+  }
+}
+
+const _prev_showTab_oneClick = showTab;
+showTab = function(tab) {
+  _prev_showTab_oneClick(tab);
+  const inExam = (document.getElementById('cbtHall') && !document.getElementById('cbtHall').classList.contains('hidden')) ||
+                 (document.getElementById('dailyHall') && !document.getElementById('dailyHall').classList.contains('hidden'));
+  setStudentHubVisible_(tab !== 'admin' && !inExam);
+};
+
+const _prev_startCBT_oneClick = startCBT;
+startCBT = async function() {
+  await _prev_startCBT_oneClick();
+  if (document.getElementById('cbtHall') && !document.getElementById('cbtHall').classList.contains('hidden')) {
+    setStudentHubVisible_(false);
+  }
+};
+
+const _prev_finalSubmitCBT_oneClick = finalSubmitCBT;
+finalSubmitCBT = async function() {
+  await _prev_finalSubmitCBT_oneClick();
+  setStudentHubVisible_(true);
+};
+
+const _prev_startDaily_oneClick = startDaily;
+startDaily = async function(subject) {
+  await _prev_startDaily_oneClick(subject);
+  if (document.getElementById('dailyHall') && !document.getElementById('dailyHall').classList.contains('hidden')) {
+    setStudentHubVisible_(false);
+  }
+};
+
+const _prev_submitDaily_oneClick = submitDaily;
+submitDaily = async function() {
+  await _prev_submitDaily_oneClick();
+  setStudentHubVisible_(true);
+};
+
+const _prev_handleRegister_oneClick = handleRegister;
+handleRegister = async function(e) {
+  await _prev_handleRegister_oneClick(e);
+  const rc = document.getElementById('regReceiptCard');
+  if (rc && !rc.classList.contains('hidden')) {
+    const txt = rc.textContent || '';
+    const regM = txt.match(/[A-Z0-9]+2026-\d{3}/);
+    const pwdM = txt.match(/TRD\d{4}/);
+    if (regM && pwdM) {
+      executeStudentOneClickSync_(regM[0], pwdM[0], true);
+    }
+  }
+};
+
+const _prev_onPortalReadyCustom_oneClick = (typeof onPortalReadyCustom === 'function') ? onPortalReadyCustom : null;
+onPortalReadyCustom = function() {
+  if (_prev_onPortalReadyCustom_oneClick) _prev_onPortalReadyCustom_oneClick();
+  if (INIT_PARAMS.admin === '1' || _ONECLICK_DONE_ONCE) return;
+  _ONECLICK_DONE_ONCE = true;
+
+  ensureStudentQuickHub_();
+  const savedProf = loadMobileProfile_();
+  const urlId = INIT_PARAMS.roll || INIT_PARAMS.reg || '';
+  const urlPass = INIT_PARAMS.pass || '';
+
+  if (urlId) {
+    executeStudentOneClickSync_(urlId, urlPass, false).then(ok => {
+      if (ok) {
+        cleanSensitiveUrlParams_();
+        if (INIT_PARAMS.tab === 'admit' && PUBLIC_STATE && PUBLIC_STATE.admitCardReleased) {
+          loadAdmitCard();
+        }
+      }
+    });
+  } else if (savedProf && savedProf.RegNo) {
+    applyStudentAutoFillEverywhere_(savedProf);
+    renderStudentQuickHub_('⚡ फोन से ऑटो-लोड (बैकग्राउंड में ताज़ा हो रहा है...)');
+    executeStudentOneClickSync_(savedProf.RollNo || savedProf.RegNo, savedProf.Password || '', true);
+  } else {
+    renderStudentQuickHub_();
+  }
+};
+
+(function bootStudentQuickHubEarly_() {
+  const savedProf = loadMobileProfile_();
+  if (savedProf && savedProf.RegNo) {
+    applyStudentAutoFillEverywhere_(savedProf);
+  }
+  renderStudentQuickHub_();
+})();
