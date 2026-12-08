@@ -1056,3 +1056,78 @@ async function confirmResetPassword() {
     alert('कृपया थोड़ी देर बाद प्रयास करें।');
   }
 }
+// =========================================================================
+// v8.0 UI UPDATE: GEMINI 3 DROPDOWN + VISIBLE AUTO-TRIGGER CARD + NO LINK EMAILS
+// Paste at the VERY BOTTOM of app.js -> Commit changes
+// =========================================================================
+
+(function() {
+  const _origRenderAdmin = window.renderAdminDashboard;
+
+  function patchGemini3AndTriggersUI_() {
+    // 1. Update Gemini Model dropdown to Gemini 3
+    const mdlSel = $('adm_api_model');
+    if (mdlSel) {
+      mdlSel.innerHTML =
+        '<option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Fast &amp; Recommended)</option>' +
+        '<option value="gemini-3.8-flash">Gemini 3.8 Flash (High Accuracy)</option>';
+      const savedM = (ADM_DATA && ADM_DATA.settings && ADM_DATA.settings.geminiModel) ? String(ADM_DATA.settings.geminiModel) : '';
+      mdlSel.value = (savedM === 'gemini-3.8-flash') ? 'gemini-3.8-flash' : 'gemini-3.5-flash-lite';
+    }
+
+    // 2. Put Auto-Trigger Card directly inside AI Mock Generator tab (clearly visible)
+    const aiTab = $('atab-ai');
+    if (aiTab) {
+      let trigCard = $('admAutoTriggerCard');
+      if (!trigCard) {
+        trigCard = document.createElement('div');
+        trigCard.id = 'admAutoTriggerCard';
+        trigCard.className = 'card';
+        trigCard.style.background = 'linear-gradient(135deg,#f5f3ff,#eff6ff)';
+        trigCard.style.borderColor = '#a78bfa';
+        aiTab.appendChild(trigCard);
+      }
+
+      const trList = (ADM_DATA && Array.isArray(ADM_DATA.activeTriggers)) ? ADM_DATA.activeTriggers : [];
+      const hasDaily = trList.indexOf('runDaily5AmMiniMockAllPosts') !== -1;
+      const hasFull = trList.indexOf('runSaturday7AmFullMockAllPosts') !== -1;
+      const isOn = hasDaily && hasFull;
+
+      trigCard.innerHTML = `
+        <div class="between mb">
+          <h3 style="color:var(--navy);">⏰ ऑटो मॉक जनरेशन ट्रिगर (Auto-Resume Batch)</h3>
+          <span class="badge ${isOn ? 'b-on' : 'b-red'}">${isOn ? '✅ ऑटो-जनरेशन चालू है' : '❌ अभी चालू नहीं है'}</span>
+        </div>
+        <div class="alert ${isOn ? 'a-ok' : 'a-info'}" style="margin-top:0;">
+          • <b>रोज़ सुबह 5:00 AM:</b> सभी रेडी भर्तियों (सिलेबस + सैंपल PDF अपलोड) के दैनिक मिनी मॉक अपने-आप बनेंगे।<br>
+          • <b>हर शनिवार सुबह 7:00 AM:</b> साप्ताहिक फुल CBT मॉक अपने-आप बनेंगे (बड़े बैच पर ऑटो-रिज़्यूम, कोई 6-मिनट टाइमआउट नहीं)।<br>
+          • <b>कोई स्टूडेंट मॉक-लिंक ईमेल नहीं:</b> छात्र लॉगिन करते ही सीधे डैशबोर्ड पर नए टेस्ट देख लेंगे।
+        </div>
+        <button type="button" class="btn btn-purp" onclick="admSetupTriggers()">⏰ ऑटो ट्रिगर चालू / रीसेट करें</button>
+      `;
+    }
+
+    // 3. Hide unnecessary student mock-link email buttons from Email & Settings tab
+    document.querySelectorAll('button[onclick*="admRunManualEmail"]').forEach(b => b.classList.add('hidden'));
+    const oldTrigBtn = document.querySelector('#atab-email button[onclick="admSetupTriggers()"]');
+    if (oldTrigBtn) oldTrigBtn.textContent = '⏰ ऑटो मॉक ट्रिगर चालू करें (बिना लिंक ईमेल)';
+
+    const emailTabHead = document.querySelector('#atab-email .card:nth-child(2) h3');
+    if (emailTabHead) emailTabHead.textContent = '📧 OTP व एडमिन अलर्ट ईमेल (स्टूडेंट मॉक-लिंक ईमेल बंद)';
+  }
+
+  window.renderAdminDashboard = function() {
+    if (typeof _origRenderAdmin === 'function') _origRenderAdmin();
+    patchGemini3AndTriggersUI_();
+  };
+
+  window.admSetupTriggers = async function() {
+    const r = await admCall('ऑटो ट्रिगर सेट हो रहे हैं...', 'setupAutoServerTriggers', ADM_PASS);
+    if (r && r.ok) {
+      alert('✅ ' + r.message);
+      refreshAdminData();
+    }
+  };
+
+  if (ADM_DATA) patchGemini3AndTriggersUI_();
+})();
