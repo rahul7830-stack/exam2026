@@ -1808,3 +1808,162 @@ async function confirmResetPassword() {
     }
   };
 })();
+// =========================================================================
+// v10.7 HOME PAGE MOBILE APP DOWNLOAD BUTTON + ADMIN LINK CONTROL
+// Paste at the VERY BOTTOM of app.js -> Commit changes (No index.html edit needed)
+// =========================================================================
+
+(function() {
+  function v107GetAppUrl_() {
+    const u = (PUB && PUB.appDownloadUrl) ? String(PUB.appDownloadUrl).trim() : '';
+    return /^https?:\/\/[^\s]+$/i.test(u) ? u : '';
+  }
+
+  function v107GetAppVer_() {
+    return (PUB && PUB.appVersion) ? String(PUB.appVersion).trim() : '';
+  }
+
+  window.v107HandleAppDownload = function() {
+    const url = v107GetAppUrl_();
+    if (url) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    openModal(`
+      <div class="between mb">
+        <h3 style="color:var(--navy);">📱 मोबाइल एप्लीकेशन</h3>
+        <button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button>
+      </div>
+      <div class="alert a-info" style="font-size:15px;text-align:center;padding:16px;">
+        <b>⏳ कृपया प्रतीक्षा करें</b><br>
+        <span style="font-size:13px;color:#334155;display:block;margin-top:6px;">
+          परीक्षा सेतु का आधिकारिक मोबाइल एप्लीकेशन अभी उपलब्ध नहीं है। तैयार होते ही आप यहीं से डाउनलोड कर सकेंगे।
+        </span>
+      </div>
+      <div class="flex" style="justify-content:flex-end;margin-top:10px;">
+        <button type="button" class="btn btn-blue" onclick="closeModal()">ठीक है</button>
+      </div>`);
+  };
+
+  function v107RenderHomeAppSection_() {
+    const home = $('publicHomeView');
+    if (!home) return;
+
+    const url = v107GetAppUrl_();
+    const ver = v107GetAppVer_();
+    const hasApp = !!url;
+
+    // 1. Add Download App button in Home Page Hero button row
+    const heroFlex = home.querySelector('.hero .flex');
+    if (heroFlex) {
+      let btn = $('v107HeroAppBtn');
+      if (!btn) {
+        btn = document.createElement('button');
+        btn.id = 'v107HeroAppBtn';
+        btn.type = 'button';
+        btn.onclick = window.v107HandleAppDownload;
+        heroFlex.appendChild(btn);
+      }
+      btn.className = hasApp ? 'btn btn-amber' : 'btn btn-out';
+      btn.textContent = hasApp
+        ? ('📱 ऐप डाउनलोड करें' + (ver ? ' (' + ver + ')' : ''))
+        : '📱 ऐप डाउनलोड (कृपया प्रतीक्षा करें)';
+    }
+
+    // 2. Add clean dedicated App Download Card on Home Page
+    let card = $('v107HomeAppCard');
+    if (!card) {
+      card = document.createElement('div');
+      card.id = 'v107HomeAppCard';
+      card.className = 'card';
+      card.style.background = 'linear-gradient(135deg,#fffbeb,#eff6ff)';
+      card.style.borderColor = '#93c5fd';
+      home.appendChild(card);
+    }
+
+    card.innerHTML = hasApp
+      ? `<div class="between">
+          <div>
+            <h3 style="color:var(--navy);margin-bottom:4px;">📱 परीक्षा सेतु मोबाइल ऐप डाउनलोड करें ${ver ? `<span class="badge b-on">${esc(ver)}</span>` : '<span class="badge b-on">उपलब्ध</span>'}</h3>
+            <p style="font-size:13px;color:var(--gray);">अब अपने Android मोबाइल पर तेज़ और आसान तरीके से दैनिक मिनी मॉक व फुल CBT मॉक टेस्ट दें।</p>
+          </div>
+          <button type="button" class="btn btn-green" onclick="v107HandleAppDownload()">📥 ऐप डाउनलोड करें</button>
+        </div>`
+      : `<div class="between">
+          <div>
+            <h3 style="color:var(--navy);margin-bottom:4px;">📱 परीक्षा सेतु मोबाइल ऐप <span class="badge b-warn">कृपया प्रतीक्षा करें</span></h3>
+            <p style="font-size:13px;color:var(--gray);">मोबाइल एप्लीकेशन अभी उपलब्ध नहीं है — <b>कृपया प्रतीक्षा करें</b>। तब तक आप यहीं वेबसाइट से सभी टेस्ट दे सकते हैं।</p>
+          </div>
+          <button type="button" class="btn btn-out" onclick="v107HandleAppDownload()">⏳ कृपया प्रतीक्षा करें</button>
+        </div>`;
+  }
+
+  // 3. Inject App Download Link input in Admin Panel -> Settings Tab
+  function v107PatchAdminSettings_() {
+    const emailTab = $('atab-email');
+    if (!emailTab) return;
+    const grid = emailTab.querySelector('.card .grid.g3');
+    if (!grid) return;
+
+    if (!$('set_app_url')) {
+      const w1 = document.createElement('div');
+      w1.style.gridColumn = '1 / -1';
+      w1.innerHTML = '<label>📱 मोबाइल ऐप डाउनलोड लिंक (Play Store / APK URL — खाली छोड़ने पर होम पेज पर "कृपया प्रतीक्षा करें" दिखेगा)</label><input id="set_app_url" type="url" placeholder="https://play.google.com/store/apps/details?id=... या डायरेक्ट APK लिंक">';
+      grid.appendChild(w1);
+    }
+    if (!$('set_app_ver')) {
+      const w2 = document.createElement('div');
+      w2.innerHTML = '<label>📱 ऐप वर्जन (वैकल्पिक)</label><input id="set_app_ver" type="text" placeholder="जैसे: v1.0">';
+      grid.appendChild(w2);
+    }
+
+    const s = (ADM_DATA && ADM_DATA.settings) ? ADM_DATA.settings : {};
+    $('set_app_url').value = s.appDownloadUrl || '';
+    $('set_app_ver').value = s.appVersion || '';
+  }
+
+  // Wrap renderPublicHome so app section stays synced with server state
+  const _v107OrigHome = window.renderPublicHome;
+  window.renderPublicHome = function() {
+    if (typeof _v107OrigHome === 'function') _v107OrigHome();
+    v107RenderHomeAppSection_();
+  };
+
+  // Wrap renderAdminDashboard so settings inputs stay synced
+  const _v107OrigAdm = window.renderAdminDashboard;
+  window.renderAdminDashboard = function() {
+    if (typeof _v107OrigAdm === 'function') _v107OrigAdm();
+    v107PatchAdminSettings_();
+  };
+
+  // Wrap admSaveAllSettings to save appDownloadUrl & appVersion cleanly
+  window.admSaveAllSettings = async function() {
+    const appUrl = ($('set_app_url') ? $('set_app_url').value : '').trim();
+    const appVer = ($('set_app_ver') ? $('set_app_ver').value : '').trim();
+    if (appUrl && !/^https?:\/\/[^\s]+$/i.test(appUrl)) {
+      return alert('❌ कृपया सही ऐप डाउनलोड लिंक दर्ज करें (जो https:// या http:// से शुरू हो), या खाली छोड़ दें।');
+    }
+    const r = await admCall('सेटिंग्स सेव हो रही हैं...', 'adminSaveSettings', ADM_PASS, {
+      registrationOpen: $('set_reg').value,
+      answerKeyPublished: $('set_key').value,
+      objectionWindowOpen: $('set_obj').value,
+      resultPublished: $('set_res').value,
+      adminAlertEmail: $('set_adm_email').value.trim(),
+      adminPassword: $('set_adm_pass').value.trim(),
+      portalUrl: $('set_url').value.trim(),
+      cutoff_UR: $('set_ur').value,
+      cutoff_OBC: $('set_obc').value,
+      appDownloadUrl: appUrl,
+      appVersion: appVer
+    });
+    if (r && r.ok) {
+      ADM_PASS = $('set_adm_pass').value.trim();
+      if (PUB) { PUB.appDownloadUrl = appUrl; PUB.appVersion = appVer; savePub(PUB); }
+      alert(appUrl ? '✅ सेटिंग्स सेव हो गईं! अब होम पेज पर ऐप डाउनलोड लिंक चालू है।' : '✅ सेटिंग्स सेव हो गईं! होम पेज पर "कृपया प्रतीक्षा करें" दिखेगा।');
+      refreshAdminData();
+    }
+  };
+
+  v107RenderHomeAppSection_();
+  if (typeof ADM_DATA !== 'undefined' && ADM_DATA) v107PatchAdminSettings_();
+})();
