@@ -2357,3 +2357,434 @@ async function confirmResetPassword() {
     window.renderFullMocksList();
   }
 })();
+// =========================================================================
+// v11.0 DRILL-DOWN FOLDER EXPLORER (STUDENT + ADMIN) + PENDING/COMPLETED FILTER
+// Paste at the VERY BOTTOM of app.js -> Commit changes (No Code.gs/index.html edit needed)
+// =========================================================================
+
+(function() {
+  let stuDailySub = '', stuDailyFilter = 'all';
+  let stuFullOpen = false, stuFullFilter = 'all';
+  let stuLastPostKey = '';
+  let admDailyPostKey = '', admDailySubKey = '', admFullPostKey = '';
+
+  const escJs = s => esc(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+  function fmtDateIN_(iso) {
+    const p = String(iso || '').slice(0, 10).split('-');
+    return (p.length === 3 && p[0].length === 4) ? `${p[2]}-${p[1]}-${p[0]}` : String(iso || '');
+  }
+
+  function cmpDateDesc_(a, b) {
+    const sa = String(a || '').slice(0, 10), sb = String(b || '').slice(0, 10);
+    return sb > sa ? 1 : (sb < sa ? -1 : 0);
+  }
+
+  function syncPostReset_() {
+    if (!PROF) return;
+    const pk = `${PROF.Bharti}||${PROF.PostFolder}`;
+    if (stuLastPostKey !== pk) {
+      stuLastPostKey = pk;
+      stuDailySub = '';
+      stuDailyFilter = 'all';
+      stuFullOpen = false;
+      stuFullFilter = 'all';
+    }
+  }
+
+  function injectV11Css_() {
+    if ($('v11FolderCss')) return;
+    const st = document.createElement('style');
+    st.id = 'v11FolderCss';
+    st.textContent =
+      '.ps11-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));}' +
+      '.ps11-fcard{background:linear-gradient(145deg,#ffffff,#eff6ff);border:1.5px solid #bfdbfe;border-radius:12px;padding:14px;text-align:left;cursor:pointer;transition:transform .12s,box-shadow .12s,border-color .12s;display:flex;flex-direction:column;gap:7px;width:100%;}' +
+      '.ps11-fcard:hover,.ps11-fcard:focus-visible{transform:translateY(-2px);border-color:#2563eb;box-shadow:0 6px 16px rgba(37,99,235,.14);outline:none;}' +
+      '.ps11-fcard-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}' +
+      '.ps11-ficon{font-size:28px;line-height:1;}' +
+      '.ps11-fname{font-size:15px;font-weight:800;color:#0f172a;line-height:1.3;}' +
+      '.ps11-fmeta{font-size:12px;color:#475569;}' +
+      '.ps11-fcta{font-size:12px;font-weight:700;color:#1d4ed8;margin-top:auto;padding-top:4px;}' +
+      '.ps11-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:9px 12px;margin-bottom:12px;}' +
+      '.ps11-bc ol{display:flex;flex-wrap:wrap;align-items:center;list-style:none;margin:0;padding:0;gap:4px;font-size:13px;}' +
+      '.ps11-bc li:not(:last-child)::after{content:"›";margin-left:6px;color:#64748b;font-weight:700;}' +
+      '.ps11-bc-btn{background:none;border:none;color:#1d4ed8;font-weight:700;cursor:pointer;padding:2px 4px;font-size:13px;text-decoration:underline;}' +
+      '.ps11-bc-cur{font-weight:800;color:#0f172a;}' +
+      '.ps11-filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}' +
+      '.ps11-fbtn{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:99px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;}' +
+      '.ps11-fbtn[aria-pressed="true"]{background:#1d4ed8;color:#fff;border-color:#1d4ed8;}' +
+      '.ps11-fbtn.f-pend[aria-pressed="true"]{background:#b45309;border-color:#b45309;}' +
+      '.ps11-fbtn.f-done[aria-pressed="true"]{background:#15803d;border-color:#15803d;}' +
+      '.ps11-list{border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;background:#fff;}' +
+      '.ps11-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid #e2e8f0;}' +
+      '.ps11-row:last-child{border-bottom:none;}' +
+      '.ps11-dpill{display:inline-flex;align-items:center;gap:4px;background:#e0e7ff;color:#1e3a8a;font-weight:800;font-size:12px;padding:4px 9px;border-radius:7px;white-space:nowrap;}';
+    document.head.appendChild(st);
+  }
+
+  function hideDateDropdown_() {
+    const sel = $('dl_date'); if (sel) sel.style.display = 'none';
+    const ch = $('dailyDateChips'); if (ch) { ch.innerHTML = ''; ch.style.display = 'none'; }
+  }
+
+  function filterBarHtml_(cur, total, pend, done, fnName) {
+    return `<div class="ps11-filters" role="group" aria-label="टेस्ट फ़िल्टर">
+      <button type="button" class="ps11-fbtn" aria-pressed="${cur === 'all' ? 'true' : 'false'}" onclick="${fnName}('all')">📋 सभी (${total})</button>
+      <button type="button" class="ps11-fbtn f-pend" aria-pressed="${cur === 'pending' ? 'true' : 'false'}" onclick="${fnName}('pending')">⏳ Pending (${pend})</button>
+      <button type="button" class="ps11-fbtn f-done" aria-pressed="${cur === 'completed' ? 'true' : 'false'}" onclick="${fnName}('completed')">✅ Completed (${done})</button>
+    </div>`;
+  }
+
+  function breadcrumbHtml_(backFn, items) {
+    const lis = items.map((it, idx) => (idx === items.length - 1)
+      ? `<li aria-current="page"><span class="ps11-bc-cur">${esc(it.label)}</span></li>`
+      : `<li><button type="button" class="ps11-bc-btn" onclick="${it.onclick}">${esc(it.label)}</button></li>`
+    ).join('');
+    return `<div class="ps11-bar"><div class="flex" style="gap:8px;"><button type="button" class="btn btn-out btn-sm" onclick="${backFn}">⬅️ वापस</button><nav aria-label="Breadcrumb" class="ps11-bc"><ol>${lis}</ol></nav></div></div>`;
+  }
+
+  // --- 1. STUDENT DAILY MINI MOCK: DRILL-DOWN SUBJECT FOLDERS + FILTER ---
+
+  window.renderDailyDateDropdown = function() { hideDateDropdown_(); };
+
+  window.v11OpenDailyFolder = function(subKey) {
+    stuDailySub = subKey;
+    stuDailyFilter = 'all';
+    window.renderDailyCards();
+    if (PROF && PUB) {
+      const meta = Array.isArray(PUB.allDailyMeta) ? PUB.allDailyMeta : [];
+      const latest = meta
+        .filter(m => m.b === PROF.Bharti && m.p === PROF.PostFolder && m.s === subKey)
+        .map(m => m.d).sort(cmpDateDesc_)[0];
+      if (latest) preDaily(PROF.Bharti, PROF.PostFolder, latest);
+    }
+  };
+
+  window.v11CloseDailyFolder = function() { stuDailySub = ''; stuDailyFilter = 'all'; window.renderDailyCards(); };
+  window.v11SetDailyFilter = function(f) { stuDailyFilter = (f === 'pending' || f === 'completed') ? f : 'all'; window.renderDailyCards(); };
+
+  window.renderDailyCards = function() {
+    injectV11Css_();
+    hideDateDropdown_();
+    if (!PROF || !PUB) return;
+    syncPostReset_();
+
+    const b = PROF.Bharti, p = PROF.PostFolder, td = PUB.today || '', pat = getPat(b, p);
+    const grid = $('dailyCardsGrid');
+    if (!grid) return;
+    grid.classList.remove('g3', 'g2');
+    grid.style.display = 'block';
+
+    const subs = getSubsFor(b, p, '');
+    if (!subs.length) {
+      $('dailyHeading').textContent = `⚡ दैनिक मिनी मॉक — ${p}`;
+      grid.innerHTML = `<div class="alert a-info">इस भर्ती के नए टेस्ट जल्द ही उपलब्ध होंगे।</div>`;
+      return;
+    }
+
+    const meta = Array.isArray(PUB.allDailyMeta) ? PUB.allDailyMeta : [], atts = getDA();
+    const getSubItems = sub => {
+      const savedSet = {};
+      meta.forEach(m => { if (m.b === b && m.p === p && m.s === sub.key && m.d) savedSet[m.d] = true; });
+      const dates = Object.keys(savedSet);
+      if (td && pat && !savedSet[td]) dates.push(td);
+      dates.sort(cmpDateDesc_);
+      return dates.map(dt => ({ dt, hasSaved: !!savedSet[dt], isTd: dt === td, att: atts[dKey(dt, b, p, sub.key)] || null }));
+    };
+
+    const activeSub = stuDailySub ? subs.find(s => s.key === stuDailySub) : null;
+    if (!activeSub) {
+      // LEVEL 1: SUBJECT FOLDER CARDS
+      stuDailySub = '';
+      $('dailyHeading').textContent = `⚡ दैनिक मिनी मॉक — ${p} (विषय फ़ोल्डर चुनें)`;
+      const cards = subs.map(s => {
+        const items = getSubItems(s), done = items.filter(x => !!x.att).length, pend = items.length - done;
+        const metaTxt = (s.miniCount && s.miniMinutes) ? `${s.miniCount} प्रश्न • ${s.miniMinutes} मिनट` : 'दैनिक मिनी मॉक';
+        return `<button type="button" class="ps11-fcard" onclick="v11OpenDailyFolder('${escJs(s.key)}')">
+          <div class="ps11-fcard-top"><span class="ps11-ficon">📁</span><span class="badge b-info">${items.length} टेस्ट</span></div>
+          <div class="ps11-fname">${esc(s.name)}</div>
+          <div class="ps11-fmeta">${esc(metaTxt)}</div>
+          <div class="flex" style="gap:5px;"><span class="badge b-warn">⏳ ${pend} Pending</span><span class="badge b-on">✅ ${done} पूर्ण</span></div>
+          <div class="ps11-fcta">फ़ोल्डर खोलें →</div>
+        </button>`;
+      }).join('');
+      grid.innerHTML = `<div class="ps11-grid">${cards}</div>`;
+      if (td) preDaily(b, p, td);
+      return;
+    }
+
+    // LEVEL 2: INSIDE SUBJECT FOLDER (BREADCRUMB + PENDING/COMPLETED FILTER + DATE-WISE ROWS)
+    $('dailyHeading').textContent = `📁 ${activeSub.name} — ${p}`;
+    const allItems = getSubItems(activeSub), doneCnt = allItems.filter(x => !!x.att).length, pendCnt = allItems.length - doneCnt;
+    const shown = allItems.filter(x => stuDailyFilter === 'pending' ? !x.att : (stuDailyFilter === 'completed' ? !!x.att : true));
+    const metaTxt = (activeSub.miniCount && activeSub.miniMinutes) ? `${activeSub.miniCount} प्रश्न • ${activeSub.miniMinutes} मिनट` : 'दैनिक मिनी मॉक';
+    const skJs = escJs(activeSub.key);
+
+    const bc = breadcrumbHtml_('v11CloseDailyFolder()', [
+      { label: `${p} (सभी विषय)`, onclick: 'v11CloseDailyFolder()' },
+      { label: `📁 ${activeSub.name}` }
+    ]);
+    const fBar = filterBarHtml_(stuDailyFilter, allItems.length, pendCnt, doneCnt, 'v11SetDailyFilter');
+
+    let listHtml = '';
+    if (!shown.length) {
+      const emptyTxt = stuDailyFilter === 'pending'
+        ? 'बढ़िया! इस फ़ोल्डर में कोई Pending टेस्ट बाकी नहीं है।'
+        : (stuDailyFilter === 'completed' ? 'इस फ़ोल्डर में अभी कोई Completed टेस्ट नहीं है।' : 'इस विषय का टेस्ट अभी उपलब्ध नहीं है।');
+      listHtml = `<div class="alert a-info">${emptyTxt}${stuDailyFilter !== 'all' ? ` <button type="button" class="btn btn-out btn-sm" style="margin-left:6px;" onclick="v11SetDailyFilter('all')">सभी देखें</button>` : ''}</div>`;
+    } else {
+      listHtml = `<div class="ps11-list">` + shown.map(it => {
+        const dtLbl = fmtDateIN_(it.dt) + (it.isTd ? ' (आज)' : '');
+        const act = it.att
+          ? `<div class="flex"><span class="badge b-on">✅ अंक: ${it.att.score}${it.att.total ? '/' + it.att.total : ''}</span><button type="button" class="btn btn-green btn-sm" onclick="viewDailyResult('${skJs}','${it.dt}')">📊 View Result</button><button type="button" class="btn btn-amber btn-sm" onclick="reattemptDaily('${skJs}','${it.dt}')">🔁 Re-attempt</button></div>`
+          : `<div class="flex"><span class="badge b-warn">⏳ Pending</span><button type="button" class="btn btn-blue btn-sm" onclick="startDaily('${skJs}','${it.dt}')">🚀 शुरू करें</button></div>`;
+        return `<div class="ps11-row"><div class="flex" style="gap:8px;"><span class="ps11-dpill">📅 ${esc(dtLbl)}</span><div><div style="font-weight:700;font-size:13.5px;color:#0f172a;">${esc(activeSub.name)} — मिनी मॉक</div><div style="font-size:11.5px;color:#475569;">${esc(metaTxt)}</div></div></div>${act}</div>`;
+      }).join('') + `</div>`;
+    }
+
+    grid.innerHTML = bc + fBar + listHtml;
+    if (td) preDaily(b, p, td);
+  };
+
+  window.startDaily = async function(subKey, dtOpt) {
+    const dt = String(dtOpt || (DAILY && DAILY.dateKey) || (PUB && PUB.today) || '').slice(0, 10);
+    const b = PROF.Bharti, p = PROF.PostFolder, k = `${dt}|${b}|${p}`;
+    stuDailySub = subKey;
+    if (DAILY_MEM[k] && DAILY_MEM[k][subKey]) { openDailyHall(DAILY_MEM[k][subKey], subKey); return; }
+    showLoader(true);
+    try {
+      const r = await rpc('getDailyMiniTest', subKey, dt, b, p); showLoader(false);
+      if (!r || !r.ok) return alert(safeErr(r && r.error));
+      if (!DAILY_MEM[k]) DAILY_MEM[k] = {}; DAILY_MEM[k][subKey] = r; openDailyHall(r, subKey);
+    } catch (e) { showLoader(false); alert('कृपया थोड़ी देर बाद प्रयास करें।'); }
+  };
+
+  window.viewDailyResult = async function(subKey, dtOpt) {
+    const dt = String(dtOpt || (DAILY && DAILY.dateKey) || (PUB && PUB.today) || '').slice(0, 10);
+    const b = PROF.Bharti, p = PROF.PostFolder, att = getDA()[dKey(dt, b, p, subKey)];
+    if (!att) return alert('रिजल्ट नहीं मिला।');
+    stuDailySub = subKey;
+    const k = `${dt}|${b}|${p}`; let data = (DAILY_MEM[k] && DAILY_MEM[k][subKey]) || null;
+    if (!data) {
+      showLoader(true);
+      try {
+        const r = await rpc('getDailyMiniTest', subKey, dt, b, p); showLoader(false);
+        if (!r || !r.ok) return alert(safeErr(r && r.error));
+        data = r; if (!DAILY_MEM[k]) DAILY_MEM[k] = {}; DAILY_MEM[k][subKey] = r;
+      } catch (e) { showLoader(false); return; }
+    }
+    const resp = att.responses || {}; let c = 0, w = 0;
+    data.questions.forEach((q, i) => { if (q.bonus === true) c++; else if (resp[i] != null && resp[i] !== '') { if (Number(resp[i]) === Number(q.ans)) c++; else w++; } });
+    DAILY = {
+      subject: subKey, subName: data.subjectName || subKey, dateKey: data.dateKey || dt,
+      bharti: b, postFolder: p, questions: data.questions, qIdx: 0, responses: resp, objections: att.objections || {},
+      summary: { correct: Object.keys(resp).length ? c : att.correct, wrong: Object.keys(resp).length ? w : att.wrong }, secondsLeft: 0
+    };
+    $('dailyMenuCard').classList.add('hidden'); $('dailyHallCard').classList.add('hidden'); renderDailyResult();
+  };
+
+  window.reattemptDaily = function(subKey, dtOpt) {
+    const dt = String(dtOpt || (DAILY && DAILY.dateKey) || (PUB && PUB.today) || '').slice(0, 10);
+    if (confirm(`क्या आप ${fmtDateIN_(dt)} का यह मिनी मॉक दोबारा (Re-attempt) देना चाहते हैं?`)) window.startDaily(subKey, dt);
+  };
+
+  const _v11OrigDailyRes = window.renderDailyResult;
+  window.renderDailyResult = function() {
+    if (typeof _v11OrigDailyRes === 'function') _v11OrigDailyRes();
+    if (!DAILY) return;
+    const reBtn = $('dailyResultCard') && $('dailyResultCard').querySelector('button[onclick^="reattemptDaily("]');
+    if (reBtn) reBtn.setAttribute('onclick', `reattemptDaily('${escJs(DAILY.subject)}','${escJs(DAILY.dateKey)}')`);
+  };
+
+  // --- 2. STUDENT FULL CBT MOCK: DRILL-DOWN FOLDER + PENDING/COMPLETED FILTER ---
+
+  window.v11OpenFullFolder = function() { stuFullOpen = true; stuFullFilter = 'all'; window.renderFullMocksList(); };
+  window.v11CloseFullFolder = function() { stuFullOpen = false; stuFullFilter = 'all'; window.renderFullMocksList(); };
+  window.v11SetFullFilter = function(f) { stuFullFilter = (f === 'pending' || f === 'completed') ? f : 'all'; window.renderFullMocksList(); };
+
+  window.renderFullMocksList = function() {
+    injectV11Css_();
+    if (!PROF || !PUB) return;
+    syncPostReset_();
+
+    const b = PROF.Bharti, p = PROF.PostFolder, pat = getPat(b, p);
+    const metaTxt = pat ? `${pat.totalQuestions} प्रश्न • ${pat.durationMinutes} मिनट` : 'फुल CBT मॉक';
+    const box = $('fullMocksList');
+    if (!box) return;
+
+    const mks = (PUB.savedMocks || []).filter(m => m.Bharti === b && m.PostFolder === p).slice().sort((x, y) => cmpDateDesc_(x.ExamDate, y.ExamDate));
+    if (!mks.length) {
+      $('fullHeading').textContent = `💻 फुल CBT मॉक — ${p}`;
+      box.innerHTML = `<div class="alert a-info">इस भर्ती के नए फुल मॉक टेस्ट जल्द ही उपलब्ध होंगे।</div>`;
+      return;
+    }
+
+    preFull(mks[0].MockId);
+    const fA = getFA(), doneCnt = mks.filter(m => !!fA[m.MockId]).length, pendCnt = mks.length - doneCnt;
+
+    if (!stuFullOpen) {
+      $('fullHeading').textContent = `💻 फुल CBT मॉक — ${p} (फ़ोल्डर खोलें)`;
+      box.innerHTML = `<div class="ps11-grid"><button type="button" class="ps11-fcard" onclick="v11OpenFullFolder()">
+        <div class="ps11-fcard-top"><span class="ps11-ficon">📁</span><span class="badge b-info">${mks.length} फुल मॉक</span></div>
+        <div class="ps11-fname">${esc(p)} — फुल मॉक टेस्ट</div>
+        <div class="ps11-fmeta">${esc(metaTxt)} • नवीनतम: ${esc(fmtDateIN_(mks[0].ExamDate))}</div>
+        <div class="flex" style="gap:5px;"><span class="badge b-warn">⏳ ${pendCnt} Pending</span><span class="badge b-on">✅ ${doneCnt} पूर्ण</span></div>
+        <div class="ps11-fcta">फ़ोल्डर खोलें →</div>
+      </button></div>`;
+      return;
+    }
+
+    $('fullHeading').textContent = `📁 ${p} — फुल CBT मॉक टेस्ट`;
+    const shown = mks.filter(m => stuFullFilter === 'pending' ? !fA[m.MockId] : (stuFullFilter === 'completed' ? !!fA[m.MockId] : true));
+    const bc = breadcrumbHtml_('v11CloseFullFolder()', [
+      { label: 'फुल मॉक फ़ोल्डर', onclick: 'v11CloseFullFolder()' },
+      { label: `📁 ${p}` }
+    ]);
+    const fBar = filterBarHtml_(stuFullFilter, mks.length, pendCnt, doneCnt, 'v11SetFullFilter');
+
+    let listHtml = '';
+    if (!shown.length) {
+      const emptyTxt = stuFullFilter === 'pending' ? 'बढ़िया! इस फ़ोल्डर में कोई Pending फुल मॉक बाकी नहीं है।' : 'आपने अभी तक कोई फुल मॉक पूरा नहीं किया है।';
+      listHtml = `<div class="alert a-info">${emptyTxt} <button type="button" class="btn btn-out btn-sm" style="margin-left:6px;" onclick="v11SetFullFilter('all')">सभी देखें</button></div>`;
+    } else {
+      listHtml = `<div class="ps11-list">` + shown.map(m => {
+        const a = fA[m.MockId], midJs = escJs(m.MockId);
+        const act = a
+          ? `<div class="flex"><span class="badge b-on">✅ अंक: ${a.finalScore}</span><button type="button" class="btn btn-green btn-sm" onclick="viewFullResult('${midJs}')">📊 View Result</button><button type="button" class="btn btn-amber btn-sm" onclick="reattemptFull('${midJs}')">🔁 Re-attempt</button></div>`
+          : `<div class="flex"><span class="badge b-warn">⏳ Pending</span><button type="button" class="btn btn-blue btn-sm" onclick="startFullMock('${midJs}',false)">🚀 शुरू करें</button></div>`;
+        return `<div class="ps11-row"><div class="flex" style="gap:8px;"><span class="ps11-dpill">📅 ${esc(fmtDateIN_(m.ExamDate))}</span><div><div style="font-weight:700;font-size:13.5px;color:#0f172a;">${esc(m.Title)}</div><div style="font-size:11.5px;color:#475569;">कोड: <b>${esc(m.MockId)}</b> • ${esc(metaTxt)}</div></div></div>${act}</div>`;
+      }).join('') + `</div>`;
+    }
+    box.innerHTML = bc + fBar + listHtml;
+  };
+
+  // --- 3. ADMIN PORTAL: DRILL-DOWN FOLDERS (POST -> SUBJECT -> DATE-WISE MOCKS) ---
+
+  window.v11AdmDailyGo = function(postKey, subKey) { admDailyPostKey = postKey || ''; admDailySubKey = subKey || ''; renderAdminFolders_(); };
+  window.v11AdmFullGo = function(postKey) { admFullPostKey = postKey || ''; renderAdminFolders_(); };
+
+  window.v11AdmDelDailyExact = async function(dt, sub, b, p) {
+    if (!confirm(`क्या आप ${fmtDateIN_(dt)} का यह मिनी मॉक डिलीट करना चाहते हैं?`)) return;
+    const r = await admCall('मिनी मॉक हटाया जा रहा है...', 'adminDeleteDailyMock', ADM_PASS, dt, sub, b, p);
+    if (r && r.ok) refreshAdminData();
+  };
+
+  function renderAdminFolders_() {
+    injectV11Css_();
+    if (!ADM_DATA) return;
+    const cfg = ADM_DATA.bhartiConfig || {};
+
+    // A) ADMIN DAILY MINI MOCKS: Level 1 (Post) -> Level 2 (Subject) -> Level 3 (Date-wise List)
+    const dBox = $('admDailyBanksTable');
+    if (dBox) {
+      const banks = Array.isArray(ADM_DATA.dailyBanks) ? ADM_DATA.dailyBanks : [];
+      if (!banks.length) {
+        dBox.innerHTML = '<div class="alert a-info">कोई दैनिक मिनी मॉक नहीं है।</div>';
+      } else {
+        const byPost = {};
+        banks.forEach(bk => {
+          const b = bk.Bharti || 'OTHER', p = bk.PostFolder || b, pk = `${b}||${p}`;
+          if (!byPost[pk]) byPost[pk] = { b, p, bLbl: (cfg[b] && cfg[b].label) || b, subs: {}, total: 0 };
+          const sk = bk.Subject || 'general';
+          if (!byPost[pk].subs[sk]) byPost[pk].subs[sk] = { key: sk, name: bk.SubjectName || sk, rows: [] };
+          byPost[pk].subs[sk].rows.push(bk);
+          byPost[pk].total++;
+        });
+        if (admDailyPostKey && !byPost[admDailyPostKey]) { admDailyPostKey = ''; admDailySubKey = ''; }
+        if (admDailyPostKey && admDailySubKey && !byPost[admDailyPostKey].subs[admDailySubKey]) admDailySubKey = '';
+
+        if (!admDailyPostKey) {
+          const cards = Object.keys(byPost).sort().map(pk => {
+            const g = byPost[pk], sc = Object.keys(g.subs).length;
+            return `<button type="button" class="ps11-fcard" onclick="v11AdmDailyGo('${escJs(pk)}','')">
+              <div class="ps11-fcard-top"><span class="ps11-ficon">📁</span><span class="badge b-info">${g.total} मिनी मॉक</span></div>
+              <div class="ps11-fname">${esc(g.p)}</div>
+              <div class="ps11-fmeta">${esc(g.bLbl)} • ${sc} विषय फ़ोल्डर</div>
+              <div class="ps11-fcta">विषय फ़ोल्डर खोलें →</div>
+            </button>`;
+          }).join('');
+          dBox.innerHTML = `<div class="ps11-grid">${cards}</div>`;
+        } else if (!admDailySubKey) {
+          const g = byPost[admDailyPostKey];
+          const bc = breadcrumbHtml_("v11AdmDailyGo('','')", [
+            { label: 'सभी भर्तियाँ', onclick: "v11AdmDailyGo('','')" },
+            { label: `📁 ${g.p}` }
+          ]);
+          const cards = Object.keys(g.subs).map(sk => {
+            const s = g.subs[sk]; s.rows.sort((x, y) => cmpDateDesc_(x.DateKey, y.DateKey));
+            const latest = s.rows.length ? fmtDateIN_(s.rows[0].DateKey) : '-';
+            return `<button type="button" class="ps11-fcard" onclick="v11AdmDailyGo('${escJs(admDailyPostKey)}','${escJs(sk)}')">
+              <div class="ps11-fcard-top"><span class="ps11-ficon">📁</span><span class="badge b-on">${s.rows.length} टेस्ट</span></div>
+              <div class="ps11-fname">${esc(s.name)}</div>
+              <div class="ps11-fmeta">नवीनतम तिथि: ${esc(latest)}</div>
+              <div class="ps11-fcta">टेस्ट देखें →</div>
+            </button>`;
+          }).join('');
+          dBox.innerHTML = bc + `<div class="ps11-grid">${cards}</div>`;
+        } else {
+          const g = byPost[admDailyPostKey], s = g.subs[admDailySubKey];
+          s.rows.sort((x, y) => cmpDateDesc_(x.DateKey, y.DateKey));
+          const bc = breadcrumbHtml_(`v11AdmDailyGo('${escJs(admDailyPostKey)}','')`, [
+            { label: 'सभी भर्तियाँ', onclick: "v11AdmDailyGo('','')" },
+            { label: g.p, onclick: `v11AdmDailyGo('${escJs(admDailyPostKey)}','')` },
+            { label: `📁 ${s.name}` }
+          ]);
+          const rows = s.rows.map(r => `<div class="ps11-row"><div class="flex" style="gap:8px;"><span class="ps11-dpill">📅 ${esc(fmtDateIN_(r.DateKey))}</span><div><div style="font-weight:700;font-size:13.5px;color:#0f172a;">${esc(s.name)} — मिनी मॉक</div><div style="font-size:11.5px;color:#475569;">बनाया गया: ${esc(r.CreatedAt || '-')}</div></div></div><button type="button" class="btn btn-red btn-sm" onclick="v11AdmDelDailyExact('${escJs(r.DateKey)}','${escJs(r.Subject)}','${escJs(r.Bharti)}','${escJs(r.PostFolder)}')">🗑️ डिलीट</button></div>`).join('');
+          dBox.innerHTML = bc + `<div class="ps11-list">${rows}</div>`;
+        }
+      }
+    }
+
+    // B) ADMIN FULL MOCKS: Level 1 (Post) -> Level 2 (Date-wise List)
+    const fBox = $('admFullMocksTable');
+    if (fBox) {
+      const mks = Array.isArray(ADM_DATA.mocks) ? ADM_DATA.mocks : [];
+      if (!mks.length) {
+        fBox.innerHTML = '<div class="alert a-info">कोई फुल मॉक नहीं है।</div>';
+      } else {
+        const byPost = {};
+        mks.forEach(m => {
+          const b = m.Bharti || 'OTHER', p = m.PostFolder || b, pk = `${b}||${p}`;
+          if (!byPost[pk]) byPost[pk] = { b, p, bLbl: (cfg[b] && cfg[b].label) || b, rows: [] };
+          byPost[pk].rows.push(m);
+        });
+        if (admFullPostKey && !byPost[admFullPostKey]) admFullPostKey = '';
+
+        if (!admFullPostKey) {
+          const cards = Object.keys(byPost).sort().map(pk => {
+            const g = byPost[pk]; g.rows.sort((x, y) => cmpDateDesc_(x.ExamDate, y.ExamDate));
+            return `<button type="button" class="ps11-fcard" onclick="v11AdmFullGo('${escJs(pk)}')">
+              <div class="ps11-fcard-top"><span class="ps11-ficon">📁</span><span class="badge b-info">${g.rows.length} फुल मॉक</span></div>
+              <div class="ps11-fname">${esc(g.p)}</div>
+              <div class="ps11-fmeta">${esc(g.bLbl)} • नवीनतम: ${esc(fmtDateIN_(g.rows[0].ExamDate))}</div>
+              <div class="ps11-fcta">फ़ोल्डर खोलें →</div>
+            </button>`;
+          }).join('');
+          fBox.innerHTML = `<div class="ps11-grid">${cards}</div>`;
+        } else {
+          const g = byPost[admFullPostKey]; g.rows.sort((x, y) => cmpDateDesc_(x.ExamDate, y.ExamDate));
+          const bc = breadcrumbHtml_("v11AdmFullGo('')", [
+            { label: 'सभी भर्तियाँ', onclick: "v11AdmFullGo('')" },
+            { label: `📁 ${g.p}` }
+          ]);
+          const rows = g.rows.map(m => `<div class="ps11-row"><div class="flex" style="gap:8px;"><span class="ps11-dpill">📅 ${esc(fmtDateIN_(m.ExamDate))}</span><div><div style="font-weight:700;font-size:13.5px;color:#0f172a;">${esc(m.Title)}</div><div style="font-size:11.5px;color:#475569;">कोड: <b>${esc(m.MockId)}</b></div></div></div><button type="button" class="btn btn-red btn-sm" onclick="admDelFull('${escJs(m.MockId)}')">🗑️ डिलीट</button></div>`).join('');
+          fBox.innerHTML = bc + `<div class="ps11-list">${rows}</div>`;
+        }
+      }
+    }
+  }
+
+  const _v11OrigRenderAdmin = window.renderAdminDashboard;
+  window.renderAdminDashboard = function() {
+    if (typeof _v11OrigRenderAdmin === 'function') _v11OrigRenderAdmin();
+    renderAdminFolders_();
+  };
+
+  if (typeof PROF !== 'undefined' && PROF && typeof PUB !== 'undefined' && PUB) {
+    window.renderDailyCards();
+    window.renderFullMocksList();
+  }
+  if (typeof ADM_DATA !== 'undefined' && ADM_DATA) {
+    renderAdminFolders_();
+  }
+})();
