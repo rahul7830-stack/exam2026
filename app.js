@@ -849,3 +849,210 @@ async function admSendTestEmail() { const r = await admCall('टेस्ट ई
     }
   }).catch(() => {});
 })();
+// =========================================================================
+// CUSTOM PASSWORD SIGNUP + FORGOT PASSWORD VIA EMAIL OTP (Paste at Bottom of app.js)
+// =========================================================================
+
+let FP_TARGET_ID = '';
+let FP_MASKED_EM = '';
+
+function togglePwdVis(inputId, btnEl) {
+  const el = $(inputId);
+  if (!el) return;
+  const show = el.type === 'password';
+  el.type = show ? 'text' : 'password';
+  if (btnEl) btnEl.textContent = show ? '🙈' : '👁️';
+}
+
+function openUnifiedLogin(tab) {
+  const t = tab || 'student';
+  const stOpts = STATES_IN.map(s => `<option value="${esc(s)}" ${s==='Uttarakhand'?'selected':''}>${esc(s)}</option>`).join('');
+  let body = '';
+
+  if (t === 'student') {
+    body = `
+      <div class="grid">
+        <div>
+          <label>मोबाइल नंबर या Gmail ID</label>
+          <input id="ul_id" autocomplete="username" placeholder="10 अंकों का मोबाइल नंबर या Gmail ID">
+        </div>
+        <div>
+          <label>पासवर्ड</label>
+          <div style="display:flex;gap:6px;">
+            <input id="ul_pw" type="password" autocomplete="current-password" placeholder="आपका बनाया हुआ पासवर्ड" onkeydown="if(event.key==='Enter')doStudentLogin()">
+            <button type="button" class="btn btn-out btn-sm" onclick="togglePwdVis('ul_pw',this)">👁️</button>
+          </div>
+        </div>
+        <div style="text-align:right;margin-top:-6px;">
+          <a href="javascript:void(0)" onclick="openForgotModal(1)" style="font-size:12px;color:var(--red);font-weight:700;">पासवर्ड भूल गए? (Forgot Password)</a>
+        </div>
+        <button type="button" class="btn btn-green w100" onclick="doStudentLogin()">🚀 लॉगिन करें</button>
+        <div style="text-align:center;font-size:12px;color:var(--gray);">
+          नए छात्र हैं? <a href="javascript:void(0)" onclick="openUnifiedLogin('signup')" style="color:var(--blue);font-weight:700;">One-Time Registration करें</a>
+        </div>
+      </div>`;
+  } else if (t === 'signup') {
+    body = `
+      <div class="alert a-info" style="margin-top:0;">एक बार खाता बनाएँ और अपना पासवर्ड खुद सेट करें। बाद में मोबाइल नंबर या Gmail ID से लॉगिन करें।</div>
+      <div class="grid">
+        <div><label>1. छात्र का नाम (Student Name) *</label><input id="su_name" autocomplete="name" placeholder="अपना पूरा नाम लिखें"></div>
+        <div><label>2. मोबाइल नंबर (Mobile Number) *</label><input id="su_mob" type="tel" autocomplete="tel" placeholder="10 अंकों का मोबाइल नंबर" maxlength="10"></div>
+        <div><label>3. वर्ग (Category) *</label><select id="su_cat"><option value="UR">General (UR)</option><option value="OBC">OBC</option><option value="EWS">EWS</option><option value="SC">SC</option><option value="ST">ST</option></select></div>
+        <div><label>4. राज्य (State) *</label><select id="su_state">${stOpts}</select></div>
+        <div><label>5. Gmail ID *</label><input id="su_email" type="email" autocomplete="email" placeholder="example@gmail.com"></div>
+        <div>
+          <label>6. अपना पासवर्ड बनाएँ (Create Password) *</label>
+          <div style="display:flex;gap:6px;">
+            <input id="su_pw" type="password" autocomplete="new-password" placeholder="कम से कम 4 अक्षर">
+            <button type="button" class="btn btn-out btn-sm" onclick="togglePwdVis('su_pw',this)">👁️</button>
+          </div>
+        </div>
+        <div>
+          <label>7. पासवर्ड दोबारा लिखें (Confirm Password) *</label>
+          <input id="su_pw2" type="password" autocomplete="new-password" placeholder="वही पासवर्ड दोबारा लिखें">
+        </div>
+        <button type="button" class="btn btn-green w100" onclick="doOneTimeRegister()">✅ पंजीकरण पूरा करें</button>
+      </div>`;
+  } else {
+    body = `
+      <div class="grid">
+        <div>
+          <label>एडमिन पासवर्ड</label>
+          <input id="ul_adm_pw" type="password" autocomplete="current-password" placeholder="एडमिन पासवर्ड दर्ज करें" onkeydown="if(event.key==='Enter')doAdminLogin()">
+        </div>
+        <button type="button" class="btn btn-blue w100" onclick="doAdminLogin()">🛡️ एडमिन पैनल खोलें</button>
+      </div>`;
+  }
+
+  openModal(`
+    <div class="between mb">
+      <h3 style="color:var(--navy);">🔐 परीक्षा सेतु प्रवेश</h3>
+      <button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="tabs">
+      <button type="button" class="tab-btn ${t==='student'?'active':''}" onclick="openUnifiedLogin('student')">👨‍🎓 छात्र लॉगिन</button>
+      <button type="button" class="tab-btn ${t==='signup'?'active':''}" onclick="openUnifiedLogin('signup')">✨ One-Time Registration</button>
+      <button type="button" class="tab-btn ${t==='admin'?'active':''}" onclick="openUnifiedLogin('admin')">🛡️ एडमिन</button>
+    </div>
+    ${body}`);
+}
+
+async function doOneTimeRegister() {
+  const pw1 = ($('su_pw').value || '').trim();
+  const pw2 = ($('su_pw2').value || '').trim();
+  const form = {
+    name: ($('su_name').value || '').trim(),
+    mobile: ($('su_mob').value || '').trim(),
+    category: $('su_cat').value,
+    state: $('su_state').value,
+    email: ($('su_email').value || '').trim(),
+    password: pw1
+  };
+  if (!form.name || form.mobile.replace(/\D/g, '').length !== 10 || !form.email) {
+    return alert('कृपया सही नाम, 10 अंकों का मोबाइल नंबर और Gmail ID भरें।');
+  }
+  if (pw1.length < 4) return alert('कृपया कम से कम 4 अक्षरों का पासवर्ड बनाएँ।');
+  if (pw1 !== pw2) return alert('दोनों पासवर्ड एक जैसे नहीं हैं। कृपया दोबारा जाँचें।');
+
+  showLoader(true);
+  try {
+    const r = await rpc('registerStudent', form);
+    showLoader(false);
+    if (!r || !r.ok) return alert(safeErr(r && r.error));
+    closeModal();
+    alert(`पंजीकरण सफल!\n\nछात्र ID: ${r.student.RegNo}\nअब आप अपने मोबाइल नंबर या Gmail ID और अपने बनाए हुए पासवर्ड से कभी भी लॉगिन कर सकते हैं।`);
+    await syncStudent(r.student.RegNo, pw1, '', '', false);
+  } catch (e) {
+    showLoader(false);
+    alert(e.message || 'कृपया थोड़ी देर बाद प्रयास करें।');
+  }
+}
+
+function openForgotModal(step) {
+  if (step === 1) {
+    openModal(`
+      <div class="between mb">
+        <h3 style="color:var(--navy);">🔑 पासवर्ड रीसेट (Forgot Password)</h3>
+        <button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button>
+      </div>
+      <div class="alert a-info" style="margin-top:0;">अपना पंजीकृत मोबाइल नंबर या Gmail ID दर्ज करें। आपके पंजीकृत Gmail पर 6 अंकों का OTP भेजा जाएगा।</div>
+      <div class="grid">
+        <div>
+          <label>पंजीकृत मोबाइल नंबर या Gmail ID</label>
+          <input id="fp_id" value="${esc(FP_TARGET_ID)}" placeholder="मोबाइल नंबर या Gmail ID">
+        </div>
+        <button type="button" class="btn btn-blue w100" onclick="sendForgotOtp()">📧 Gmail पर OTP भेजें</button>
+        <button type="button" class="btn btn-out w100" onclick="openUnifiedLogin('student')">⬅️ लॉगिन पर वापस जाएँ</button>
+      </div>`);
+    return;
+  }
+
+  openModal(`
+    <div class="between mb">
+      <h3 style="color:var(--navy);">🔑 OTP दर्ज करें व नया पासवर्ड बनाएँ</h3>
+      <button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="alert a-ok" style="margin-top:0;">OTP आपके Gmail (<b>${esc(FP_MASKED_EM)}</b>) पर भेज दिया गया है। (न दिखे तो Spam/Junk फ़ोल्डर जाँचें)</div>
+    <div class="grid">
+      <div>
+        <label>6 अंकों का OTP *</label>
+        <input id="fp_otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="जैसे: 482910">
+      </div>
+      <div>
+        <label>नया पासवर्ड (New Password) *</label>
+        <div style="display:flex;gap:6px;">
+          <input id="fp_pw1" type="password" autocomplete="new-password" placeholder="कम से कम 4 अक्षर">
+          <button type="button" class="btn btn-out btn-sm" onclick="togglePwdVis('fp_pw1',this)">👁️</button>
+        </div>
+      </div>
+      <div>
+        <label>नया पासवर्ड दोबारा लिखें *</label>
+        <input id="fp_pw2" type="password" autocomplete="new-password" placeholder="नया पासवर्ड दोबारा लिखें">
+      </div>
+      <button type="button" class="btn btn-green w100" onclick="confirmResetPassword()">✅ पासवर्ड बदलें</button>
+      <div class="between">
+        <button type="button" class="btn btn-out btn-sm" onclick="openForgotModal(1)">⬅️ ID बदलें / फिर OTP भेजें</button>
+        <button type="button" class="btn btn-out btn-sm" onclick="openUnifiedLogin('student')">लॉगिन पर जाएँ</button>
+      </div>
+    </div>`);
+}
+
+async function sendForgotOtp() {
+  const id = ($('fp_id').value || '').trim();
+  if (!id) return alert('कृपया अपना पंजीकृत मोबाइल नंबर या Gmail ID दर्ज करें।');
+  showLoader(true);
+  try {
+    const r = await rpc('requestPasswordResetOtp', id);
+    showLoader(false);
+    if (!r || !r.ok) return alert(safeErr(r && r.error));
+    FP_TARGET_ID = id;
+    FP_MASKED_EM = r.maskedEmail || 'आपके Gmail';
+    openForgotModal(2);
+  } catch (e) {
+    showLoader(false);
+    alert('कृपया थोड़ी देर बाद प्रयास करें।');
+  }
+}
+
+async function confirmResetPassword() {
+  const otp = ($('fp_otp').value || '').trim();
+  const pw1 = ($('fp_pw1').value || '').trim();
+  const pw2 = ($('fp_pw2').value || '').trim();
+  if (otp.replace(/\D/g, '').length !== 6) return alert('कृपया 6 अंकों का सही OTP दर्ज करें।');
+  if (pw1.length < 4) return alert('नया पासवर्ड कम से कम 4 अक्षरों का होना चाहिए।');
+  if (pw1 !== pw2) return alert('दोनों नए पासवर्ड एक जैसे नहीं हैं।');
+
+  showLoader(true);
+  try {
+    const r = await rpc('resetPasswordWithOtp', FP_TARGET_ID, otp, pw1);
+    showLoader(false);
+    if (!r || !r.ok) return alert(safeErr(r && r.error));
+    alert('✅ ' + r.message);
+    const loggedIn = await syncStudent(FP_TARGET_ID, pw1, '', '', false);
+    if (loggedIn) closeModal();
+    else openUnifiedLogin('student');
+  } catch (e) {
+    showLoader(false);
+    alert('कृपया थोड़ी देर बाद प्रयास करें।');
+  }
+}
