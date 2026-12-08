@@ -2,575 +2,289 @@
 <html lang="hi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>परीक्षा सेतु (Pariksha Setu) — मल्टी-भर्ती एवं AI मॉक टेस्ट पोर्टल</title>
-<script>
-  // =========================================================================
-  // SIRF YAHAN APNA APPS SCRIPT WALA /exec LINK PASTE KAREIN ("" KE ANDAR)
-  // =========================================================================
-  const API_URL = "https://script.google.com/macros/s/AKfycbzPfRf3BxOOo399K_g68kC3YM1NI1YQ58zd7U-Q1CkT5YtlkpkkBm3X_9912W3Kv6wW8w/exec";
-</script>
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>परीक्षा सेतु (Pariksha Setu)</title>
 <style>
-  :root{--navy:#0f2c59;--blue:#1d4ed8;--sky:#eff6ff;--green:#15803d;--red:#b91c1c;--amber:#b45309;--purple:#6d28d9;--gray:#64748b;--border:#cbd5e1;--bg:#f1f5f9;}
-  *{box-sizing:border-box;font-family:'Segoe UI','Noto Sans Devanagari',sans-serif;}
-  body{margin:0;background:var(--bg);color:#0f172a;font-size:14px;}
-  .tricolor{height:5px;background:linear-gradient(90deg,#ff9933 33.3%,#fff 33.3%,#fff 66.6%,#138808 66.6%);}
-  header{background:var(--navy);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 8px rgba(0,0,0,.2);}
-  .emblem{width:46px;height:46px;border-radius:50%;background:#fff;color:var(--navy);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px;cursor:pointer;user-select:none;flex-shrink:0;border:2px solid #f59e0b;}
-  header h1{margin:0;font-size:17px;line-height:1.3;}
-  header p{margin:2px 0 0;font-size:12px;color:#cbd5e1;}
-  nav{background:#1e3a8a;display:flex;flex-wrap:wrap;gap:4px;padding:6px 12px;position:sticky;top:0;z-index:20;}
-  nav button{background:transparent;color:#e2e8f0;border:none;padding:8px 11px;border-radius:6px;cursor:pointer;font-weight:600;font-size:13px;}
-  nav button:hover,nav button.active{background:#fff;color:var(--navy);}
-  .wrap{max-width:1180px;margin:14px auto;padding:0 12px 40px;}
-  .card{background:#fff;border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.05);}
-  .card h2{margin:0 0 12px;font-size:16px;color:var(--navy);border-bottom:2px solid var(--sky);padding-bottom:6px;}
-  .grid{display:grid;gap:12px;}
-  .g2{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));}
-  .g3{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));}
-  .g4{grid-template-columns:repeat(auto-fit,minmax(160px,1fr));}
-  .g5{grid-template-columns:repeat(auto-fit,minmax(110px,1fr));}
-  .stat{background:var(--sky);border:1px solid #bfdbfe;border-radius:8px;padding:12px;text-align:center;}
-  .stat b{display:block;font-size:20px;color:var(--navy);}
-  .stat span{font-size:12px;color:#334155;}
-  .badge{display:inline-block;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:700;}
-  .b-on{background:#dcfce7;color:var(--green);}
-  .b-off{background:#fee2e2;color:var(--red);}
-  .b-info{background:#dbeafe;color:var(--blue);}
-  .b-warn{background:#fef3c7;color:var(--amber);}
-  .b-purp{background:#ede9fe;color:var(--purple);}
-  label{display:block;font-weight:600;margin:8px 0 4px;font-size:13px;}
-  input,select,textarea{width:100%;padding:9px 10px;border:1px solid #94a3b8;border-radius:6px;font-size:14px;background:#fff;}
-  input:focus,select:focus,textarea:focus{outline:2px solid #93c5fd;border-color:var(--blue);}
-  .btn{background:var(--navy);color:#fff;border:none;padding:9px 14px;border-radius:6px;cursor:pointer;font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:6px;text-decoration:none;}
-  .btn:hover{opacity:.92;}
-  .btn:disabled{opacity:.45;cursor:not-allowed;}
-  .btn-green{background:var(--green);}
-  .btn-blue{background:var(--blue);}
-  .btn-red{background:var(--red);}
-  .btn-amber{background:var(--amber);}
-  .btn-purple{background:var(--purple);}
-  .btn-outline{background:#fff;color:var(--navy);border:1px solid var(--navy);}
-  .btn-sm{padding:5px 10px;font-size:12px;}
-  .hidden{display:none!important;}
-  .alert{padding:10px 12px;border-radius:8px;margin:10px 0;font-size:13px;line-height:1.5;}
-  .a-info{background:#eff6ff;border-left:4px solid var(--blue);}
-  .a-ok{background:#f0fdf4;border-left:4px solid var(--green);}
-  .a-err{background:#fef2f2;border-left:4px solid var(--red);}
-  .a-warn{background:#fffbeb;border-left:4px solid var(--amber);}
-  .email-note{color:var(--red);font-size:12px;font-weight:700;margin-top:4px;}
-  table{width:100%;border-collapse:collapse;font-size:13px;}
-  th,td{border:1px solid var(--border);padding:7px 8px;text-align:left;}
-  th{background:#f8fafc;color:var(--navy);}
-  .tbl-wrap{overflow-x:auto;}
-  .cbt-top{background:#0f2c59;color:#fff;padding:10px 14px;border-radius:8px 8px 0 0;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;}
-  .timer{background:#dc2626;color:#fff;padding:5px 12px;border-radius:6px;font-weight:800;font-size:16px;}
-  .sec-tabs{display:flex;flex-wrap:wrap;gap:6px;background:#e2e8f0;padding:8px;}
-  .sec-tabs button{border:1px solid #94a3b8;background:#fff;padding:7px 12px;border-radius:6px;cursor:pointer;font-weight:700;font-size:13px;}
-  .sec-tabs button.active{background:var(--blue);color:#fff;border-color:var(--blue);}
-  .cbt-body{display:grid;grid-template-columns:1fr 270px;gap:12px;background:#fff;border:1px solid var(--border);padding:14px;}
-  @media(max-width:850px){.cbt-body{grid-template-columns:1fr;}}
-  .q-box{border:1px solid #e2e8f0;border-radius:8px;padding:14px;min-height:280px;}
-  .opt{display:flex;align-items:flex-start;gap:10px;padding:10px;border:1px solid #cbd5e1;border-radius:7px;margin:8px 0;cursor:pointer;}
-  .opt:hover{background:#f8fafc;}
-  .opt.selected{background:#dbeafe;border-color:var(--blue);font-weight:600;}
-  .palette{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px;}
-  .p-btn{height:34px;border:1px solid #94a3b8;border-radius:6px;cursor:pointer;font-weight:700;background:#f1f5f9;font-size:12px;}
-  .p-ans{background:#16a34a;color:#fff;border-color:#15803d;}
-  .p-notans{background:#dc2626;color:#fff;border-color:#b91c1c;}
-  .p-mark{background:#7c3aed;color:#fff;border-color:#6d28d9;}
-  .p-ansmark{background:#7c3aed;color:#fff;border:2px solid #22c55e;}
-  .p-curr{outline:3px solid #f59e0b;}
-  .sol-box{background:#f0fdf4;border:1px solid #86efac;border-left:4px solid #15803d;padding:10px;border-radius:6px;margin-top:8px;font-size:13px;}
-  .modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.65);display:flex;align-items:center;justify-content:center;z-index:100;padding:12px;}
-  .modal{background:#fff;border-radius:10px;max-width:560px;width:100%;max-height:90vh;overflow-y:auto;padding:18px;}
-  .loader{position:fixed;inset:0;background:rgba(255,255,255,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:200;font-weight:700;color:var(--navy);padding:20px;text-align:center;}
-  .spin{width:38px;height:38px;border:4px solid #cbd5e1;border-top-color:var(--navy);border-radius:50%;animation:sp .8s linear infinite;margin-bottom:8px;}
-  @keyframes sp{to{transform:rotate(360deg);}}
-  .sub-nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;border-bottom:1px solid var(--border);padding-bottom:8px;}
-  .sub-nav button{padding:7px 11px;border:1px solid var(--border);background:#f8fafc;border-radius:6px;cursor:pointer;font-weight:600;font-size:13px;}
-  .sub-nav button.active{background:var(--navy);color:#fff;}
-  .archive-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid #93c5fd;background:#eff6ff;border-radius:99px;cursor:pointer;font-size:12px;font-weight:600;color:var(--navy);margin:4px 4px 0 0;}
-  .archive-chip.active{background:var(--blue);color:#fff;border-color:var(--blue);}
-  @media print{nav,.no-print{display:none!important;} body{background:#fff;}}
+:root{--navy:#0f172a;--blue:#1d4ed8;--green:#15803d;--amber:#b45309;--red:#b91c1c;--purp:#6d28d9;--gray:#475569;--bg:#f1f5f9;--line:#cbd5e1}
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{background:var(--bg);color:#0f172a;line-height:1.5}.hidden{display:none!important}
+.hdr{background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;padding:12px 16px;position:sticky;top:0;z-index:40;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.hdr-in{max-width:1100px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px}.brand h1{font-size:19px;font-weight:800}.brand small{display:block;font-size:11px;color:#cbd5e1}
+.wrap{max-width:1100px;margin:14px auto;padding:0 12px 40px}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:15px;margin-bottom:14px;box-shadow:0 1px 4px rgba(15,23,42,.05)}
+.hero{background:linear-gradient(135deg,#1e3a8a,#1d4ed8);color:#fff;border:none;padding:20px 18px}
+.hero h2{font-size:21px;margin-bottom:8px}.hero p{color:#e2e8f0;font-size:14px;max-width:720px;margin-bottom:14px}
+.grid{display:grid;gap:12px}.g2{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}.g3{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.flex{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.between{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.mt{margin-top:10px}.mb{margin-bottom:10px}.w100{width:100%}
+.btn{border:none;border-radius:8px;padding:9px 14px;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn:disabled{opacity:.5;cursor:not-allowed}.btn-sm{padding:6px 10px;font-size:12px}
+.btn-blue{background:var(--blue);color:#fff}.btn-green{background:var(--green);color:#fff}.btn-amber{background:var(--amber);color:#fff}
+.btn-red{background:var(--red);color:#fff}.btn-purp{background:var(--purp);color:#fff}.btn-white{background:#fff;color:var(--navy)}.btn-out{background:#fff;color:var(--navy);border:1px solid var(--line)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.tab-btn{background:#fff;border:1px solid var(--line);color:#334155;padding:8px 13px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer}
+.tab-btn.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+input,select,textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:#fff;color:#0f172a}
+label{display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:4px}
+.badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700}
+.b-on{background:#dcfce7;color:#166534}.b-info{background:#dbeafe;color:#1e40af}.b-warn{background:#fef3c7;color:#92400e}.b-red{background:#fee2e2;color:#991b1b}.b-off{background:#e2e8f0;color:#475569}
+.alert{padding:10px 12px;border-radius:8px;font-size:13px;margin:8px 0}
+.a-ok{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534}.a-info{background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af}.a-err{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
+.stat{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;text-align:center}
+.stat b{display:block;font-size:15px;color:var(--navy);margin-bottom:4px}.stat span{font-size:12px;color:var(--gray);display:block}
+.tbl-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top}th{background:#f8fafc;color:#334155;font-weight:700}
+.q-box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px;margin:10px 0}
+.opt{display:flex;align-items:flex-start;gap:8px;padding:9px 11px;margin:7px 0;border:1px solid #cbd5e1;border-radius:8px;background:#fff;cursor:pointer;font-size:14px}
+.opt.sel{background:#dbeafe;border-color:#2563eb;font-weight:700}
+.pal{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.p-dot{width:34px;height:34px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;font-size:12px;font-weight:700;cursor:pointer}
+.p-dot.ans{background:#16a34a;color:#fff;border-color:#16a34a}.p-dot.cur{outline:2px solid #1d4ed8;outline-offset:1px}.p-dot.mrk{background:#7c3aed;color:#fff;border-color:#7c3aed}
+.timer{background:#dc2626;color:#fff;padding:5px 12px;border-radius:99px;font-weight:800;font-size:14px}
+.modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:80;display:flex;align-items:center;justify-content:center;padding:14px}
+.modal-box{background:#fff;border-radius:14px;max-width:460px;width:100%;max-height:90vh;overflow-y:auto;padding:18px;box-shadow:0 12px 35px rgba(0,0,0,.25)}
+.loader-bg{position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;gap:12px}
+.spin{width:42px;height:42px;border:4px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.chip{background:#fff;border:1px solid var(--line);border-radius:99px;padding:5px 11px;font-size:12px;font-weight:600;cursor:pointer;margin:3px}
+.chip.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+@media print{.no-print{display:none!important}}
 </style>
 </head>
 <body>
-<div class="tricolor no-print"></div>
-<header class="no-print">
-  <div class="emblem" id="emblemTap" title="परीक्षा सेतु">सेतु</div>
-  <div>
-    <h1>परीक्षा सेतु (Pariksha Setu)</h1>
-    <p>BSF / CISF / CRPF • उत्तराखंड ग्रुप C • रेलवे (NTPC / Station Master / अन्य) • अन्य भर्तियाँ • Date-Wise सेव्ड मॉक</p>
+
+<header class="hdr no-print">
+  <div class="hdr-in">
+    <div class="brand">
+      <div style="font-size:24px;">🎯</div>
+      <div><h1>परीक्षा सेतु (Pariksha Setu)</h1><small>ऑनलाइन दैनिक मिनी मॉक एवं फुल CBT मॉक टेस्ट पोर्टल</small></div>
+    </div>
+    <div id="hdrActions">
+      <button type="button" class="btn btn-white" onclick="openUnifiedLogin('student')">🔐 लॉगिन (छात्र / एडमिन)</button>
+    </div>
   </div>
 </header>
 
-<nav class="no-print" id="mainNav">
-  <button data-tab="home" class="active" onclick="showTab('home')">🏠 होम</button>
-  <button data-tab="apply" onclick="showTab('apply')">📝 ऑनलाइन आवेदन</button>
-  <button data-tab="admit" onclick="showTab('admit')">🎫 ई-एडमिट कार्ड</button>
-  <button data-tab="exam" onclick="showTab('exam')">💻 फुल CBT परीक्षा</button>
-  <button data-tab="daily" onclick="showTab('daily')">⚡ दैनिक मिनी मॉक (25Q)</button>
-  <button data-tab="key" onclick="showTab('key')">🔑 उत्तर कुंजी व आपत्ति</button>
-  <button data-tab="result" onclick="showTab('result')">🏆 फाइनल रिजल्ट</button>
-</nav>
-
-<div id="loader" class="loader hidden">
-  <div class="spin"></div>
-  <div id="loaderMsg">सर्वर से जुड़ रहा है...</div>
-</div>
-
 <div class="wrap">
-  <!-- 1. HOME -->
-  <section id="tab-home">
+  <!-- 1. PUBLIC HOME PAGE (ONLY THIS IS VISIBLE BEFORE LOGIN) -->
+  <section id="publicHomeView">
+    <div class="card hero">
+      <h2>One-Time Registration करें — सभी सरकारी भर्तियों के मॉक टेस्ट दें</h2>
+      <p>केवल नाम, मोबाइल नंबर, वर्ग, राज्य और Gmail ID से एक बार पंजीकरण करें। लॉगिन के बाद आप किसी भी भर्ती में स्विच करके सिलेबस आधारित दैनिक मिनी मॉक व फुल CBT मॉक टेस्ट दे सकते हैं।</p>
+      <div class="flex">
+        <button type="button" class="btn btn-white" onclick="openUnifiedLogin('student')">🔐 लॉगिन (छात्र / एडमिन)</button>
+        <button type="button" class="btn btn-green" onclick="openUnifiedLogin('signup')">✨ One-Time Registration</button>
+      </div>
+    </div>
+
     <div class="card">
-      <h2>📊 लाइव भर्ती एवं परीक्षा स्थिति — परीक्षा सेतु</h2>
-      <div class="grid g3" id="phaseBadges"></div>
-      <div class="alert a-info" style="margin-top:12px;">
-        <b>महत्वपूर्ण निर्देश:</b><br>
-        • आप जिस <b>भर्ती व पोस्ट/फोल्डर</b> (जैसे रेलवे के अंदर <b>NTPC</b> या <b>Station Master</b>, या <b>उत्तराखंड ग्रुप C</b>, या <b>BSF/CISF/CRPF</b>) का फॉर्म भरेंगे, आपके सामने <b>उसी भर्ती व पोस्ट से संबंधित फुल मॉक और दैनिक मिनी मॉक</b> खुलेंगे।<br>
-        • ईमेल में प्राप्त <b>बटन</b> पर क्लिक करते ही आपका विवरण व लॉगिन अपने-आप भर जाएगा।<br>
-        • सभी <b>फुल मॉक</b> और <b>दैनिक मिनी मॉक (25Q)</b> तारीख के अनुसार (<b>Date-Wise</b>) सेव रहते हैं।
-      </div>
+      <h3 class="mb" style="color:var(--navy);">📚 उपलब्ध भर्तियाँ — किन परीक्षाओं के मिनी मॉक व फुल मॉक दे सकते हैं</h3>
+      <p style="font-size:13px;color:var(--gray);margin-bottom:10px;">लॉगिन करने के बाद आप इनमें से किसी भी भर्ती व पोस्ट को चुनकर तुरंत अभ्यास शुरू कर सकते हैं:</p>
+      <div id="publicBhartiCards" class="grid g2"></div>
     </div>
+
     <div class="card">
-      <h2>🏷️ भर्ती-वाइस एवं कैटेगरी-वाइस पंजीकरण संख्या (लाइव सर्वर डेटा)</h2>
-      <div class="grid g4" id="bhartiCards"></div>
-      <div class="grid g5" id="catCards" style="margin-top:10px;"></div>
+      <h3 class="mb" style="color:var(--navy);">🧪 सैंपल जानकारी — पोर्टल की मुख्य सुविधाएँ</h3>
+      <div class="grid g3">
+        <div class="stat"><b>⚡ सिलेबस आधारित मिनी मॉक</b><span>हर भर्ती के असली सिलेबस के अनुसार अलग-अलग विषय फोल्डर, सटीक प्रश्न व टाइमर।</span></div>
+        <div class="stat"><b>💻 ऑनलाइन फुल CBT मॉक</b><span>परीक्षा हॉल जैसा सेक्शन टैब, प्रश्न पैलेट, नेगेटिव मार्किंग व ऑटो-सबमिट।</span></div>
+        <div class="stat"><b>📊 रिजल्ट, हल व री-अटेम्प्ट</b><span>सबमिट करते ही स्कोर कार्ड, हिंदी हल, आपत्ति सुविधा और री-अटेम्प्ट विकल्प।</span></div>
+      </div>
+      <div class="alert a-info mt"><b>सैंपल प्रीव्यू:</b> मॉक टेस्ट, उत्तर कुंजी और भर्ती स्विच की सभी सुविधाएँ लॉगिन के बाद खुलेंगी। शुरू करने के लिए ऊपर <b>लॉगिन</b> बटन पर क्लिक करें।</div>
     </div>
   </section>
 
-  <!-- 2. APPLY -->
-  <section id="tab-apply" class="hidden">
-    <div class="card" id="applyFormCard">
-      <h2>📝 ऑनलाइन आवेदन फॉर्म (भर्ती व पोस्ट के अनुसार)</h2>
-      <div id="applyClosedMsg" class="alert a-err hidden">ऑनलाइन आवेदन अभी एडमिन द्वारा बंद किए गए हैं।</div>
-      <div class="alert a-err" style="font-weight:700;">
-        ⚠️ महत्वपूर्ण सूचना: कृपया अपनी मेल सही भरें, अन्यथा आपको एग्जाम लिंक प्राप्त नहीं होगी।
+  <!-- 2. STUDENT PORTAL (VISIBLE ONLY AFTER STUDENT LOGIN) -->
+  <section id="studentPortalView" class="hidden">
+    <div class="card no-print" style="background:linear-gradient(135deg,#eff6ff,#f0fdf4);border-color:#93c5fd;">
+      <div class="between mb">
+        <div><b id="stBarName" style="font-size:16px;color:var(--navy);"></b> <span id="stBarId" class="badge b-info"></span> <span id="stBarMeta" class="badge b-on"></span></div>
+        <div class="flex"><button type="button" class="btn btn-out btn-sm" onclick="refreshStudentPortal()">🔄 रिफ्रेश</button><button type="button" class="btn btn-red btn-sm" onclick="studentLogout()">लॉगआउट</button></div>
       </div>
-      <form id="regForm" onsubmit="handleRegister(event)">
-        <div class="grid g2">
-          <div>
-            <label>भर्ती चुनें (Bharti / Exam) *</label>
-            <select id="f_bharti" required onchange="onApplyBhartiChange()">
-              <option value="DEFENCE">BSF / CISF / CRPF ट्रेड्समैन</option>
-              <option value="UK_GROUP_C">उत्तराखंड ग्रुप C भर्ती</option>
-              <option value="RAILWAY">रेलवे भर्ती (Railway)</option>
-              <option value="OTHER">अन्य सरकारी भर्तियाँ (Other)</option>
-            </select>
-          </div>
-          <div>
-            <label>पोस्ट / ट्रेड फोल्डर चुनें *</label>
-            <select id="f_post" required onchange="updateNegHint()"></select>
-          </div>
-          <div><label>अभ्यर्थी का पूरा नाम *</label><input type="text" id="f_name" required placeholder="जैसे: रोहित कुमार"></div>
-          <div><label>पिता का नाम *</label><input type="text" id="f_father" required placeholder="पिता का नाम"></div>
-          <div><label>जन्म तिथि (DOB) *</label><input type="date" id="f_dob" required></div>
-          <div><label>लिंग (Gender) *</label><select id="f_gender"><option>Male</option><option>Female</option><option>Other</option></select></div>
-          <div>
-            <label>श्रेणी (Category) *</label>
-            <select id="f_cat" required>
-              <option value="UR">UR (सामान्य)</option><option value="OBC">OBC (अन्य पिछड़ा वर्ग)</option>
-              <option value="EWS">EWS (आर्थिक रूप से कमजोर)</option><option value="SC">SC (अनुसूचित जाति)</option>
-              <option value="ST">ST (अनुसूचित जनजाति)</option>
-            </select>
-          </div>
-          <div><label>मोबाइल नंबर (10 अंक) *</label><input type="tel" id="f_mobile" required pattern="[0-9]{10}" maxlength="10" placeholder="9876543210"></div>
-          <div style="grid-column:1/-1;">
-            <label>सही ईमेल पता (Email ID — अनिवार्य) *</label>
-            <input type="email" id="f_email" required placeholder="example@gmail.com">
-            <div class="email-note">⚠️ कृपया अपनी मेल सही भरें, अन्यथा आपको एग्जाम लिंक प्राप्त नहीं होगी।</div>
-          </div>
-        </div>
-        <div id="negHint" class="alert a-warn"></div>
-        <button type="submit" class="btn btn-green">✅ आवेदन जमा करें व ईमेल पर बटन प्राप्त करें</button>
-      </form>
+      <div class="grid g3" style="align-items:end;">
+        <div><label>🔄 भर्ती बदलें (Switch Bharti)</label><select id="sw_bharti" onchange="onSwitchBhartiChange()"></select></div>
+        <div><label>📌 पोस्ट बदलें (Switch Post)</label><select id="sw_post" onchange="onSwitchPostChange()"></select></div>
+        <div><button type="button" class="btn btn-purp w100" onclick="onSwitchPostChange()">✅ इस भर्ती के टेस्ट खोलें</button></div>
+      </div>
     </div>
-    <div class="card hidden" id="regReceiptCard">
-      <h2>✅ आवेदन सफलतापूर्वक सर्वर पर सेव हो गया!</h2>
-      <div id="regReceiptBody"></div>
-      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;" class="no-print">
-        <button class="btn btn-blue" onclick="window.print()">🖨️ रसीद प्रिंट करें</button>
-        <button class="btn btn-outline" onclick="resetApplyForm()">➕ नया आवेदन भरें</button>
+
+    <div id="studentTabsBar" class="tabs no-print">
+      <button type="button" class="tab-btn active" data-stab="daily" onclick="showStudentTab('daily')">⚡ दैनिक मिनी मॉक</button>
+      <button type="button" class="tab-btn" data-stab="full" onclick="showStudentTab('full')">💻 फुल मॉक टेस्ट</button>
+      <button type="button" class="tab-btn" data-stab="key" onclick="showStudentTab('key')">🔑 उत्तर कुंजी व हल</button>
+      <button type="button" class="tab-btn" data-stab="result" onclick="showStudentTab('result')">🏆 फाइनल मेरिट</button>
+    </div>
+
+    <div id="stab-daily">
+      <div id="dailyMenuCard" class="card">
+        <div class="between mb"><h3 id="dailyHeading">⚡ दैनिक मिनी मॉक टेस्ट</h3><select id="dl_date" style="max-width:190px;" onchange="renderDailyCards()"></select></div>
+        <div id="dailyDateChips" class="mb"></div>
+        <div id="dailyCardsGrid" class="grid g3"></div>
+      </div>
+      <div id="dailyHallCard" class="card hidden">
+        <div class="between" style="border-bottom:1px solid #e2e8f0;padding-bottom:10px;"><b id="dlHallTitle"></b><span id="dlTimer" class="timer">00:00</span></div>
+        <div id="dlQBody" class="q-box"></div>
+        <div class="between mt">
+          <div class="flex"><button type="button" class="btn btn-out" onclick="dlNav(-1)">⬅️ पिछला</button><button type="button" class="btn btn-blue" onclick="dlNav(1)">अगला ➡️</button></div>
+          <button type="button" class="btn btn-green" onclick="confirmSubmitDaily()">✅ टेस्ट सबमिट करें</button>
+        </div>
+        <div class="mt" style="font-size:12px;font-weight:700;color:var(--gray);" id="dlPalTitle">प्रश्न पैलेट</div>
+        <div id="dlPalette" class="pal"></div>
+      </div>
+      <div id="dailyResultCard" class="card hidden"></div>
+    </div>
+
+    <div id="stab-full" class="hidden">
+      <div id="fullMenuCard" class="card"><h3 id="fullHeading" class="mb">💻 ऑनलाइन फुल CBT मॉक टेस्ट</h3><div id="fullMocksList"></div></div>
+      <div id="cbtHallCard" class="card hidden">
+        <div class="between" style="border-bottom:1px solid #e2e8f0;padding-bottom:10px;">
+          <div><b id="cbtTitle"></b><div id="cbtMeta" style="font-size:12px;color:var(--gray);"></div></div>
+          <div class="flex"><span id="cbtNegBadge" class="badge b-warn"></span><span id="cbtTimer" class="timer">00:00</span></div>
+        </div>
+        <div id="cbtSecTabs" class="tabs mt"></div>
+        <div id="cbtQBody" class="q-box"></div>
+        <div class="between mt">
+          <div class="flex"><button type="button" class="btn btn-out" onclick="cbtNav(-1)">⬅️ पिछला</button><button type="button" class="btn btn-purp" onclick="cbtToggleMark()">🟣 मार्क</button><button type="button" class="btn btn-blue" onclick="cbtNav(1)">सेव व अगला ➡️</button></div>
+          <button type="button" class="btn btn-green" onclick="confirmSubmitCBT()">✅ परीक्षा सबमिट करें</button>
+        </div>
+        <div class="mt" style="font-size:12px;font-weight:700;color:var(--gray);" id="cbtPalTitle">प्रश्न पैलेट</div>
+        <div id="cbtPalette" class="pal"></div>
+      </div>
+      <div id="fullDoneCard" class="card hidden"></div>
+    </div>
+
+    <div id="stab-key" class="hidden">
+      <div class="card">
+        <div class="between"><h3>🔑 उत्तर कुंजी, हल एवं आपत्ति</h3><button type="button" class="btn btn-blue btn-sm" onclick="loadLatestAnswerKey()">🔄 लोड करें</button></div>
+        <div id="keyContent" class="mt"><div class="alert a-info">किसी दिए हुए फुल मॉक का <b>View Result</b> दबाएँ या ऊपर बटन से उत्तर कुंजी देखें।</div></div>
+      </div>
+    </div>
+
+    <div id="stab-result" class="hidden">
+      <div class="card">
+        <div class="between"><h3>🏆 फाइनल मेरिट लिस्ट</h3><button type="button" class="btn btn-blue btn-sm" onclick="loadFinalMerit()">🔄 रिजल्ट देखें</button></div>
+        <div id="meritContent" class="mt"></div>
       </div>
     </div>
   </section>
 
-  <!-- 3. ADMIT CARD -->
-  <section id="tab-admit" class="hidden">
-    <div class="card no-print">
-      <h2>🎫 ई-एडमिट कार्ड डाउनलोड</h2>
-      <div id="admitLockMsg" class="alert a-warn hidden">🔒 ई-एडमिट कार्ड अभी एडमिन द्वारा जारी नहीं किए गए हैं।</div>
-      <div id="admitLoginBox">
-        <div class="grid g2">
-          <div><label>पंजीकरण संख्या या रोल नंबर *</label><input id="ad_id" placeholder="जैसे: SETU2026-001 या RLY-MT1-001"></div>
-          <div><label>पासवर्ड *</label><input id="ad_pass" type="password" placeholder="TRDXXXX"></div>
-        </div>
-        <button class="btn btn-blue" style="margin-top:10px;" onclick="loadAdmitCard()">🎫 एडमिट कार्ड देखें</button>
-      </div>
+  <!-- 3. ADMIN PORTAL (VISIBLE ONLY AFTER ADMIN LOGIN) -->
+  <section id="adminPortalView" class="hidden">
+    <div class="card between" style="background:#0f172a;color:#fff;">
+      <div><b>🛡️ परीक्षा सेतु — एडमिन पैनल</b><div id="admTopStats" style="font-size:12px;color:#cbd5e1;margin-top:2px;"></div></div>
+      <div class="flex"><button type="button" class="btn btn-blue btn-sm" onclick="refreshAdminData()">🔄 रिफ्रेश</button><button type="button" class="btn btn-red btn-sm" onclick="adminLogout()">लॉगआउट</button></div>
     </div>
-    <div class="card hidden" id="admitPrintBox"></div>
-  </section>
-
-  <!-- 4. FULL CBT EXAM -->
-  <section id="tab-exam" class="hidden">
-    <div class="card" id="examLoginCard">
-      <h2>💻 ऑनलाइन फुल CBT परीक्षा हॉल (100 प्रश्न • 120 मिनट)</h2>
-      <div id="autoFillNotice" class="alert a-ok hidden">
-        ✅ आपके ईमेल बटन से <b>रोल नंबर, पासवर्ड व पोस्ट अपने-आप भर दिए गए हैं</b>। परीक्षा शुरू करने के लिए नीचे हरे बटन पर क्लिक करें।
-      </div>
-      <div class="grid g4">
-        <div>
-          <label>भर्ती चुनें</label>
-          <select id="ex_bharti" onchange="onExamFilterChange()">
-            <option value="">सभी भर्ती</option>
-            <option value="DEFENCE">BSF / CISF / CRPF ट्रेड्समैन</option>
-            <option value="UK_GROUP_C">उत्तराखंड ग्रुप C भर्ती</option>
-            <option value="RAILWAY">रेलवे भर्ती (Railway)</option>
-            <option value="OTHER">अन्य सरकारी भर्तियाँ</option>
-          </select>
-        </div>
-        <div>
-          <label>पोस्ट / फोल्डर चुनें</label>
-          <select id="ex_post" onchange="onExamPostChange()"></select>
-        </div>
-        <div><label>रोल नंबर या पंजीकरण संख्या *</label><input id="ex_roll" placeholder="रोल या पंजीकरण नंबर"></div>
-        <div><label>पासवर्ड *</label><input id="ex_pass" type="password" placeholder="TRDXXXX"></div>
-      </div>
-      <div class="grid g2" style="margin-top:6px;">
-        <div>
-          <label>मॉक टेस्ट चुनें (Date-Wise सेव्ड)</label>
-          <select id="ex_mock"></select>
-        </div>
-        <div style="display:flex;align-items:end;">
-          <button class="btn btn-green" onclick="startCBT()">🚀 परीक्षा हॉल में प्रवेश करें</button>
-        </div>
-      </div>
-      <div id="examErr" class="alert a-err hidden"></div>
-      <div id="savedFullMockArchive" style="margin-top:18px;"></div>
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-atab="syllabus" onclick="showAdminTab('syllabus')">📚 भर्ती व सिलेबस PDF</button>
+      <button type="button" class="tab-btn" data-atab="ai" onclick="showAdminTab('ai')">🤖 AI मॉक जनरेटर</button>
+      <button type="button" class="tab-btn" data-atab="records" onclick="showAdminTab('records')">📋 छात्र व मॉक</button>
+      <button type="button" class="tab-btn" data-atab="objs" onclick="showAdminTab('objs')">⚠️ आपत्तियाँ</button>
+      <button type="button" class="tab-btn" data-atab="email" onclick="showAdminTab('email')">📧 ईमेल व सेटिंग्स</button>
     </div>
 
-    <div id="cbtHall" class="hidden">
-      <div class="cbt-top">
-        <div><b id="cbtTitle">CBT परीक्षा</b> | <span id="cbtUser"></span></div>
-        <div style="display:flex;align-items:center;gap:10px;">
-          <span class="badge b-warn" id="cbtNegBadge"></span>
-          <div class="timer" id="cbtTimer">120:00</div>
-          <button class="btn btn-red btn-sm" onclick="openSubmitModal()">सबमिट करें</button>
-        </div>
-      </div>
-      <div class="sec-tabs" id="cbtSecTabs"></div>
-      <div class="cbt-body">
-        <div>
-          <div class="q-box" id="cbtQBox"></div>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
-            <button class="btn btn-outline" onclick="clearCurrAns()">उत्तर साफ करें</button>
-            <button class="btn btn-purple" onclick="markAndNext()">समीक्षा हेतु चिह्नित व आगे बढ़ें</button>
-            <button class="btn btn-green" onclick="saveAndNext()">सेव करें व आगे बढ़ें ➡</button>
-          </div>
-        </div>
-        <div style="border:1px solid var(--border);border-radius:8px;padding:10px;">
-          <b style="color:var(--navy);">प्रश्न पैलेट (Question Palette)</b>
-          <div style="font-size:11px;margin:6px 0;display:flex;flex-wrap:wrap;gap:6px;">
-            <span class="badge" style="background:#16a34a;color:#fff;">उत्तर दिया</span>
-            <span class="badge" style="background:#dc2626;color:#fff;">छोड़ा</span>
-            <span class="badge" style="background:#7c3aed;color:#fff;">समीक्षा</span>
-            <span class="badge" style="background:#e2e8f0;color:#000;">नहीं देखा</span>
-          </div>
-          <div class="palette" id="cbtPalette"></div>
-        </div>
-      </div>
-    </div>
-    <div class="card hidden" id="examDoneCard"></div>
-  </section>
-
-  <!-- 5. DAILY MINI MOCK -->
-  <section id="tab-daily" class="hidden">
-    <div class="card" id="dailyMenuCard">
-      <h2>⚡ दैनिक मिनी मॉक टेस्ट (भर्ती व पोस्ट के अनुसार • Date-Wise सेव्ड • 25Q • 30m)</h2>
-      <div class="grid g4" style="margin-bottom:10px;">
-        <div>
-          <label>भर्ती चुनें</label>
-          <select id="dl_bharti" onchange="onDailyFilterChange()">
-            <option value="DEFENCE">BSF / CISF / CRPF ट्रेड्समैन</option>
-            <option value="UK_GROUP_C">उत्तराखंड ग्रुप C भर्ती</option>
-            <option value="RAILWAY">रेलवे भर्ती (Railway)</option>
-            <option value="OTHER">अन्य सरकारी भर्तियाँ</option>
-          </select>
-        </div>
-        <div>
-          <label>पोस्ट / फोल्डर चुनें</label>
-          <select id="dl_post" onchange="refreshDailyArchiveForSelection()"></select>
-        </div>
-        <div>
-          <label>📅 टेस्ट की तारीख चुनें</label>
-          <select id="dl_date" onchange="renderDailySubjectCards()"></select>
-        </div>
-        <div><label>नाम (वैकल्पिक)</label><input id="dl_name" placeholder="अपना नाम लिखें"></div>
-      </div>
-      <div style="max-width:260px;margin-bottom:10px;">
-        <label style="margin-top:0;">पंजीकरण संख्या (वैकल्पिक)</label>
-        <input id="dl_reg" placeholder="जैसे: RLY2026-001">
-      </div>
-
-      <div id="dailyDateQuickChips" style="margin-bottom:12px;"></div>
-      <div class="grid g2" id="dailySubjectCards"></div>
-    </div>
-
-    <div id="dailyHall" class="hidden">
-      <div class="cbt-top">
-        <div><b id="dlTitle">दैनिक मिनी मॉक</b></div>
-        <div style="display:flex;align-items:center;gap:10px;">
-          <div class="timer" id="dlTimer">30:00</div>
-          <button class="btn btn-red btn-sm" onclick="submitDaily()">टेस्ट समाप्त करें</button>
-        </div>
-      </div>
-      <div class="cbt-body">
-        <div>
-          <div class="q-box" id="dlQBox"></div>
-          <div style="display:flex;gap:8px;margin-top:10px;">
-            <button class="btn btn-outline" onclick="dlMove(-1)">⬅ पिछला</button>
-            <button class="btn btn-green" onclick="dlMove(1)">अगला ➡</button>
-          </div>
-        </div>
-        <div style="border:1px solid var(--border);border-radius:8px;padding:10px;">
-          <b>प्रश्न (1–25)</b>
-          <div class="palette" id="dlPalette"></div>
-        </div>
-      </div>
-    </div>
-    <div class="card hidden" id="dailyResultCard"></div>
-  </section>
-
-  <!-- 6. ANSWER KEY & OBJECTION -->
-  <section id="tab-key" class="hidden">
-    <div class="card no-print">
-      <h2>🔑 फाइनल उत्तर कुंजी (संपूर्ण हल सहित) व प्रश्न आपत्ति</h2>
-      <div id="keyLockMsg" class="alert a-warn hidden">🔒 उत्तर कुंजी अभी एडमिन द्वारा जारी नहीं की गई है।</div>
-      <div id="keyLoginBox">
-        <div class="grid g2">
-          <div><label>रोल नंबर *</label><input id="ak_roll" placeholder="रोल नंबर"></div>
-          <div><label>पासवर्ड *</label><input id="ak_pass" type="password" placeholder="TRDXXXX"></div>
-        </div>
-        <button class="btn btn-blue" style="margin-top:10px;" onclick="loadAnswerKey()">🔑 उत्तर कुंजी व संपूर्ण हल देखें</button>
-      </div>
-    </div>
-    <div id="keyContent" class="hidden"></div>
-  </section>
-
-  <!-- 7. FINAL RESULT -->
-  <section id="tab-result" class="hidden">
-    <div class="card no-print">
-      <h2>🏆 फाइनल रिजल्ट व कैटेगरी-वाइस मेरिट लिस्ट</h2>
-      <div id="resLockMsg" class="alert a-warn hidden">🔒 फाइनल रिजल्ट अभी एडमिन द्वारा घोषित नहीं किया गया है।</div>
-      <div id="resLoginBox">
-        <div class="grid g2">
-          <div><label>पंजीकरण संख्या या रोल नंबर (स्कोरकार्ड हेतु)</label><input id="rs_id" placeholder="रोल या पंजीकरण नंबर (या खाली छोड़ें)"></div>
-          <div style="display:flex;align-items:end;"><button class="btn btn-green" onclick="loadFinalResult()">🏆 रिजल्ट देखें</button></div>
-        </div>
-      </div>
-    </div>
-    <div id="resultContent" class="hidden"></div>
-  </section>
-
-  <!-- HIDDEN ADMIN PANEL -->
-  <section id="tab-admin" class="hidden no-print">
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <h2 style="margin:0;border:none;">⚙️ गुप्त एडमिन पैनल — परीक्षा सेतु</h2>
-        <div style="display:flex;gap:8px;">
-          <button class="btn btn-blue btn-sm" onclick="refreshAdmin()">🔄 रिफ्रेश</button>
-          <button class="btn btn-red btn-sm" onclick="logoutAdmin()">लॉगआउट</button>
-        </div>
-      </div>
-      <div class="sub-nav" id="adminSubNav" style="margin-top:10px;">
-        <button class="active" onclick="showAdminSub('tracker',this)">📊 लाइव ट्रैकर</button>
-        <button onclick="showAdminSub('ai',this)">🤖 AI ऑटो-प्रश्न (भर्ती/पोस्ट)</button>
-        <button onclick="showAdminSub('controls',this)">⚙️ नियंत्रण व कट-ऑफ</button>
-        <button onclick="showAdminSub('mocks',this)">📅 सेट-1 व मॉक फोल्डर</button>
-        <button onclick="showAdminSub('objs',this)">⚠️ आपत्ति प्रबंधन</button>
-        <button onclick="showAdminSub('email',this)">📧 फ्री Gmail बटन ईमेल</button>
-      </div>
-
-      <div id="adsub-tracker">
-        <div class="grid g3" id="adTrackerStats"></div>
-        <div class="grid g4" style="margin:10px 0;">
-          <input id="adSearch" placeholder="नाम, रोल, रजिस्ट्रेशन, ईमेल खोजें..." oninput="renderAdminStudents()">
-          <select id="adFilterBharti" onchange="renderAdminStudents()">
-            <option value="">सभी भर्ती</option>
-            <option value="DEFENCE">BSF / CISF / CRPF</option>
-            <option value="UK_GROUP_C">उत्तराखंड ग्रुप C</option>
-            <option value="RAILWAY">रेलवे (Railway)</option>
-            <option value="OTHER">अन्य</option>
-          </select>
-          <select id="adFilterCat" onchange="renderAdminStudents()">
-            <option value="">सभी वर्ग</option><option>UR</option><option>OBC</option><option>EWS</option><option>SC</option><option>ST</option>
-          </select>
-          <select id="adFilterExam" onchange="renderAdminStudents()">
-            <option value="">सभी (एग्जाम दिया / बाकी)</option>
-            <option value="DONE">✅ जिन्होंने एग्जाम दिया</option>
-            <option value="PENDING">⏳ जिनका एग्जाम बाकी है</option>
-          </select>
-        </div>
-        <button class="btn btn-green btn-sm" onclick="exportStudentsCSV()" style="margin-bottom:8px;">📥 CSV एक्सपोर्ट करें</button>
-        <div class="tbl-wrap" id="adStudentTable"></div>
-      </div>
-
-      <div id="adsub-ai" class="hidden">
-        <div class="grid g3" style="margin-bottom:12px;">
-          <div class="stat"><b id="aiHistCount">0</b><span>इतिहास में दर्ज अद्वितीय प्रश्न (0 रिपीट)</span></div>
-          <div class="stat"><b id="aiDailyCount">0</b><span>तैयार दैनिक मिनी-मॉक बैंक</span></div>
-          <div class="stat"><b id="aiMockCount">0</b><span>तैयार फुल मॉक टेस्ट</span></div>
-        </div>
-        <div class="alert a-ok">
-          <b>फ्री Gemini API Key:</b> <a class="btn btn-green btn-sm" href="https://aistudio.google.com/apikey" target="_blank">🔑 API Key निकालें</a> &nbsp; Key पेस्ट करके नीचे भर्ती व पोस्ट चुनें और प्रश्न बनाएँ।
-        </div>
-        <div class="grid g2">
-          <div>
-            <label>किस भर्ती के लिए प्रश्न बनाने हैं?</label>
-            <select id="ai_bharti" onchange="onAdminBhartiChange('ai_bharti','ai_post')">
-              <option value="DEFENCE">BSF / CISF / CRPF ट्रेड्समैन</option>
-              <option value="UK_GROUP_C">उत्तराखंड ग्रुप C भर्ती</option>
-              <option value="RAILWAY">रेलवे भर्ती (Railway)</option>
-              <option value="OTHER">अन्य सरकारी भर्तियाँ</option>
-            </select>
-          </div>
-          <div>
-            <label>किस पोस्ट / फोल्डर के लिए?</label>
-            <select id="ai_post"></select>
-          </div>
-          <div><label>Gemini API Key (AIza...)</label><input id="ai_key" type="password" placeholder="AIzaSy... यहाँ पेस्ट करें"></div>
-          <div>
-            <label>AI मॉडल</label>
-            <select id="ai_model">
-              <option value="gemini-3.8-flash">gemini-3.8-flash (लेटेस्ट व तेज़)</option>
-              <option value="gemini-2.5-flash">gemini-2.5-flash</option>
-            </select>
-          </div>
-          <div>
-            <label>छात्र आपत्ति की स्वतः AI जाँच</label>
-            <select id="ai_obj"><option value="true">🟢 चालू</option><option value="false">🔴 बंद</option></select>
-          </div>
-          <div><label>नए फुल मॉक की तिथि</label><input type="date" id="ai_sun_date"></div>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
-          <button class="btn btn-green" onclick="saveAISettings()">💾 Gemini API Key सेव करें</button>
-          <button class="btn btn-blue" onclick="runDailyAI(false)">⚡ इस पोस्ट के 4 नए दैनिक मिनी-मॉक बनाएँ</button>
-          <button class="btn btn-amber" onclick="runSundayAI()">🏆 इस पोस्ट का नया फुल मॉक बनाएँ</button>
-          <button class="btn btn-purple" onclick="enableTriggers()">⏰ सभी 4 ऑटो सर्वर ट्रिगर चालू करें</button>
-        </div>
-        <hr style="margin:16px 0;">
-        <div style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:12px;">
-          <h3 style="margin:0 0 8px;color:var(--navy);">📄 सैंपल पेपर PDF अपलोड करें (भर्ती व पोस्ट का लेवल सेट करने हेतु)</h3>
-          <p style="margin:0 0 10px;font-size:12px;color:#334155;">किसी भी भर्ती/पोस्ट का पुराना पेपर या मॉडल PDF अपलोड करें। AI उसका कठिनाई स्तर व पैटर्न सेव कर लेगा ताकि भविष्य के मिनी-मॉक व फुल-मॉक ठीक उसी लेवल पर बनें।</p>
-          <div class="grid g3">
-            <div>
-              <label>किस भर्ती का पेपर है?</label>
-              <select id="pdf_bharti" onchange="onAdminBhartiChange('pdf_bharti','pdf_post')">
-                <option value="DEFENCE">BSF / CISF / CRPF ट्रेड्समैन</option>
-                <option value="UK_GROUP_C">उत्तराखंड ग्रुप C भर्ती</option>
-                <option value="RAILWAY">रेलवे भर्ती (Railway)</option>
-                <option value="OTHER">अन्य सरकारी भर्तियाँ</option>
-              </select>
-            </div>
-            <div>
-              <label>किस पोस्ट / फोल्डर का पेपर है?</label>
-              <select id="pdf_post"></select>
-            </div>
-            <div>
-              <label>सैंपल पेपर PDF चुनें *</label>
-              <input type="file" id="pdf_file" accept="application/pdf">
-            </div>
-          </div>
-          <button class="btn btn-green" style="margin-top:10px;" onclick="uploadSamplePdf()">📤 PDF अपलोड व AI लेवल सेव करें</button>
-          <div id="adBlueprintTable" style="margin-top:10px;"></div>
-        </div>
-        <h3 style="margin-top:14px;color:var(--navy);">📋 हाल में बने दैनिक मिनी-मॉक बैंक (Bharti / Post / Date-Wise)</h3>
-        <div class="tbl-wrap" id="adDailyTable"></div>
-      </div>
-
-      <div id="adsub-controls" class="hidden">
-        <div class="grid g2">
-          <div><label>ऑनलाइन आवेदन फॉर्म</label><select id="st_reg"><option value="true">🟢 खुला (ON)</option><option value="false">🔴 बंद (OFF)</option></select></div>
-          <div><label>ई-एडमिट कार्ड</label><select id="st_admit"><option value="false">🔴 बंद (OFF)</option><option value="true">🟢 जारी (ON)</option></select></div>
-          <div><label>उत्तर कुंजी (संपूर्ण हल सहित)</label><select id="st_key"><option value="false">🔴 बंद (OFF)</option><option value="true">🟢 जारी (ON)</option></select></div>
-          <div><label>प्रश्न आपत्ति विंडो</label><select id="st_obj"><option value="false">🔴 बंद (OFF)</option><option value="true">🟢 खुली (ON)</option></select></div>
-          <div><label>फाइनल रिजल्ट व मेरिट लिस्ट</label><select id="st_res"><option value="false">🔴 बंद (OFF)</option><option value="true">🟢 घोषित (ON)</option></select></div>
-          <div><label>फुल मॉक उपलब्धता</label><select id="st_test"><option value="true">🟢 किसी भी दिन व समय खुला (Anytime)</option><option value="false">🟢 किसी भी दिन व समय खुला</option></select></div>
-          <div><label>पोर्टल लिंक (आपका GitHub Pages लिंक)</label><input id="st_url" placeholder="https://rahul7830-stack.github.io/exam2026/"></div>
-          <div><label>एडमिन पासवर्ड</label><input id="st_pass" type="text"></div>
-        </div>
-        <h3 style="margin:14px 0 6px;color:var(--navy);">कैटेगरी-वाइस कट-ऑफ (100 में से)</h3>
-        <div class="grid g5">
-          <div><label>UR</label><input id="c_UR" type="number"></div>
-          <div><label>OBC</label><input id="c_OBC" type="number"></div>
-          <div><label>EWS</label><input id="c_EWS" type="number"></div>
-          <div><label>SC</label><input id="c_SC" type="number"></div>
-          <div><label>ST</label><input id="c_ST" type="number"></div>
-        </div>
-        <button class="btn btn-green" style="margin-top:12px;" onclick="saveAdminSettings()">💾 सभी सेटिंग्स सर्वर पर सेव करें</button>
-      </div>
-
-      <div id="adsub-mocks" class="hidden">
-        <div class="alert a-ok"><b>Set 1 (100 प्रश्न + हल):</b> Defence / CRPF ट्रेड्समैन के लिए 1 क्लिक में लोड करें।</div>
-        <div class="grid g2">
-          <div><label>फुल मॉक तिथि</label><input type="date" id="mk_date"></div>
-          <div style="display:flex;align-items:end;"><button class="btn btn-green" onclick="uploadSet1ToServer()">🚀 Set 1 (100 प्रश्न + हल) सर्वर पर लोड करें</button></div>
-        </div>
-        <hr style="margin:16px 0;">
-        <h3>➕ किसी भी भर्ती व पोस्ट फोल्डर के लिए नया मॉक जोड़ें</h3>
-        <div class="grid g4">
-          <div>
-            <label>भर्ती</label>
-            <select id="mk_bharti" onchange="onAdminBhartiChange('mk_bharti','mk_post')">
-              <option value="DEFENCE">BSF / CISF / CRPF ट्रेड्समैन</option>
-              <option value="UK_GROUP_C">उत्तराखंड ग्रुप C भर्ती</option>
-              <option value="RAILWAY">रेलवे भर्ती (Railway)</option>
-              <option value="OTHER">अन्य सरकारी भर्तियाँ</option>
-            </select>
-          </div>
-          <div><label>पोस्ट / फोल्डर</label><select id="mk_post"></select></div>
-          <div><label>शीर्षक</label><input id="mk_title" placeholder="NTPC / Station Master मॉक #1"></div>
-          <div><label>तिथि</label><input type="date" id="mk_date2"></div>
-        </div>
-        <label>प्रश्न JSON पेस्ट करें</label>
-        <textarea id="mk_json" rows="4" placeholder='{"gk":[...],"math":[...],"reasoning":[...],"hindi":[...]}'></textarea>
-        <button class="btn btn-blue" style="margin-top:8px;" onclick="uploadCustomMock()">➕ इस पोस्ट फोल्डर में मॉक जोड़ें</button>
-        <div id="adMockList" style="margin-top:14px;"></div>
-      </div>
-
-      <div id="adsub-objs" class="hidden"><div class="tbl-wrap" id="adObjTable"></div></div>
-
-      <div id="adsub-email" class="hidden">
-        <div class="grid g3" style="margin-bottom:12px;">
-          <div class="stat"><b id="emQuota">-</b><span>आज का शेष फ्री Gmail कोटा (100/दिन)</span></div>
-          <div class="stat"><b style="color:var(--green);">डायरेक्ट बटन</b><span>ईमेल में लिंक की जगह क्लिकेबल बटन</span></div>
-          <div class="stat"><b style="color:var(--blue);">Auto-Fill</b><span>बटन क्लिक = विवरण व लॉगिन अपने-आप भरे</span></div>
-        </div>
+    <div id="atab-syllabus">
+      <div class="card">
+        <h3 class="mb">➕ नई भर्ती या पोस्ट जोड़ें</h3>
         <div class="grid g3">
-          <div><label>ऑटो ईमेल सेवा</label><select id="em_on"><option value="true">🟢 चालू (ON)</option><option value="false">🔴 बंद (OFF)</option></select></div>
-          <div><label>दैनिक ऑटो-ईमेल</label><select id="em_daily"><option value="true">🟢 चालू</option><option value="false">🔴 बंद</option></select></div>
-          <div><label>भेजने वाले का नाम</label><input id="em_sender" placeholder="Pariksha Setu"></div>
+          <div><label>विकल्प</label><select id="adm_add_mode" onchange="toggleNewBhartiInput()"><option value="ADD_POST">मौजूदा भर्ती में पोस्ट जोड़ें</option><option value="NEW_BHARTI">नई भर्ती बनाएँ</option></select></div>
+          <div id="adm_ex_b_wrap"><label>भर्ती</label><select id="adm_ex_bharti"></select></div>
+          <div id="adm_new_b_wrap" class="hidden"><label>नई भर्ती का नाम</label><input id="adm_new_bharti" placeholder="जैसे: SSC GD / वन दरोगा"></div>
+          <div><label>पोस्ट का नाम</label><input id="adm_new_post" placeholder="जैसे: Forester / Constable"></div>
+          <div><label>नेगेटिव मार्किंग</label><input id="adm_new_neg" type="number" step="0.01" value="0.25"></div>
+          <div style="display:flex;align-items:end;"><button type="button" class="btn btn-green w100" onclick="admAddBhartiPost()">➕ जोड़ें</button></div>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
-          <button class="btn btn-green" onclick="saveEmailSettings()">💾 ईमेल सेटिंग्स सेव करें</button>
-          <button class="btn btn-purple" onclick="enableTriggers()">⏰ सभी 4 ऑटो ट्रिगर चालू करें</button>
-          <button class="btn btn-blue" onclick="manualDailySend()">⚡ अभी सबको दैनिक टेस्ट बटन ईमेल भेजें</button>
-          <button class="btn btn-amber" onclick="manualSatSend()">📢 अभी सबको फुल मॉक Auto-Fill बटन ईमेल भेजें</button>
+        <div id="admCustomBhartiList" class="mt"></div>
+      </div>
+      <div class="card">
+        <h3 class="mb">📄 सिलेबस / सैंपल पेपर PDF अपलोड करें</h3>
+        <div class="grid g3">
+          <div><label>भर्ती</label><select id="adm_pdf_b" onchange="admFillPosts('adm_pdf_b','adm_pdf_p')"></select></div>
+          <div><label>पोस्ट</label><select id="adm_pdf_p"></select></div>
+          <div><label>PDF प्रकार</label><select id="adm_pdf_type"><option value="SYLLABUS">आधिकारिक सिलेबस PDF</option><option value="SAMPLE">सैंपल प्रश्न पत्र PDF</option></select></div>
         </div>
-        <div class="grid g2" style="margin-top:14px;background:#f8fafc;padding:12px;border-radius:8px;border:1px solid var(--border);">
-          <div><label style="margin-top:0;">अपना ईमेल टेस्ट करें</label><input id="em_test_to" type="email" placeholder="apna-email@gmail.com"></div>
-          <div style="display:flex;align-items:end;"><button class="btn btn-blue" onclick="sendTestEmail()">📨 टेस्ट बटन ईमेल भेजें</button></div>
+        <div class="flex mt">
+          <input id="adm_pdf_file" type="file" accept="application/pdf" style="max-width:340px;">
+          <button type="button" class="btn btn-blue" onclick="admUploadPdf()">📤 PDF अपलोड व सेव करें</button>
         </div>
-        <h3 style="margin-top:16px;color:var(--navy);">📋 हाल के ईमेल लॉग (EmailLogs)</h3>
-        <div class="tbl-wrap" id="adLogTable"></div>
+        <div id="admBlueprintsTable" class="mt"></div>
+      </div>
+    </div>
+
+    <div id="atab-ai" class="hidden">
+      <div class="card">
+        <h3 class="mb">🔑 Gemini API सेटिंग्स</h3>
+        <div class="grid g3">
+          <div><label>Gemini API Key</label><input id="adm_api_key" type="password" placeholder="AIza..."></div>
+          <div><label>मॉडल</label><select id="adm_api_model"><option value="gemini-2.5-flash">gemini-2.5-flash</option><option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option></select></div>
+          <div style="display:flex;align-items:end;"><button type="button" class="btn btn-green w100" onclick="admSaveApiKey()">💾 सेव करें</button></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3 class="mb">⚡ मॉक जनरेट करें (केवल अपलोड PDF वाली पोस्ट)</h3>
+        <div class="grid g3">
+          <div><label>भर्ती</label><select id="adm_ai_b" onchange="admFillPosts('adm_ai_b','adm_ai_p')"></select></div>
+          <div><label>पोस्ट</label><select id="adm_ai_p"></select></div>
+          <div><label>फुल मॉक तिथि</label><input id="adm_sun_date" type="date"></div>
+        </div>
+        <div class="flex mt">
+          <button type="button" class="btn btn-blue" onclick="admGenDaily(false)">⚡ आज के मिनी मॉक</button>
+          <button type="button" class="btn btn-amber" onclick="admGenDaily(true)">🔄 मिनी मॉक दोबारा</button>
+          <button type="button" class="btn btn-green" onclick="admGenFull()">💻 फुल मॉक बनाएँ</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="atab-records" class="hidden">
+      <div class="card"><h3 class="mb">👨‍🎓 पंजीकृत छात्र (One-Time Registration)</h3><div id="admStudentsTable" class="tbl-wrap"></div></div>
+      <div class="card"><h3 class="mb">💻 सेव्ड फुल मॉक</h3><div id="admFullMocksTable" class="tbl-wrap"></div></div>
+      <div class="card"><h3 class="mb">⚡ सेव्ड दैनिक मिनी मॉक</h3><div id="admDailyBanksTable" class="tbl-wrap"></div></div>
+    </div>
+
+    <div id="atab-objs" class="hidden">
+      <div class="card"><h3 class="mb">⚠️ आपत्तियाँ</h3><div id="admObjsTable" class="tbl-wrap"></div></div>
+    </div>
+
+    <div id="atab-email" class="hidden">
+      <div class="card">
+        <h3 class="mb">⚙️ पोर्टल व अलर्ट सेटिंग्स</h3>
+        <div class="grid g3">
+          <div><label>पंजीकरण</label><select id="set_reg"><option value="true">चालू</option><option value="false">बंद</option></select></div>
+          <div><label>उत्तर कुंजी</label><select id="set_key"><option value="true">चालू</option><option value="false">बंद</option></select></div>
+          <div><label>आपत्ति विंडो</label><select id="set_obj"><option value="true">चालू</option><option value="false">बंद</option></select></div>
+          <div><label>फाइनल रिजल्ट</label><select id="set_res"><option value="true">प्रकाशित</option><option value="false">बंद</option></select></div>
+          <div><label>एडमिन अलर्ट Gmail</label><input id="set_adm_email" type="email" placeholder="admin@gmail.com"></div>
+          <div><label>एडमिन पासवर्ड</label><input id="set_adm_pass" type="text"></div>
+          <div><label>पोर्टल URL</label><input id="set_url" type="text"></div>
+          <div><label>UR कटऑफ</label><input id="set_ur" type="number"></div>
+          <div><label>OBC कटऑफ</label><input id="set_obc" type="number"></div>
+        </div>
+        <button type="button" class="btn btn-green mt" onclick="admSaveAllSettings()">💾 सेटिंग्स सेव करें</button>
+      </div>
+      <div class="card">
+        <h3 class="mb">📧 ऑटो-ईमेल ट्रिगर (Pariksha Setu)</h3>
+        <div class="flex mb">
+          <button type="button" class="btn btn-purp" onclick="admSetupTriggers()">⏰ 4 ऑटो ट्रिगर चालू करें</button>
+          <button type="button" class="btn btn-blue" onclick="admRunManualEmail('daily')">📨 मिनी मॉक ईमेल</button>
+          <button type="button" class="btn btn-green" onclick="admRunManualEmail('sat')">📨 फुल मॉक ईमेल</button>
+        </div>
+        <div class="flex" style="max-width:440px;">
+          <input id="adm_test_em" type="email" placeholder="टेस्ट ईमेल लिखें">
+          <button type="button" class="btn btn-out" onclick="admSendTestEmail()">टेस्ट ईमेल</button>
+        </div>
+        <div id="admLogsTable" class="tbl-wrap mt"></div>
       </div>
     </div>
   </section>
 </div>
 
-<div id="modalBg" class="modal-bg hidden"><div class="modal" id="modalBox"></div></div>
+<div id="modalBg" class="modal-bg hidden" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal-box"></div></div>
+<div id="loaderBg" class="loader-bg hidden"><div class="spin"></div><div id="loaderTxt" style="font-weight:700;font-size:15px;">Please wait...</div></div>
 
-<script src="app.js"></script>
+<script>
+// ⚠️ अपने पुराने index.html से अपना Google Apps Script Web App (/exec) URL यहाँ पेस्ट करें:
+const API_URL = 'https://script.google.com/macros/s/AKfycbzPfRf3BxOOo399K_g68kC3YM1NI1YQ58zd7U-Q1CkT5YtlkpkkBm3X_9912W3Kv6wW8w/exec';
+</script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
