@@ -1691,3 +1691,120 @@ async function confirmResetPassword() {
     }
   };
 })();
+// =========================================================================
+// v10.6 FIX: NO SILENT FAILURES IN RPC / admGenDaily / admGenFull
+// Paste at the VERY BOTTOM of app.js -> Commit changes
+// =========================================================================
+
+(function() {
+  // 1. Safe RPC that NEVER fails silently when Apps Script returns HTML error/timeout
+  window.rpc = async function(fn, ...args) {
+    if (!API_URL || API_URL.indexOf('YAHAN_APNA') !== -1) {
+      throw new Error('index.html में सही Google Apps Script /exec API_URL सेट नहीं है।');
+    }
+    const r = await fetch(API_URL, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ fn, args })
+    });
+    const rawTxt = await r.text();
+    try {
+      return JSON.parse(rawTxt);
+    } catch (parseErr) {
+      const cleanPreview = rawTxt.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180);
+      throw new Error(`सर्वर से JSON नहीं मिला (HTTP ${r.status}) — संभावित कारण: Apps Script टाइमआउट या नया Version Deploy नहीं हुआ।\nविवरण: ${cleanPreview || 'Empty response'}`);
+    }
+  };
+
+  // 2. Override admGenDaily with full visible error alerts (zero silent catch)
+  window.admGenDaily = async function(force) {
+    const b = $('adm_ai_b') ? $('adm_ai_b').value : '';
+    const p = $('adm_ai_p') ? $('adm_ai_p').value : '';
+    if (!b || !p) return alert('❌ कृपया पहले भर्ती और पोस्ट चुनें।');
+
+    showLoader(true, `[${p}] सिलेबस व सैंपल पेपर पैटर्न जाँचा जा रहा है...`);
+    try {
+      const pl = await rpc('adminGetGenerationPlan', ADM_PASS, 'DAILY', '', b, p);
+      if (!pl || !pl.ok) {
+        showLoader(false);
+        return alert('❌ ' + ((pl && pl.error) || 'प्लान नहीं मिल सका।'));
+      }
+      if (!Array.isArray(pl.subjects) || !pl.subjects.length) {
+        showLoader(false);
+        return alert('❌ इस पोस्ट के सिलेबस में कोई विषय नहीं मिला।');
+      }
+
+      const dn = [], er = [];
+      for (let i = 0; i < pl.subjects.length; i++) {
+        const sk = pl.subjects[i];
+        const sn = (pl.subjectNames && pl.subjectNames[sk]) || sk;
+        const cnt = (pl.counts && pl.counts[sk]) || '';
+        showLoader(true, `[${p}] मिनी मॉक: ${sn} (${cnt}Q) — ${i + 1}/${pl.subjects.length}...`);
+        try {
+          const r = await rpc('adminGenerateDailySingleSubject', ADM_PASS, !!force, b, p, sk);
+          if (r && r.ok) dn.push(r.message || sn);
+          else er.push(`${sn}: ${(r && r.error) || 'अज्ञात त्रुटि'}`);
+        } catch (subErr) {
+          er.push(`${sn}: ${subErr.message || subErr}`);
+        }
+        if (i < pl.subjects.length - 1) await sleep(1200);
+      }
+
+      showLoader(false);
+      alert(
+        (dn.length ? '✅ तैयार:\n' + dn.join('\n') + '\n\n' : '') +
+        (er.length ? '❌ असफल:\n' + er.join('\n') : '') ||
+        'कोई बदलाव नहीं हुआ।'
+      );
+      refreshAdminData();
+    } catch (e) {
+      showLoader(false);
+      alert('❌ मिनी मॉक जनरेट नहीं हो सका:\n' + (e.message || e));
+    }
+  };
+
+  // 3. Override admGenFull with full visible error alerts (zero silent catch)
+  window.admGenFull = async function() {
+    const b = $('adm_ai_b') ? $('adm_ai_b').value : '';
+    const p = $('adm_ai_p') ? $('adm_ai_p').value : '';
+    const dt = ($('adm_sun_date') && $('adm_sun_date').value) || (PUB && PUB.nextSunday) || '';
+    if (!b || !p) return alert('❌ कृपया पहले भर्ती और पोस्ट चुनें।');
+
+    showLoader(true, `[${p}] फुल मॉक पैटर्न जाँचा जा रहा है...`);
+    try {
+      const pl = await rpc('adminGetGenerationPlan', ADM_PASS, 'FULL', dt, b, p);
+      if (!pl || !pl.ok) {
+        showLoader(false);
+        return alert('❌ ' + ((pl && pl.error) || 'प्लान नहीं मिल सका।'));
+      }
+      if (!Array.isArray(pl.subjects) || !pl.subjects.length) {
+        showLoader(false);
+        return alert('❌ इस पोस्ट के सिलेबस में कोई विषय नहीं मिला।');
+      }
+
+      const dk = 'FM' + Date.now();
+      for (let i = 0; i < pl.subjects.length; i++) {
+        const sk = pl.subjects[i];
+        const sn = (pl.subjectNames && pl.subjectNames[sk]) || sk;
+        const cnt = (pl.counts && pl.counts[sk]) || '';
+        showLoader(true, `[${p}] फुल मॉक: ${sn} (${cnt}Q) — ${i + 1}/${pl.subjects.length}...`);
+        const r = await rpc('adminGenerateFullMockSingleSubject', ADM_PASS, dt, b, p, sk, dk);
+        if (!r || !r.ok) {
+          showLoader(false);
+          return alert(`❌ ${sn} बनाने में त्रुटि:\n${(r && r.error) || 'अज्ञात त्रुटि'}`);
+        }
+        if (i < pl.subjects.length - 1) await sleep(1200);
+      }
+
+      showLoader(true, `[${p}] फुल मॉक सेव हो रहा है...`);
+      const fin = await rpc('adminFinalizeFullMock', ADM_PASS, dt, b, p, dk);
+      showLoader(false);
+      alert(fin && fin.ok ? ('✅ ' + fin.message) : ('❌ ' + ((fin && fin.error) || 'फुल मॉक सेव नहीं हो सका।')));
+      if (fin && fin.ok) refreshAdminData();
+    } catch (e) {
+      showLoader(false);
+      alert('❌ फुल मॉक जनरेट नहीं हो सका:\n' + (e.message || e));
+    }
+  };
+})();
