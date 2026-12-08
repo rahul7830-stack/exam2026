@@ -1499,3 +1499,195 @@ async function confirmResetPassword() {
 
   v10HideSwitchBtn_();
 })();
+// =========================================================================
+// v10.5 EXAM HALL LANGUAGE TOGGLE (Both / Only Hindi / Only English)
+// Paste at the VERY BOTTOM of app.js -> Commit changes (No Code.gs/index.html edit needed)
+// =========================================================================
+
+(function() {
+  const LANG_KEY = 'ps10_exam_lang';
+  const escJs = s => esc(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+  function getExamLang_() {
+    try {
+      const v = localStorage.getItem(LANG_KEY);
+      if (v === 'both' || v === 'hi' || v === 'en') return v;
+    } catch (e) {}
+    return 'both';
+  }
+
+  function setExamLangVal_(mode) {
+    const m = (mode === 'hi' || mode === 'en') ? mode : 'both';
+    try { localStorage.setItem(LANG_KEY, m); } catch (e) {}
+    return m;
+  }
+
+  // --- 1. LANGUAGE-AWARE QUESTION & OPTION RENDERERS ---
+  function v105HasEnQ_(qObj) {
+    return !!(qObj && qObj.q_en && String(qObj.q_en).trim());
+  }
+
+  function v105QHtml_(qObj) {
+    if (!qObj) return '';
+    const mode = getExamLang_();
+    const hi = esc(qObj.q || '');
+    const hasEn = v105HasEnQ_(qObj);
+    const enTxt = hasEn ? esc(qObj.q_en) : '';
+
+    if (mode === 'hi' || !hasEn) {
+      return `<div>${hi}</div>`;
+    }
+    if (mode === 'en') {
+      return `<div>${enTxt}</div>`;
+    }
+    return `<div>${hi}</div><div style="font-weight:500;font-size:13.5px;color:#334155;margin-top:4px;line-height:1.45;">${enTxt}</div>`;
+  }
+
+  function v105OptHtml_(qObj, idx) {
+    if (!qObj || !Array.isArray(qObj.o)) return '-';
+    const mode = getExamLang_();
+    const hiRaw = String(qObj.o[idx] || '').trim();
+    const enRaw = (Array.isArray(qObj.o_en) && qObj.o_en[idx]) ? String(qObj.o_en[idx]).trim() : '';
+    const hasEn = !!enRaw;
+
+    if (mode === 'hi' || !hasEn) {
+      return `<span>${esc(hiRaw)}</span>`;
+    }
+    if (mode === 'en') {
+      return `<span>${esc(enRaw)}</span>`;
+    }
+    if (enRaw === hiRaw) return `<span>${esc(hiRaw)}</span>`;
+    return `<span>${esc(hiRaw)}<div style="font-size:12.5px;color:#475569;font-weight:400;margin-top:1px;">${esc(enRaw)}</div></span>`;
+  }
+
+  function v105OptPlain_(qObj, idx) {
+    if (!qObj || !Array.isArray(qObj.o) || qObj.o[idx] === undefined) return '';
+    const mode = getExamLang_();
+    const L = String.fromCharCode(65 + Number(idx));
+    const hi = String(qObj.o[idx] || '').trim();
+    const en = (Array.isArray(qObj.o_en) && qObj.o_en[idx]) ? String(qObj.o_en[idx]).trim() : '';
+    if (mode === 'hi' || !en) return `${L}) ${hi}`;
+    if (mode === 'en') return `${L}) ${en}`;
+    return (en !== hi) ? `${L}) ${hi} / ${en}` : `${L}) ${hi}`;
+  }
+
+  // --- 2. LANGUAGE TOGGLE BAR UI ---
+  function v105ToggleBarHtml_() {
+    const mode = getExamLang_();
+    const btn = (val, label) => {
+      const act = mode === val;
+      return `<button type="button" class="btn btn-sm ${act ? 'btn-blue' : 'btn-out'}" aria-pressed="${act ? 'true' : 'false'}" onclick="setExamLanguage('${val}')">${label}</button>`;
+    };
+    return `
+      <div class="between no-print v105-lang-bar" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:6px 10px;margin:8px 0;">
+        <span style="font-size:12px;font-weight:700;color:#334155;">🌐 भाषा (Language):</span>
+        <div class="flex" style="gap:5px;">
+          ${btn('both', 'दोनों (HI + EN)')}
+          ${btn('hi', 'केवल हिंदी')}
+          ${btn('en', 'Only English')}
+        </div>
+      </div>`;
+  }
+
+  function v105MountToggle_(containerId, beforeElId) {
+    const box = $(containerId), ref = $(beforeElId);
+    if (!box || !ref) return;
+    let bar = box.querySelector('.v105-lang-wrap');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.className = 'v105-lang-wrap';
+      ref.insertAdjacentElement('beforebegin', bar);
+    }
+    bar.innerHTML = v105ToggleBarHtml_();
+  }
+
+  function v105RefreshAllBars_() {
+    document.querySelectorAll('.v105-lang-wrap').forEach(w => {
+      w.innerHTML = v105ToggleBarHtml_();
+    });
+  }
+
+  window.setExamLanguage = function(mode) {
+    setExamLangVal_(mode);
+    v105RefreshAllBars_();
+    if (DAILY && !$('dailyHallCard').classList.contains('hidden')) {
+      window.renderDailyQ();
+    } else if (DAILY && !$('dailyResultCard').classList.contains('hidden')) {
+      renderDailyResult();
+    }
+    if (CBT && !$('cbtHallCard').classList.contains('hidden')) {
+      window.renderCBT();
+    }
+    if (LAST_KEY && !$('stab-key').classList.contains('hidden')) {
+      renderAnswerKey(LAST_KEY);
+    }
+  };
+
+  // --- 3. HOOK INTO DAILY HALL, CBT HALL & REVIEW CARDS ---
+  window.renderDailyQ = function() {
+    v105MountToggle_('dailyHallCard', 'dlQBody');
+    const i = DAILY.qIdx, q = DAILY.questions[i], ch = DAILY.responses[i];
+    $('dlQBody').innerHTML =
+      `<div style="font-weight:700;font-size:15px;margin-bottom:10px;"><b>Q${i + 1}.</b> ${v105QHtml_(q)}</div>` +
+      q.o.map((_, idx) => `<div class="opt ${ch === idx ? 'sel' : ''}" onclick="DAILY.responses[${i}]=${idx};renderDailyQ()"><b>(${String.fromCharCode(65 + idx)})</b> ${v105OptHtml_(q, idx)}</div>`).join('') +
+      (ch !== undefined ? `<button type="button" class="btn btn-out btn-sm mt" onclick="delete DAILY.responses[${i}];renderDailyQ()">उत्तर हटाएँ</button>` : '');
+    $('dlPalette').innerHTML = DAILY.questions.map((_, idx) =>
+      `<button type="button" class="p-dot ${DAILY.responses[idx] !== undefined ? 'ans' : ''} ${idx === i ? 'cur' : ''}" onclick="DAILY.qIdx=${idx};renderDailyQ()">${idx + 1}</button>`
+    ).join('');
+  };
+
+  window.renderCBT = function() {
+    v105MountToggle_('cbtHallCard', 'cbtSecTabs');
+    const sec = CBT.secs[CBT.secIdx], list = CBT.questions[sec.key] || [], i = CBT.qIdx, q = list[i], k = `${sec.key}_${i}`, ch = CBT.responses[k];
+    $('cbtSecTabs').innerHTML = CBT.secs.map((s, idx) =>
+      `<button type="button" class="tab-btn ${idx === CBT.secIdx ? 'active' : ''}" onclick="CBT.secIdx=${idx};CBT.qIdx=0;renderCBT()">${esc(s.name)} (${(CBT.questions[s.key] || []).length})</button>`
+    ).join('');
+    $('cbtQBody').innerHTML =
+      `<div style="font-weight:700;font-size:15px;margin-bottom:10px;"><b>[${esc(sec.name)}] Q${i + 1}.</b> ${v105QHtml_(q)}</div>` +
+      q.o.map((_, idx) => `<div class="opt ${ch === idx ? 'sel' : ''}" onclick="CBT.responses['${k}']=${idx};renderCBT()"><b>(${String.fromCharCode(65 + idx)})</b> ${v105OptHtml_(q, idx)}</div>`).join('') +
+      (ch !== undefined ? `<button type="button" class="btn btn-out btn-sm mt" onclick="delete CBT.responses['${k}'];renderCBT()">उत्तर हटाएँ</button>` : '');
+    $('cbtPalTitle').textContent = `${sec.name} — प्रश्न पैलेट (1–${list.length})`;
+    $('cbtPalette').innerHTML = list.map((_, idx) => {
+      const pk = `${sec.key}_${idx}`, cl = CBT.marked[pk] ? 'mrk' : (CBT.responses[pk] !== undefined ? 'ans' : '');
+      return `<button type="button" class="p-dot ${cl} ${idx === i ? 'cur' : ''}" onclick="CBT.qIdx=${idx};renderCBT()">${idx + 1}</button>`;
+    }).join('');
+  };
+
+  window.qReviewCard = function(item, idx, chosen, objLabel, canObj, mockId, secKey, isDaily) {
+    const hasCh = chosen !== undefined && chosen !== null && chosen !== '';
+    const ok = item.bonus === true || (hasCh && Number(chosen) === Number(item.ans));
+    const bd = item.bonus ? '<span class="badge b-info">बोनस</span>' : (!hasCh ? '<span class="badge b-off">छोड़ा</span>' : (ok ? '<span class="badge b-on">सही</span>' : '<span class="badge b-red">गलत</span>'));
+    const objPart = objLabel
+      ? `<div style="font-size:12px;color:var(--purp);margin-top:4px;">${esc(objLabel)}</div>`
+      : (canObj ? `<button type="button" class="btn btn-out btn-sm mt no-print" onclick="openObjModal('${escJs(mockId)}','${escJs(secKey)}',${idx},${item.ans},${!!isDaily})">⚠️ आपत्ति दर्ज करें</button>` : '');
+    return `<div class="q-box">
+      <div class="between" style="align-items:flex-start;"><div><b>Q${idx + 1}.</b> ${v105QHtml_(item)}</div>${bd}</div>
+      <div style="font-size:13px;margin:6px 0;">आपका उत्तर: <b>${hasCh ? esc(v105OptPlain_(item, chosen)) : 'नहीं दिया'}</b><br>सही उत्तर: <b style="color:var(--green);">${esc(v105OptPlain_(item, item.ans))}</b></div>
+      <div style="font-size:12px;background:#fff;padding:7px;border-radius:6px;border:1px solid #e2e8f0;"><b>हल:</b> ${esc(item.sol || '-')}</div>${objPart}
+    </div>`;
+  };
+
+  const _origDailyRes = window.renderDailyResult;
+  window.renderDailyResult = function() {
+    if (typeof _origDailyRes === 'function') _origDailyRes();
+    const c = $('dailyResultCard');
+    if (c && !c.querySelector('.v105-lang-wrap')) {
+      const w = document.createElement('div');
+      w.className = 'v105-lang-wrap';
+      w.innerHTML = v105ToggleBarHtml_();
+      c.insertBefore(w, c.firstChild);
+    }
+  };
+
+  const _origAnsKey = window.renderAnswerKey;
+  window.renderAnswerKey = function(d) {
+    if (typeof _origAnsKey === 'function') _origAnsKey(d);
+    const c = $('keyContent');
+    if (c && !c.querySelector('.v105-lang-wrap')) {
+      const w = document.createElement('div');
+      w.className = 'v105-lang-wrap';
+      w.innerHTML = v105ToggleBarHtml_();
+      c.insertBefore(w, c.firstChild);
+    }
+  };
+})();
