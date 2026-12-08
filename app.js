@@ -3622,3 +3622,157 @@ async function confirmResetPassword() {
     }
   };
 })();
+// =========================================================================
+// v13.2 FREE PWA APP INSTALLER (ONE-CLICK INSTALL ON HOME & STUDENT DASHBOARD)
+// Paste at the VERY BOTTOM of app.js -> Commit changes (No Code.gs edit needed)
+// =========================================================================
+
+(function() {
+  let psDeferredPrompt = null;
+  let psIsInstalled = false;
+
+  function psCheckStandalone_() {
+    return (
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true
+    );
+  }
+  psIsInstalled = psCheckStandalone_();
+
+  // 1. Register Service Worker safely
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+
+  function psHasExternalAppUrl_() {
+    const u = (PUB && PUB.appDownloadUrl) ? String(PUB.appDownloadUrl).trim() : '';
+    return /^https?:\/\/[^\s]+$/i.test(u) ? u : '';
+  }
+
+  function psRefreshPwaButtons_() {
+    const extUrl = psHasExternalAppUrl_();
+    const installed = psIsInstalled || psCheckStandalone_();
+    const heroBtn = $('v107HeroAppBtn');
+    const homeCard = $('v107HomeAppCard');
+    const stuBtn = $('v108StuAppBtn');
+
+    // If Admin explicitly linked an external Play Store / APK URL, keep v10.7/v10.8 behavior intact
+    if (extUrl) return;
+
+    if (installed) {
+      if (heroBtn) heroBtn.style.display = 'none';
+      if (homeCard) homeCard.style.display = 'none';
+      if (stuBtn) stuBtn.style.display = 'none';
+      return;
+    }
+
+    if (heroBtn) {
+      heroBtn.style.display = '';
+      heroBtn.className = 'btn btn-green';
+      heroBtn.textContent = psDeferredPrompt ? '📲 ऐप इंस्टॉल करें (फ्री)' : '📲 मोबाइल ऐप इंस्टॉल करें';
+      heroBtn.onclick = window.v132InstallPwa;
+    }
+
+    if (stuBtn) {
+      stuBtn.style.display = '';
+      stuBtn.className = 'btn btn-green btn-sm';
+      stuBtn.textContent = '📲 ऐप इंस्टॉल करें';
+      stuBtn.onclick = window.v132InstallPwa;
+    }
+
+    if (homeCard) {
+      homeCard.style.display = '';
+      homeCard.innerHTML =
+        '<div class="between">' +
+          '<div>' +
+            '<h3 style="color:var(--navy);margin-bottom:4px;">📱 परीक्षा सेतु मोबाइल ऐप <span class="badge b-on">फ्री इंस्टॉल</span></h3>' +
+            '<p style="font-size:13px;color:var(--gray);">बिना Play Store के 1 क्लिक में अपने मोबाइल की होम स्क्रीन पर ऐप इंस्टॉल करें और फुल-स्क्रीन में टेस्ट दें।</p>' +
+          '</div>' +
+          '<button type="button" class="btn btn-green" onclick="v132InstallPwa()">📲 ऐप इंस्टॉल करें</button>' +
+        '</div>';
+    }
+  }
+
+  window.v132InstallPwa = async function() {
+    const extUrl = psHasExternalAppUrl_();
+    if (extUrl) {
+      window.open(extUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    if (psDeferredPrompt) {
+      const ev = psDeferredPrompt;
+      psDeferredPrompt = null;
+      try {
+        await ev.prompt();
+        const choice = await ev.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          psIsInstalled = true;
+        }
+      } catch (e) {}
+      psRefreshPwaButtons_();
+      return;
+    }
+
+    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    const stepsHtml = isIOS
+      ? '<ol style="padding-left:18px;font-size:13.5px;line-height:1.7;color:#1e293b;">' +
+          '<li>Safari ब्राउज़र में नीचे <b>Share (⬆️)</b> बटन पर टैप करें।</li>' +
+          '<li>नीचे स्क्रॉल करके <b>"Add to Home Screen"</b> चुनें।</li>' +
+          '<li>ऊपर दाईं ओर <b>Add</b> पर टैप करें — ऐप आइकन होम स्क्रीन पर आ जाएगा।</li>' +
+        '</ol>'
+      : '<ol style="padding-left:18px;font-size:13.5px;line-height:1.7;color:#1e293b;">' +
+          '<li>Chrome ब्राउज़र में ऊपर दाईं ओर <b>⋮ (3 डॉट)</b> मेनू पर टैप करें।</li>' +
+          '<li><b>"Install app"</b> या <b>"Add to Home screen"</b> चुनें।</li>' +
+          '<li><b>Install</b> पर टैप करें — परीक्षा सेतु ऐप आपके फोन में जुड़ जाएगा।</li>' +
+        '</ol>';
+
+    openModal(
+      '<div class="between mb">' +
+        '<h3 style="color:var(--navy);">📲 मोबाइल ऐप कैसे इंस्टॉल करें</h3>' +
+        '<button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button>' +
+      '</div>' +
+      '<div class="alert a-info" style="margin-bottom:10px;">यह ऐप 100% फ्री है और फोन में बहुत कम स्टोरेज (1 MB से भी कम) लेता है।</div>' +
+      stepsHtml +
+      '<div class="flex" style="justify-content:flex-end;margin-top:12px;">' +
+        '<button type="button" class="btn btn-blue" onclick="closeModal()">समझ गया</button>' +
+      '</div>'
+    );
+  };
+
+  window.v107HandleAppDownload = window.v132InstallPwa;
+
+  window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault();
+    psDeferredPrompt = event;
+    psRefreshPwaButtons_();
+  });
+
+  window.addEventListener('appinstalled', () => {
+    psIsInstalled = true;
+    psDeferredPrompt = null;
+    psRefreshPwaButtons_();
+  });
+
+  const _v132OrigHome = window.renderPublicHome;
+  window.renderPublicHome = function() {
+    if (typeof _v132OrigHome === 'function') _v132OrigHome();
+    psRefreshPwaButtons_();
+  };
+
+  const _v132OrigStuHdr = window.renderStudentHeader;
+  window.renderStudentHeader = function() {
+    if (typeof _v132OrigStuHdr === 'function') _v132OrigStuHdr();
+    psRefreshPwaButtons_();
+  };
+
+  const _v132OrigSetView = window.setView;
+  window.setView = function(mode) {
+    if (typeof _v132OrigSetView === 'function') _v132OrigSetView(mode);
+    psRefreshPwaButtons_();
+  };
+
+  psRefreshPwaButtons_();
+})();
