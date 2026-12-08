@@ -3248,3 +3248,133 @@ async function confirmResetPassword() {
       pieHtml + subSummaryCard + subPills + splitHtml;
   };
 })();
+// =========================================================================
+// v12.1 AUTO-RETRY ON 503 HIGH DEMAND + GEMINI 4 HYDROGEN OPTION IN ADMIN
+// Paste at the VERY BOTTOM of app.js -> Commit changes (No index.html edit needed)
+// =========================================================================
+
+(function() {
+  function isRetryable503_(msg) {
+    return /503|high demand|UNAVAILABLE|overloaded|429|RESOURCE_EXHAUSTED|टाइमआउट|JSON नहीं मिला/i.test(String(msg || ''));
+  }
+
+  async function runSubjectWithAutoRetry_(labelText, fnCall) {
+    const waitSecs = [8, 15, 25];
+    let lastRes = null;
+    for (let attempt = 0; attempt <= waitSecs.length; attempt++) {
+      try {
+        const r = await fnCall();
+        if (r && r.ok) return r;
+        lastRes = r || { ok: false, error: 'अज्ञात त्रुटि' };
+        if (!isRetryable503_(lastRes.error) || attempt === waitSecs.length) return lastRes;
+      } catch (err) {
+        lastRes = { ok: false, error: String((err && err.message) || err) };
+        if (!isRetryable503_(lastRes.error) || attempt === waitSecs.length) return lastRes;
+      }
+      const sec = waitSecs[attempt];
+      showLoader(true, `⏳ Google सर्वर व्यस्त (503) — ${sec} सेकंड में ${labelText} अपने-आप फिर कोशिश हो रही है (${attempt + 2}/${waitSecs.length + 1})...`);
+      await sleep(sec * 1000);
+    }
+    return lastRes;
+  }
+
+  // 1. Auto-Retry Daily Mini Mock Generator (Never stops on temporary 503 spike)
+  window.admGenDaily = async function(force) {
+    const b = $('adm_ai_b') ? $('adm_ai_b').value : '';
+    const p = $('adm_ai_p') ? $('adm_ai_p').value : '';
+    if (!b || !p) return alert('❌ कृपया पहले भर्ती और पोस्ट चुनें।');
+
+    showLoader(true, `[${p}] सिलेबस व सैंपल पेपर पैटर्न जाँचा जा रहा है...`);
+    try {
+      const pl = await rpc('adminGetGenerationPlan', ADM_PASS, 'DAILY', '', b, p);
+      if (!pl || !pl.ok) { showLoader(false); return alert('❌ ' + ((pl && pl.error) || 'प्लान नहीं मिल सका।')); }
+
+      const dn = [], er = [];
+      for (let i = 0; i < pl.subjects.length; i++) {
+        const sk = pl.subjects[i];
+        const sn = (pl.subjectNames && pl.subjectNames[sk]) || sk;
+        const cnt = (pl.counts && pl.counts[sk]) || '';
+        const lbl = `[${p}] ${sn} (${cnt}Q)`;
+        showLoader(true, `${lbl} — ${i + 1}/${pl.subjects.length}...`);
+
+        const r = await runSubjectWithAutoRetry_(lbl, () =>
+          rpc('adminGenerateDailySingleSubject', ADM_PASS, !!force, b, p, sk)
+        );
+        if (r && r.ok) dn.push(r.message || sn);
+        else er.push(`${sn}: ${(r && r.error) || 'अज्ञात त्रुटि'}`);
+
+        if (i < pl.subjects.length - 1) await sleep(1500);
+      }
+
+      showLoader(false);
+      alert((dn.length ? '✅ तैयार:\n' + dn.join('\n') + '\n\n' : '') + (er.length ? '❌ असफल:\n' + er.join('\n') : '') || 'कोई बदलाव नहीं हुआ।');
+      refreshAdminData();
+    } catch (e) {
+      showLoader(false);
+      alert('❌ मिनी मॉक जनरेट नहीं हो सका:\n' + (e.message || e));
+    }
+  };
+
+  // 2. Auto-Retry Full Mock Generator (Keeps completed subjects safe in draftKey)
+  window.admGenFull = async function() {
+    const b = $('adm_ai_b') ? $('adm_ai_b').value : '';
+    const p = $('adm_ai_p') ? $('adm_ai_p').value : '';
+    const dt = ($('adm_sun_date') && $('adm_sun_date').value) || (PUB && PUB.nextSunday) || '';
+    if (!b || !p) return alert('❌ कृपया पहले भर्ती और पोस्ट चुनें।');
+
+    showLoader(true, `[${p}] फुल मॉक पैटर्न जाँचा जा रहा है...`);
+    try {
+      const pl = await rpc('adminGetGenerationPlan', ADM_PASS, 'FULL', dt, b, p);
+      if (!pl || !pl.ok) { showLoader(false); return alert('❌ ' + ((pl && pl.error) || 'प्लान नहीं मिल सका।')); }
+
+      const dk = 'FM' + Date.now();
+      for (let i = 0; i < pl.subjects.length; i++) {
+        const sk = pl.subjects[i];
+        const sn = (pl.subjectNames && pl.subjectNames[sk]) || sk;
+        const cnt = (pl.counts && pl.counts[sk]) || '';
+        const lbl = `[${p}] फुल मॉक: ${sn} (${cnt}Q)`;
+        showLoader(true, `${lbl} — ${i + 1}/${pl.subjects.length}...`);
+
+        const r = await runSubjectWithAutoRetry_(lbl, () =>
+          rpc('adminGenerateFullMockSingleSubject', ADM_PASS, dt, b, p, sk, dk)
+        );
+        if (!r || !r.ok) {
+          showLoader(false);
+          return alert(`❌ ${sn} बनाने में त्रुटि (4 बार कोशिश के बाद):\n${(r && r.error) || 'अज्ञात त्रुटि'}`);
+        }
+        if (i < pl.subjects.length - 1) await sleep(1500);
+      }
+
+      showLoader(true, `[${p}] फुल मॉक सेव हो रहा है...`);
+      const fin = await rpc('adminFinalizeFullMock', ADM_PASS, dt, b, p, dk);
+      showLoader(false);
+      alert(fin && fin.ok ? ('✅ ' + fin.message) : ('❌ ' + ((fin && fin.error) || 'फुल मॉक सेव नहीं हो सका।')));
+      if (fin && fin.ok) refreshAdminData();
+    } catch (e) {
+      showLoader(false);
+      alert('❌ फुल मॉक जनरेट नहीं हो सका:\n' + (e.message || e));
+    }
+  };
+
+  // 3. Add Gemini 4 Hydrogen (Free Tier) & 3.6 Flash to Admin Model Selector
+  function patchModelOptionsV121_() {
+    const sel = $('adm_api_model');
+    if (!sel) return;
+    const saved = (ADM_DATA && ADM_DATA.settings && ADM_DATA.settings.geminiModel) || 'gemini-4-hydrogen';
+    const opts = [
+      { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Latest Free Tier — Auto 6-Model Backup)' },
+      { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (Fast Free Tier — Auto Backup)' },
+      { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash (Balanced Free Tier — Auto Backup)' },
+      { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (High Accuracy Free Tier — Auto Backup)' }
+    ];
+    sel.innerHTML = opts.map(o => `<option value="${o.id}" ${saved === o.id ? 'selected' : ''}>${o.label}</option>`).join('');
+    if (!opts.some(o => o.id === saved)) sel.value = 'gemini-4-hydrogen';
+  }
+
+  const _v121OrigAdm = window.renderAdminDashboard;
+  window.renderAdminDashboard = function() {
+    if (typeof _v121OrigAdm === 'function') _v121OrigAdm();
+    patchModelOptionsV121_();
+  };
+  if (typeof ADM_DATA !== 'undefined' && ADM_DATA) patchModelOptionsV121_();
+})();
