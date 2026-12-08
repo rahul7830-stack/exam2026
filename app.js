@@ -1967,3 +1967,91 @@ async function confirmResetPassword() {
   v107RenderHomeAppSection_();
   if (typeof ADM_DATA !== 'undefined' && ADM_DATA) v107PatchAdminSettings_();
 })();
+// =========================================================================
+// v10.8 STUDENT DASHBOARD APP DOWNLOAD BUTTON (Visible After Login Too)
+// Paste at the VERY BOTTOM of app.js -> Commit changes (No Code.gs/index.html edit needed)
+// =========================================================================
+
+(function() {
+  function v108GetAppUrl_() {
+    const u = (PUB && PUB.appDownloadUrl) ? String(PUB.appDownloadUrl).trim() : '';
+    return /^https?:\/\/[^\s]+$/i.test(u) ? u : '';
+  }
+
+  function v108GetAppVer_() {
+    return (PUB && PUB.appVersion) ? String(PUB.appVersion).trim() : '';
+  }
+
+  function v108OnAppClick_() {
+    if (typeof window.v107HandleAppDownload === 'function') {
+      return window.v107HandleAppDownload();
+    }
+    const url = v108GetAppUrl_();
+    if (url) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    openModal(`
+      <div class="between mb">
+        <h3 style="color:var(--navy);">📱 मोबाइल एप्लीकेशन</h3>
+        <button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button>
+      </div>
+      <div class="alert a-info" style="font-size:15px;text-align:center;padding:16px;">
+        <b>⏳ कृपया प्रतीक्षा करें</b><br>
+        <span style="font-size:13px;color:#334155;display:block;margin-top:6px;">
+          परीक्षा सेतु का आधिकारिक मोबाइल एप्लीकेशन अभी उपलब्ध नहीं है। तैयार होते ही आप यहीं से डाउनलोड कर सकेंगे।
+        </span>
+      </div>
+      <div class="flex" style="justify-content:flex-end;margin-top:10px;">
+        <button type="button" class="btn btn-blue" onclick="closeModal()">ठीक है</button>
+      </div>`);
+  }
+
+  function v108RenderStudentAppBtn_() {
+    const stuView = $('studentPortalView');
+    if (!stuView) return;
+
+    // Locate the top action row inside Student Dashboard card (next to Logout button)
+    const logoutBtn = stuView.querySelector('button[onclick*="studentLogout"]');
+    const actionRow = logoutBtn ? logoutBtn.parentElement : null;
+    if (!actionRow) return;
+
+    const url = v108GetAppUrl_();
+    const ver = v108GetAppVer_();
+    const hasApp = !!url;
+
+    let appBtn = $('v108StuAppBtn');
+    if (!appBtn) {
+      appBtn = document.createElement('button');
+      appBtn.id = 'v108StuAppBtn';
+      appBtn.type = 'button';
+      appBtn.onclick = v108OnAppClick_;
+      actionRow.insertBefore(appBtn, logoutBtn);
+    }
+
+    appBtn.className = hasApp ? 'btn btn-green btn-sm' : 'btn btn-out btn-sm';
+    appBtn.textContent = hasApp
+      ? ('📱 ऐप डाउनलोड करें' + (ver ? ' (' + ver + ')' : ''))
+      : '📱 ऐप (कृपया प्रतीक्षा करें)';
+  }
+
+  const _v108OrigStuHeader = window.renderStudentHeader;
+  window.renderStudentHeader = function() {
+    if (typeof _v108OrigStuHeader === 'function') _v108OrigStuHeader();
+    v108RenderStudentAppBtn_();
+  };
+
+  const _v108OrigApplySync = window.applySync;
+  window.applySync = function(res, pw) {
+    if (typeof _v108OrigApplySync === 'function') _v108OrigApplySync(res, pw);
+    v108RenderStudentAppBtn_();
+  };
+
+  const _v108OrigSetView = window.setView;
+  window.setView = function(mode) {
+    if (typeof _v108OrigSetView === 'function') _v108OrigSetView(mode);
+    if (mode === 'student') v108RenderStudentAppBtn_();
+  };
+
+  v108RenderStudentAppBtn_();
+})();
