@@ -3249,1011 +3249,737 @@ async function confirmResetPassword() {
   };
 })();
 // =========================================================================
-// v12.1 AUTO-RETRY ON 503 HIGH DEMAND + GEMINI 4 HYDROGEN OPTION IN ADMIN
-// Paste at the VERY BOTTOM of app.js -> Commit changes (No index.html edit needed)
-// =========================================================================
-
-(function() {
-  function isRetryable503_(msg) {
-    return /503|high demand|UNAVAILABLE|overloaded|429|RESOURCE_EXHAUSTED|टाइमआउट|JSON नहीं मिला/i.test(String(msg || ''));
-  }
-
-  async function runSubjectWithAutoRetry_(labelText, fnCall) {
-    const waitSecs = [8, 15, 25];
-    let lastRes = null;
-    for (let attempt = 0; attempt <= waitSecs.length; attempt++) {
-      try {
-        const r = await fnCall();
-        if (r && r.ok) return r;
-        lastRes = r || { ok: false, error: 'अज्ञात त्रुटि' };
-        if (!isRetryable503_(lastRes.error) || attempt === waitSecs.length) return lastRes;
-      } catch (err) {
-        lastRes = { ok: false, error: String((err && err.message) || err) };
-        if (!isRetryable503_(lastRes.error) || attempt === waitSecs.length) return lastRes;
-      }
-      const sec = waitSecs[attempt];
-      showLoader(true, `⏳ Google सर्वर व्यस्त (503) — ${sec} सेकंड में ${labelText} अपने-आप फिर कोशिश हो रही है (${attempt + 2}/${waitSecs.length + 1})...`);
-      await sleep(sec * 1000);
-    }
-    return lastRes;
-  }
-
-  // 1. Auto-Retry Daily Mini Mock Generator (Never stops on temporary 503 spike)
-  window.admGenDaily = async function(force) {
-    const b = $('adm_ai_b') ? $('adm_ai_b').value : '';
-    const p = $('adm_ai_p') ? $('adm_ai_p').value : '';
-    if (!b || !p) return alert('❌ कृपया पहले भर्ती और पोस्ट चुनें।');
-
-    showLoader(true, `[${p}] सिलेबस व सैंपल पेपर पैटर्न जाँचा जा रहा है...`);
-    try {
-      const pl = await rpc('adminGetGenerationPlan', ADM_PASS, 'DAILY', '', b, p);
-      if (!pl || !pl.ok) { showLoader(false); return alert('❌ ' + ((pl && pl.error) || 'प्लान नहीं मिल सका।')); }
-
-      const dn = [], er = [];
-      for (let i = 0; i < pl.subjects.length; i++) {
-        const sk = pl.subjects[i];
-        const sn = (pl.subjectNames && pl.subjectNames[sk]) || sk;
-        const cnt = (pl.counts && pl.counts[sk]) || '';
-        const lbl = `[${p}] ${sn} (${cnt}Q)`;
-        showLoader(true, `${lbl} — ${i + 1}/${pl.subjects.length}...`);
-
-        const r = await runSubjectWithAutoRetry_(lbl, () =>
-          rpc('adminGenerateDailySingleSubject', ADM_PASS, !!force, b, p, sk)
-        );
-        if (r && r.ok) dn.push(r.message || sn);
-        else er.push(`${sn}: ${(r && r.error) || 'अज्ञात त्रुटि'}`);
-
-        if (i < pl.subjects.length - 1) await sleep(1500);
-      }
-
-      showLoader(false);
-      alert((dn.length ? '✅ तैयार:\n' + dn.join('\n') + '\n\n' : '') + (er.length ? '❌ असफल:\n' + er.join('\n') : '') || 'कोई बदलाव नहीं हुआ।');
-      refreshAdminData();
-    } catch (e) {
-      showLoader(false);
-      alert('❌ मिनी मॉक जनरेट नहीं हो सका:\n' + (e.message || e));
-    }
-  };
-
-  // 2. Auto-Retry Full Mock Generator (Keeps completed subjects safe in draftKey)
-  window.admGenFull = async function() {
-    const b = $('adm_ai_b') ? $('adm_ai_b').value : '';
-    const p = $('adm_ai_p') ? $('adm_ai_p').value : '';
-    const dt = ($('adm_sun_date') && $('adm_sun_date').value) || (PUB && PUB.nextSunday) || '';
-    if (!b || !p) return alert('❌ कृपया पहले भर्ती और पोस्ट चुनें।');
-
-    showLoader(true, `[${p}] फुल मॉक पैटर्न जाँचा जा रहा है...`);
-    try {
-      const pl = await rpc('adminGetGenerationPlan', ADM_PASS, 'FULL', dt, b, p);
-      if (!pl || !pl.ok) { showLoader(false); return alert('❌ ' + ((pl && pl.error) || 'प्लान नहीं मिल सका।')); }
-
-      const dk = 'FM' + Date.now();
-      for (let i = 0; i < pl.subjects.length; i++) {
-        const sk = pl.subjects[i];
-        const sn = (pl.subjectNames && pl.subjectNames[sk]) || sk;
-        const cnt = (pl.counts && pl.counts[sk]) || '';
-        const lbl = `[${p}] फुल मॉक: ${sn} (${cnt}Q)`;
-        showLoader(true, `${lbl} — ${i + 1}/${pl.subjects.length}...`);
-
-        const r = await runSubjectWithAutoRetry_(lbl, () =>
-          rpc('adminGenerateFullMockSingleSubject', ADM_PASS, dt, b, p, sk, dk)
-        );
-        if (!r || !r.ok) {
-          showLoader(false);
-          return alert(`❌ ${sn} बनाने में त्रुटि (4 बार कोशिश के बाद):\n${(r && r.error) || 'अज्ञात त्रुटि'}`);
-        }
-        if (i < pl.subjects.length - 1) await sleep(1500);
-      }
-
-      showLoader(true, `[${p}] फुल मॉक सेव हो रहा है...`);
-      const fin = await rpc('adminFinalizeFullMock', ADM_PASS, dt, b, p, dk);
-      showLoader(false);
-      alert(fin && fin.ok ? ('✅ ' + fin.message) : ('❌ ' + ((fin && fin.error) || 'फुल मॉक सेव नहीं हो सका।')));
-      if (fin && fin.ok) refreshAdminData();
-    } catch (e) {
-      showLoader(false);
-      alert('❌ फुल मॉक जनरेट नहीं हो सका:\n' + (e.message || e));
-    }
-  };
-
-  // 3. Add Gemini 4 Hydrogen (Free Tier) & 3.6 Flash to Admin Model Selector
-  function patchModelOptionsV121_() {
-    const sel = $('adm_api_model');
-    if (!sel) return;
-    const saved = (ADM_DATA && ADM_DATA.settings && ADM_DATA.settings.geminiModel) || 'gemini-4-hydrogen';
-    const opts = [
-      { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Latest Free Tier — Auto 6-Model Backup)' },
-      { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (Fast Free Tier — Auto Backup)' },
-      { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash (Balanced Free Tier — Auto Backup)' },
-      { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (High Accuracy Free Tier — Auto Backup)' }
-    ];
-    sel.innerHTML = opts.map(o => `<option value="${o.id}" ${saved === o.id ? 'selected' : ''}>${o.label}</option>`).join('');
-    if (!opts.some(o => o.id === saved)) sel.value = 'gemini-4-hydrogen';
-  }
-
-  const _v121OrigAdm = window.renderAdminDashboard;
-  window.renderAdminDashboard = function() {
-    if (typeof _v121OrigAdm === 'function') _v121OrigAdm();
-    patchModelOptionsV121_();
-  };
-  if (typeof ADM_DATA !== 'undefined' && ADM_DATA) patchModelOptionsV121_();
-})();
-// =========================================================================
-// v12.2 ADD GEMINI 4 NEON (PAID TIER) TO ADMIN MODEL DROPDOWN
-// Paste at the VERY BOTTOM of app.js -> Commit changes (No index.html edit needed)
-// =========================================================================
-
-(function() {
-  function patchModelOptionsV122_() {
-    const sel = $('adm_api_model');
-    if (!sel) return;
-    const saved = (ADM_DATA && ADM_DATA.settings && ADM_DATA.settings.geminiModel) || 'gemini-4-hydrogen';
-    const opts = [
-      { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Free Tier — Recommended)' },
-      { id: 'gemini-4-neon', label: 'Gemini 4 Neon (Paid API Tier Only — Auto Free Backup)' },
-      { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (Free Tier — Fast)' },
-      { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash (Free Tier — Balanced)' },
-      { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (Free Tier — High Accuracy)' },
-      { id: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash-Lite (Free Tier — Backup)' }
-    ];
-    sel.innerHTML = opts.map(o => `<option value="${o.id}" ${saved === o.id ? 'selected' : ''}>${o.label}</option>`).join('');
-    if (!opts.some(o => o.id === saved)) sel.value = 'gemini-4-hydrogen';
-  }
-
-  const _v122OrigAdm = window.renderAdminDashboard;
-  window.renderAdminDashboard = function() {
-    if (typeof _v122OrigAdm === 'function') _v122OrigAdm();
-    patchModelOptionsV122_();
-  };
-  if (typeof ADM_DATA !== 'undefined' && ADM_DATA) patchModelOptionsV122_();
-})();
-// =========================================================================
-// v13.1 UNIVERSAL SAFE SVG FIGURE RENDERER (ALL QUESTIONS + 4 VISUAL OPTIONS)
-// Works in Daily Hall, Full CBT Hall, Result Split View & Objection Modal
-// Paste at the VERY BOTTOM of app.js -> Commit changes (No index.html edit needed)
-// =========================================================================
-
-(function() {
-  function injectV13Css_() {
-    if ($('v13FigCss')) return;
-    const st = document.createElement('style');
-    st.id = 'v13FigCss';
-    st.textContent =
-      '.ps13-fig-wrap{margin:10px 0;padding:10px;background:#ffffff;border:1.5px solid #cbd5e1;border-radius:10px;text-align:center;overflow:hidden;}' +
-      '.ps13-fig-img{display:block;margin:0 auto;max-width:100%;width:auto;max-height:240px;height:auto;object-fit:contain;background:#fff;}' +
-      '.ps13-opt-grid{display:grid;grid-template-columns:repeat(2,minmax(130px,1fr));gap:8px;margin:8px 0;}' +
-      '@media(max-width:540px){.ps13-opt-grid{grid-template-columns:1fr;}}' +
-      '.ps13-opt-fig{display:block;margin-top:6px;max-width:100%;max-height:110px;height:auto;border:1px solid #e2e8f0;border-radius:6px;background:#fff;padding:4px;}';
-    document.head.appendChild(st);
-  }
-
-  // Strict client-side SVG sanitizer + DOMParser XML check + <img> data URI (blocks script execution)
-  function v13CleanSvg_(raw) {
-    if (!raw || typeof raw !== 'string') return '';
-    const m = raw.trim().match(/<svg[\s\S]*<\/svg>/i);
-    if (!m) return '';
-    let s = m[0]
-      .replace(/<!DOCTYPE[\s\S]*?>/gi, '')
-      .replace(/<\?[\s\S]*?\?>/gi, '')
-      .replace(/<!--[\s\S]*?-->/g, '')
-      .replace(/<(script|foreignObject|iframe|object|embed|style|link|meta|audio|video|animate|set|animateTransform|animateMotion|a|image|feImage|use|switch)[^>]*>[\s\S]*?<\/\1>/gi, '')
-      .replace(/<(script|foreignObject|iframe|object|embed|style|link|meta|audio|video|animate|set|animateTransform|animateMotion|a|image|feImage|use|switch)[^>]*\/?>/gi, '')
-      .replace(/\s+on[a-z0-9_-]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-      .replace(/\s+(?:xlink:)?href\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-      .replace(/javascript\s*:/gi, '')
-      .replace(/data\s*:/gi, '');
-
-    if (!/xmlns\s*=\s*["']http:\/\/www\.w3\.org\/2000\/svg["']/i.test(s)) {
-      s = s.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
-    }
-    if (!/viewBox\s*=/i.test(s)) {
-      s = s.replace(/^<svg\b/i, '<svg viewBox="0 0 240 150"');
-    }
-
-    try {
-      const doc = new DOMParser().parseFromString(s, 'image/svg+xml');
-      if (!doc || !doc.documentElement || doc.querySelector('parsererror')) return '';
-      if (String(doc.documentElement.localName || '').toLowerCase() !== 'svg') return '';
-      return new XMLSerializer().serializeToString(doc.documentElement);
-    } catch (e) {
-      return '';
-    }
-  }
-
-  function v13SvgUri_(svgStr) {
-    const clean = v13CleanSvg_(svgStr);
-    return clean ? ('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(clean)) : '';
-  }
-
-  function v13FigBoxHtml_(qObj) {
-    if (!qObj || !qObj.svg) return '';
-    const uri = v13SvgUri_(qObj.svg);
-    return uri ? ('<div class="ps13-fig-wrap"><img class="ps13-fig-img" src="' + uri + '" alt="प्रश्न आकृति (Question Diagram)" loading="eager"></div>') : '';
-  }
-
-  function v13OptSvgHtml_(qObj, idx) {
-    if (!qObj || !Array.isArray(qObj.o_svg) || !qObj.o_svg[idx]) return '';
-    const uri = v13SvgUri_(qObj.o_svg[idx]);
-    return uri ? ('<img class="ps13-opt-fig" src="' + uri + '" alt="विकल्प ' + String.fromCharCode(65 + idx) + ' आकृति" loading="eager">') : '';
-  }
-
-  function getLangMode_() {
-    try {
-      const v = localStorage.getItem('ps10_exam_lang');
-      if (v === 'hi' || v === 'en' || v === 'both') return v;
-    } catch (e) {}
-    return 'both';
-  }
-
-  function v13QText_(qObj) {
-    if (!qObj) return '';
-    const m = getLangMode_(), hi = esc(qObj.q || ''), en = (qObj.q_en && String(qObj.q_en).trim()) ? esc(qObj.q_en) : '';
-    const txt = (m === 'hi' || !en) ? ('<div>' + hi + '</div>')
-      : (m === 'en' ? ('<div>' + en + '</div>')
-        : ('<div>' + hi + '</div><div style="font-weight:500;font-size:13.5px;color:#334155;margin-top:4px;line-height:1.45;">' + en + '</div>'));
-    return txt + v13FigBoxHtml_(qObj);
-  }
-
-  function v13OptContent_(qObj, idx) {
-    if (!qObj || !Array.isArray(qObj.o)) return '-';
-    const m = getLangMode_(), hi = String(qObj.o[idx] || '').trim();
-    const en = (Array.isArray(qObj.o_en) && qObj.o_en[idx]) ? String(qObj.o_en[idx]).trim() : '';
-    const txt = (m === 'hi' || !en) ? ('<span>' + esc(hi) + '</span>')
-      : (m === 'en' ? ('<span>' + esc(en) + '</span>')
-        : (en === hi ? ('<span>' + esc(hi) + '</span>')
-          : ('<span>' + esc(hi) + '<div style="font-size:12px;color:#475569;font-weight:400;margin-top:1px;">' + esc(en) + '</div></span>')));
-    return '<div style="width:100%;">' + txt + v13OptSvgHtml_(qObj, idx) + '</div>';
-  }
-
-  // 1. Daily Mini Mock Hall
-  const _v13OrigDailyQ = window.renderDailyQ;
-  window.renderDailyQ = function() {
-    injectV13Css_();
-    if (typeof _v13OrigDailyQ === 'function') _v13OrigDailyQ();
-    if (!DAILY || !Array.isArray(DAILY.questions)) return;
-    const i = DAILY.qIdx, q = DAILY.questions[i], ch = DAILY.responses[i];
-    if (!q || (!q.svg && !q.o_svg)) return;
-
-    const hasOptFigs = Array.isArray(q.o_svg) && q.o_svg.some(Boolean);
-    const optsHtml = q.o.map((_, idx) =>
-      '<div class="opt ' + (ch === idx ? 'sel' : '') + '" onclick="DAILY.responses[' + i + ']=' + idx + ';renderDailyQ()"><b>(' + String.fromCharCode(65 + idx) + ')</b> ' + v13OptContent_(q, idx) + '</div>'
-    ).join('');
-
-    $('dlQBody').innerHTML =
-      '<div style="font-weight:700;font-size:15px;margin-bottom:10px;"><b>Q' + (i + 1) + '.</b> ' + v13QText_(q) + '</div>' +
-      (hasOptFigs ? '<div class="ps13-opt-grid">' + optsHtml + '</div>' : optsHtml) +
-      (ch !== undefined ? '<button type="button" class="btn btn-out btn-sm mt" onclick="delete DAILY.responses[' + i + '];renderDailyQ()">उत्तर हटाएँ</button>' : '');
-  };
-
-  // 2. Full CBT Hall
-  const _v13OrigCBT = window.renderCBT;
-  window.renderCBT = function() {
-    injectV13Css_();
-    if (typeof _v13OrigCBT === 'function') _v13OrigCBT();
-    if (!CBT || !CBT.secs || !CBT.secs[CBT.secIdx]) return;
-    const sec = CBT.secs[CBT.secIdx], list = CBT.questions[sec.key] || [], i = CBT.qIdx, q = list[i];
-    if (!q || (!q.svg && !q.o_svg)) return;
-
-    const k = sec.key + '_' + i, ch = CBT.responses[k];
-    const hasOptFigs = Array.isArray(q.o_svg) && q.o_svg.some(Boolean);
-    const optsHtml = q.o.map((_, idx) =>
-      '<div class="opt ' + (ch === idx ? 'sel' : '') + '" onclick="CBT.responses[\'' + k + '\']=' + idx + ';renderCBT()"><b>(' + String.fromCharCode(65 + idx) + ')</b> ' + v13OptContent_(q, idx) + '</div>'
-    ).join('');
-
-    $('cbtQBody').innerHTML =
-      '<div style="font-weight:700;font-size:15px;margin-bottom:10px;"><b>[' + esc(sec.name) + '] Q' + (i + 1) + '.</b> ' + v13QText_(q) + '</div>' +
-      (hasOptFigs ? '<div class="ps13-opt-grid">' + optsHtml + '</div>' : optsHtml) +
-      (ch !== undefined ? '<button type="button" class="btn btn-out btn-sm mt" onclick="delete CBT.responses[\'' + k + '\'];renderCBT()">उत्तर हटाएँ</button>' : '');
-  };
-
-  // 3. Result Split View (Daily + Full Answer Key) & Objection Modal
-  function v13InjectResultFigs_(containerEl, qLookupFn) {
-    if (!containerEl) return;
-    injectV13Css_();
-    containerEl.querySelectorAll('.ps12-qcard').forEach(card => {
-      if (card.dataset.v13Done) return;
-      const objBtn = card.querySelector('button[onclick*="openObjModal"]');
-      let qObj = null;
-      if (objBtn) {
-        const oc = objBtn.getAttribute('onclick') || '';
-        const m = oc.match(/openObjModal\('([^']*)','([^']*)',(\d+),/);
-        if (m) qObj = qLookupFn(m[2], Number(m[3]), card);
-      }
-      if (!qObj) {
-        const bEl = card.querySelector('b');
-        const qm = bEl && String(bEl.textContent || '').match(/^Q(\d+)\./);
-        if (qm) qObj = qLookupFn(null, Number(qm[1]) - 1, card);
-      }
-      if (!qObj || (!qObj.svg && !qObj.o_svg)) return;
-      card.dataset.v13Done = '1';
-
-      if (qObj.svg) {
-        const optsWrap = card.querySelector('.ps12-opts');
-        if (optsWrap) optsWrap.insertAdjacentHTML('beforebegin', v13FigBoxHtml_(qObj));
-      }
-      if (Array.isArray(qObj.o_svg)) {
-        card.querySelectorAll('.ps12-opt').forEach((row, oIdx) => {
-          const figHtml = v13OptSvgHtml_(qObj, oIdx);
-          if (figHtml) (row.querySelector('.ps12-opt-l') || row).insertAdjacentHTML('beforeend', figHtml);
-        });
-      }
-    });
-  }
-
-  const _v13OrigDailyRes = window.renderDailyResult;
-  window.renderDailyResult = function() {
-    if (typeof _v13OrigDailyRes === 'function') _v13OrigDailyRes();
-    if (!DAILY || !Array.isArray(DAILY.questions)) return;
-    v13InjectResultFigs_($('dailyResultCard'), (_, idx) => DAILY.questions[idx] || null);
-  };
-
-  const _v13OrigAnsKey = window.renderAnswerKey;
-  window.renderAnswerKey = function(d) {
-    if (typeof _v13OrigAnsKey === 'function') _v13OrigAnsKey(d);
-    if (!d || !d.questions) return;
-    const secNameToKey = {};
-    const secs = (typeof buildSecs === 'function') ? buildSecs(d.questions, d.subjects) : [];
-    secs.forEach(s => { secNameToKey[String(s.name || '').trim()] = s.key; });
-
-    v13InjectResultFigs_($('keyContent'), (sec, idx, cardEl) => {
-      if (sec && d.questions[sec]) return d.questions[sec][idx] || null;
-      if (cardEl) {
-        const bdg = cardEl.querySelector('.between .badge.b-info');
-        const sk = bdg ? secNameToKey[String(bdg.textContent || '').trim()] : '';
-        if (sk && d.questions[sk]) return d.questions[sk][idx] || null;
-      }
-      const ks = Object.keys(d.questions);
-      return ks.length === 1 ? (d.questions[ks[0]][idx] || null) : null;
-    });
-  };
-
-  const _v13OrigOpenObj = window.openObjModal;
-  window.openObjModal = function(mid, sec, qi, offAns, isD) {
-    if (typeof _v13OrigOpenObj === 'function') _v13OrigOpenObj(mid, sec, qi, offAns, isD);
-    injectV13Css_();
-    let qIt = null;
-    if (isD && DAILY && Array.isArray(DAILY.questions)) qIt = DAILY.questions[qi] || null;
-    else if (!isD && LAST_KEY && LAST_KEY.questions && LAST_KEY.questions[sec]) qIt = LAST_KEY.questions[sec][qi] || null;
-    if (!qIt || !qIt.svg) return;
-    const modal = $('modalBox') || $('modalBg');
-    const preview = modal && modal.querySelector('div[style*="background:#f8fafc"]');
-    if (preview && !preview.querySelector('.ps13-fig-wrap')) {
-      preview.insertAdjacentHTML('beforeend', v13FigBoxHtml_(qIt));
-    }
-  };
-})();
-// =========================================================================
-// v13.2 FREE PWA APP INSTALLER (ONE-CLICK INSTALL ON HOME & STUDENT DASHBOARD)
-// Paste at the VERY BOTTOM of app.js -> Commit changes (No Code.gs edit needed)
-// =========================================================================
-
-(function() {
-  let psDeferredPrompt = null;
-  let psIsInstalled = false;
-
-  function psCheckStandalone_() {
-    return (
-      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
-      window.navigator.standalone === true
-    );
-  }
-  psIsInstalled = psCheckStandalone_();
-
-  // 1. Register Service Worker safely
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    });
-  }
-
-  function psHasExternalAppUrl_() {
-    const u = (PUB && PUB.appDownloadUrl) ? String(PUB.appDownloadUrl).trim() : '';
-    return /^https?:\/\/[^\s]+$/i.test(u) ? u : '';
-  }
-
-  function psRefreshPwaButtons_() {
-    const extUrl = psHasExternalAppUrl_();
-    const installed = psIsInstalled || psCheckStandalone_();
-    const heroBtn = $('v107HeroAppBtn');
-    const homeCard = $('v107HomeAppCard');
-    const stuBtn = $('v108StuAppBtn');
-
-    // If Admin explicitly linked an external Play Store / APK URL, keep v10.7/v10.8 behavior intact
-    if (extUrl) return;
-
-    if (installed) {
-      if (heroBtn) heroBtn.style.display = 'none';
-      if (homeCard) homeCard.style.display = 'none';
-      if (stuBtn) stuBtn.style.display = 'none';
-      return;
-    }
-
-    if (heroBtn) {
-      heroBtn.style.display = '';
-      heroBtn.className = 'btn btn-green';
-      heroBtn.textContent = psDeferredPrompt ? '📲 ऐप इंस्टॉल करें (फ्री)' : '📲 मोबाइल ऐप इंस्टॉल करें';
-      heroBtn.onclick = window.v132InstallPwa;
-    }
-
-    if (stuBtn) {
-      stuBtn.style.display = '';
-      stuBtn.className = 'btn btn-green btn-sm';
-      stuBtn.textContent = '📲 ऐप इंस्टॉल करें';
-      stuBtn.onclick = window.v132InstallPwa;
-    }
-
-    if (homeCard) {
-      homeCard.style.display = '';
-      homeCard.innerHTML =
-        '<div class="between">' +
-          '<div>' +
-            '<h3 style="color:var(--navy);margin-bottom:4px;">📱 परीक्षा सेतु मोबाइल ऐप <span class="badge b-on">फ्री इंस्टॉल</span></h3>' +
-            '<p style="font-size:13px;color:var(--gray);">बिना Play Store के 1 क्लिक में अपने मोबाइल की होम स्क्रीन पर ऐप इंस्टॉल करें और फुल-स्क्रीन में टेस्ट दें।</p>' +
-          '</div>' +
-          '<button type="button" class="btn btn-green" onclick="v132InstallPwa()">📲 ऐप इंस्टॉल करें</button>' +
-        '</div>';
-    }
-  }
-
-  window.v132InstallPwa = async function() {
-    const extUrl = psHasExternalAppUrl_();
-    if (extUrl) {
-      window.open(extUrl, '_blank', 'noopener,noreferrer');
-      return;
-    }
-
-    if (psDeferredPrompt) {
-      const ev = psDeferredPrompt;
-      psDeferredPrompt = null;
-      try {
-        await ev.prompt();
-        const choice = await ev.userChoice;
-        if (choice && choice.outcome === 'accepted') {
-          psIsInstalled = true;
-        }
-      } catch (e) {}
-      psRefreshPwaButtons_();
-      return;
-    }
-
-    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
-    const stepsHtml = isIOS
-      ? '<ol style="padding-left:18px;font-size:13.5px;line-height:1.7;color:#1e293b;">' +
-          '<li>Safari ब्राउज़र में नीचे <b>Share (⬆️)</b> बटन पर टैप करें।</li>' +
-          '<li>नीचे स्क्रॉल करके <b>"Add to Home Screen"</b> चुनें।</li>' +
-          '<li>ऊपर दाईं ओर <b>Add</b> पर टैप करें — ऐप आइकन होम स्क्रीन पर आ जाएगा।</li>' +
-        '</ol>'
-      : '<ol style="padding-left:18px;font-size:13.5px;line-height:1.7;color:#1e293b;">' +
-          '<li>Chrome ब्राउज़र में ऊपर दाईं ओर <b>⋮ (3 डॉट)</b> मेनू पर टैप करें।</li>' +
-          '<li><b>"Install app"</b> या <b>"Add to Home screen"</b> चुनें।</li>' +
-          '<li><b>Install</b> पर टैप करें — परीक्षा सेतु ऐप आपके फोन में जुड़ जाएगा।</li>' +
-        '</ol>';
-
-    openModal(
-      '<div class="between mb">' +
-        '<h3 style="color:var(--navy);">📲 मोबाइल ऐप कैसे इंस्टॉल करें</h3>' +
-        '<button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button>' +
-      '</div>' +
-      '<div class="alert a-info" style="margin-bottom:10px;">यह ऐप 100% फ्री है और फोन में बहुत कम स्टोरेज (1 MB से भी कम) लेता है।</div>' +
-      stepsHtml +
-      '<div class="flex" style="justify-content:flex-end;margin-top:12px;">' +
-        '<button type="button" class="btn btn-blue" onclick="closeModal()">समझ गया</button>' +
-      '</div>'
-    );
-  };
-
-  window.v107HandleAppDownload = window.v132InstallPwa;
-
-  window.addEventListener('beforeinstallprompt', event => {
-    event.preventDefault();
-    psDeferredPrompt = event;
-    psRefreshPwaButtons_();
-  });
-
-  window.addEventListener('appinstalled', () => {
-    psIsInstalled = true;
-    psDeferredPrompt = null;
-    psRefreshPwaButtons_();
-  });
-
-  const _v132OrigHome = window.renderPublicHome;
-  window.renderPublicHome = function() {
-    if (typeof _v132OrigHome === 'function') _v132OrigHome();
-    psRefreshPwaButtons_();
-  };
-
-  const _v132OrigStuHdr = window.renderStudentHeader;
-  window.renderStudentHeader = function() {
-    if (typeof _v132OrigStuHdr === 'function') _v132OrigStuHdr();
-    psRefreshPwaButtons_();
-  };
-
-  const _v132OrigSetView = window.setView;
-  window.setView = function(mode) {
-    if (typeof _v132OrigSetView === 'function') _v132OrigSetView(mode);
-    psRefreshPwaButtons_();
-  };
-
-  psRefreshPwaButtons_();
-})();
-// =========================================================================
-// v13.3 HIDDEN ADMIN LOGIN (STUDENT LOGIN OPEN, ADMIN VIA SECRET TRICKS)
-// Tricks: 1) Tap "परीक्षा सेतु" title/header 5 times (Mobile & PC)
-//         2) Press Alt + Shift + A (PC/Laptop)
-//         3) Open URL ending with #ps-admin (Auto-cleans URL after opening)
-// Paste at the VERY BOTTOM of app.js -> Commit changes (No Code.gs/index.html edit)
-// =========================================================================
-
-(function() {
-  const SECRET_HASH = '#ps-admin';
-  const TAP_NEEDED = 5;
-  const TAP_WINDOW_MS = 3000;
-  let tapCount = 0;
-  let tapTimer = null;
-
-  function injectV133Css_() {
-    if ($('v133HideAdmCss')) return;
-    const st = document.createElement('style');
-    st.id = 'v133HideAdmCss';
-    st.textContent = '.ps133-adm-hidden{display:none !important;visibility:hidden !important;}';
-    document.head.appendChild(st);
-  }
-
-  function isInsideProtectedArea_(el) {
-    if (!el || !el.closest) return false;
-    return !!el.closest(
-      '#adminPortalView, #adminView, #adminDashboard, #modalBox, #modalBg, [id^="atab-"]'
-    );
-  }
-
-  // 1. Hide every visible Admin Login button/tab on Home, Navbar & Student Login
-  function hideAdminButtons_() {
-    injectV133Css_();
-    const nodes = document.querySelectorAll('button, a, [role="button"], .tab, .nav-btn');
-    nodes.forEach(el => {
-      if (isInsideProtectedArea_(el)) return;
-      const oc = String(el.getAttribute('onclick') || '').toLowerCase();
-      const id = String(el.id || '').toLowerCase();
-      const txt = String(el.textContent || '').replace(/\s+/g, ' ').trim();
-
-      const matchOnclick =
-        /(openadmin|showadmin|adminlogin|admlogin|setview\s*\(\s*['"]admin|switch.*['"]admin|openmodal\s*\(\s*['"]admin)/i.test(oc);
-      const matchId =
-        /^(btn_?adm|adm_?login|admin_?login|nav_?adm|tab_?adm|open_?adm)/i.test(id);
-      const matchText =
-        /^([^\w\u0900-\u097F]*)(एडमिन(\s*(लॉगिन|पैनल|प्रवेश))?|admin(\s*(login|panel))?)$/i.test(txt);
-
-      if (matchOnclick || matchId || matchText) {
-        el.classList.add('ps133-adm-hidden');
-        el.setAttribute('aria-hidden', 'true');
-        el.setAttribute('tabindex', '-1');
-      }
-    });
-
-    // If a standalone inline Admin Login card/box exists on public screen, hide it too
-    ['adminLoginCard', 'adminLoginView', 'admLoginBox', 'loginTabAdmin'].forEach(cid => {
-      const box = $(cid);
-      if (box && !isInsideProtectedArea_(box)) {
-        box.classList.add('ps133-adm-hidden');
-      }
-    });
-  }
-
-  // 2. Open Secret Admin Password Modal (Server-side verified via Code.gs)
-  window.v133OpenSecretAdmin = function() {
-    const admView = $('adminPortalView') || $('adminView') || $('adminDashboard');
-    if (admView && !admView.classList.contains('hidden') && admView.offsetParent !== null) {
-      return; // Already inside Admin Dashboard
-    }
-
-    openModal(
-      '<div class="between mb">' +
-        '<h3 style="color:var(--navy);">🔐 एडमिन सुरक्षित प्रवेश</h3>' +
-        '<button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button>' +
-      '</div>' +
-      '<div id="v133AdmErr" class="alert a-err hidden" style="margin-bottom:10px;"></div>' +
-      '<form onsubmit="event.preventDefault();v133SubmitSecretAdmin();">' +
-        '<label for="v133AdmPass">एडमिन पासवर्ड दर्ज करें</label>' +
-        '<div class="flex" style="gap:6px;margin-top:4px;">' +
-          '<input id="v133AdmPass" type="password" autocomplete="current-password" placeholder="एडमिन पासवर्ड..." required style="flex:1;">' +
-          '<button type="button" class="btn btn-out btn-sm" onclick="v133TogglePass()" title="पासवर्ड देखें">👁️</button>' +
-        '</div>' +
-        '<div class="flex" style="justify-content:flex-end;gap:8px;margin-top:14px;">' +
-          '<button type="button" class="btn btn-out" onclick="closeModal()">रद्द करें</button>' +
-          '<button type="submit" id="v133AdmGoBtn" class="btn btn-blue">🔓 लॉगिन करें</button>' +
-        '</div>' +
-      '</form>'
-    );
-
-    setTimeout(() => {
-      const inp = $('v133AdmPass');
-      if (inp) inp.focus();
-    }, 60);
-  };
-
-  window.v133TogglePass = function() {
-    const inp = $('v133AdmPass');
-    if (!inp) return;
-    inp.type = inp.type === 'password' ? 'text' : 'password';
-  };
-
-  window.v133SubmitSecretAdmin = async function() {
-    const inp = $('v133AdmPass');
-    const errBox = $('v133AdmErr');
-    const btn = $('v133AdmGoBtn');
-    const pass = inp ? inp.value.trim() : '';
-    if (!pass) return;
-
-    if (errBox) { errBox.classList.add('hidden'); errBox.textContent = ''; }
-    if (btn) { btn.disabled = true; btn.textContent = 'जाँच हो रही है...'; }
-
-    try {
-      const r = await rpc('adminGetDashboard', pass);
-      if (!r || !r.ok) {
-        if (errBox) {
-          errBox.textContent = '❌ ' + ((r && r.error) || 'गलत एडमिन पासवर्ड।');
-          errBox.classList.remove('hidden');
-        } else {
-          alert('❌ ' + ((r && r.error) || 'गलत एडमिन पासवर्ड।'));
-        }
-        if (btn) { btn.disabled = false; btn.textContent = '🔓 लॉगिन करें'; }
-        if (inp) { inp.value = ''; inp.focus(); }
-        return;
-      }
-
-      ADM_PASS = pass;
-      ADM_DATA = r;
-      closeModal();
-      if (typeof setView === 'function') setView('admin');
-      if (typeof renderAdminDashboard === 'function') renderAdminDashboard();
-    } catch (e) {
-      if (errBox) {
-        errBox.textContent = '❌ लॉगिन नहीं हो सका: ' + ((e && e.message) || e);
-        errBox.classList.remove('hidden');
-      }
-      if (btn) { btn.disabled = false; btn.textContent = '🔓 लॉगिन करें'; }
-    }
-  };
-
-  // 3. TRICK 1: 5-Tap Secret Gesture on Header / "परीक्षा सेतु" Title (Mobile PWA & PC)
-  document.addEventListener('click', function(ev) {
-    const t = ev.target;
-    if (!t || !t.closest) return;
-    if (isInsideProtectedArea_(t)) return;
-    if (t.closest('button, a, input, select, textarea, label')) return;
-
-    const triggerZone = t.closest('header, nav, .hdr, .topbar, .navbar, .brand, .logo, .hero h1, .hero h2, h1');
-    if (!triggerZone) return;
-
-    tapCount++;
-    clearTimeout(tapTimer);
-    if (tapCount >= TAP_NEEDED) {
-      tapCount = 0;
-      window.v133OpenSecretAdmin();
-      return;
-    }
-    tapTimer = setTimeout(() => { tapCount = 0; }, TAP_WINDOW_MS);
-  });
-
-  // 4. TRICK 2: Keyboard Shortcut Alt + Shift + A (No conflict with Chrome Ctrl+Shift+A)
-  document.addEventListener('keydown', function(ev) {
-    if (ev.altKey && ev.shiftKey && !ev.ctrlKey && !ev.metaKey && String(ev.key || '').toLowerCase() === 'a') {
-      ev.preventDefault();
-      window.v133OpenSecretAdmin();
-    }
-  });
-
-  // 5. TRICK 3: Secret URL Hash (#ps-admin) with instant clean URL via replaceState
-  function checkSecretHash_() {
-    if (String(window.location.hash || '').toLowerCase() !== SECRET_HASH) return;
-    try {
-      const cleanUrl = window.location.pathname + window.location.search;
-      window.history.replaceState(null, '', cleanUrl);
-    } catch (e) {}
-    setTimeout(() => window.v133OpenSecretAdmin(), 250);
-  }
-  window.addEventListener('hashchange', checkSecretHash_);
-
-  // Keep Admin buttons hidden whenever views re-render
-  const _v133OrigHome = window.renderPublicHome;
-  window.renderPublicHome = function() {
-    if (typeof _v133OrigHome === 'function') _v133OrigHome();
-    hideAdminButtons_();
-  };
-
-  const _v133OrigSetView = window.setView;
-  window.setView = function(mode) {
-    if (typeof _v133OrigSetView === 'function') _v133OrigSetView(mode);
-    hideAdminButtons_();
-  };
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => { hideAdminButtons_(); checkSecretHash_(); });
-  } else {
-    hideAdminButtons_();
-    checkSecretHash_();
-  }
-})();
-// =========================================================================
-// v14.0 ADMIN EDIT BUTTON FOR ALL BHARTIS (PERMANENT + CUSTOM) & SYLLABUS EDITOR
-// + CURRENT AFFAIRS (समसामयिकी घटना चक्र) FOLDER & 10-Q MINI / 8-Q FULL MOCK SUPPORT
-// Paste at the VERY BOTTOM of app.js -> Commit changes (No index.html edit needed)
+// PARIKSHA SETU v16.0 — COMPLETE ERROR-FREE FRONTEND + APP UI (app.js)
+// Delete ALL old patches (v12.1 to half v16.0) at bottom of app.js
+// and paste THIS COMPLETE BLOCK from top to bottom -> Commit changes.
 // =========================================================================
 
 (function() {
   const escJs = s => esc(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const SECRET_HASH = '#ps-admin';
+  let tapCount = 0, tapTimer = null, psDeferredPrompt = null;
+  let psIsInstalled = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  let psSlideIdx = 0, psSlideTimer = null, psAppTab = 'home';
 
-  // 1. Inject "✏️ एडिट करें" button on EVERY Bharti/Post card & table row in Admin Panel
-  function injectAdminEditButtons_() {
-    const admRoot = $('adminPortalView') || $('adminView') || $('adminDashboard') || document.body;
-    if (!admRoot) return;
+  // 1. Register PWA Service Worker & Set Browser Tab Favicon to Pariksha Setu Logo
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+  }
+  (function setFavicon_() {
+    let lnk = document.querySelector('link[rel~="icon"]');
+    if (!lnk) { lnk = document.createElement('link'); lnk.rel = 'icon'; document.head.appendChild(lnk); }
+    lnk.href = './icon-192.png';
+  })();
 
-    // A) Inject Edit button next to every Bharti/Post selector in Syllabus / AI tabs
-    ['adm_doc_p', 'adm_ai_p'].forEach(selId => {
-      const pSel = $(selId);
-      const bSel = $(selId.replace('_p', '_b'));
-      if (!pSel || !bSel) return;
-      const btnId = 'v14_btn_' + selId;
-      let btn = $(btnId);
-      if (!btn) {
-        btn = document.createElement('button');
-        btn.id = btnId;
-        btn.type = 'button';
-        btn.className = 'btn btn-amber btn-sm';
-        btn.style.marginLeft = '6px';
-        btn.textContent = '✏️ भर्ती / सिलेबस एडिट';
-        btn.onclick = () => window.v14OpenEditBharti(bSel.value, pSel.value);
-        pSel.parentNode.insertBefore(btn, pSel.nextSibling);
+  // 2. Master CSS (App Interface + Logo + Safe SVG Figures + Hidden Admin)
+  function injectV16Css_() {
+    if ($('v16MasterCss')) return;
+    const st = document.createElement('style');
+    st.id = 'v16MasterCss';
+    st.textContent =
+      '.ps16-hidden{display:none !important;visibility:hidden !important;}' +
+      '.ps16-logo-img{width:34px;height:34px;border-radius:9px;object-fit:cover;vertical-align:middle;border:1.5px solid rgba(255,255,255,.45);box-shadow:0 2px 6px rgba(0,0,0,.18);background:#1e3a8a;}' +
+      '#ps16AppBar{position:sticky;top:0;z-index:920;background:linear-gradient(135deg,#1565c0,#1d4ed8);color:#fff;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 2px 10px rgba(21,101,192,.28);}' +
+      '.ps16-bar-l,.ps16-bar-r{display:flex;align-items:center;gap:10px;}' +
+      '.ps16-iconbtn{background:rgba(255,255,255,.14);border:none;color:#fff;width:36px;height:36px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:18px;}' +
+      '.ps16-iconbtn:active{transform:scale(.95);}' +
+      '.ps16-exam-pill{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:999px;padding:6px 12px;font-size:13.5px;font-weight:700;cursor:pointer;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
+      '#ps16AppHome{max-width:680px;margin:0 auto;padding:12px 12px 96px;background:#f4f7fb;}' +
+      '.ps16-banner{position:relative;border-radius:16px;overflow:hidden;color:#fff;padding:18px 16px;min-height:142px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 8px 22px rgba(21,101,192,.22);}' +
+      '.ps16-b-tag{display:inline-block;background:#facc15;color:#111827;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;width:fit-content;}' +
+      '.ps16-b-title{font-size:19px;font-weight:800;line-height:1.25;margin:6px 0 4px;}' +
+      '.ps16-b-sub{font-size:12.5px;opacity:.92;line-height:1.4;}' +
+      '.ps16-b-cta{margin-top:10px;background:#facc15;color:#111827;border:none;font-weight:800;font-size:12.5px;padding:7px 14px;border-radius:999px;width:fit-content;cursor:pointer;}' +
+      '.ps16-dots{display:flex;justify-content:center;gap:6px;margin:10px 0 14px;}' +
+      '.ps16-dot{width:7px;height:7px;border-radius:999px;background:#cbd5e1;transition:all .2s;}' +
+      '.ps16-dot.act{width:20px;background:#f59e0b;}' +
+      '.ps16-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;}' +
+      '.ps16-tile{background:#fff;border:1px solid #e8eef6;border-radius:16px;padding:15px 8px 13px;text-align:center;box-shadow:0 4px 12px rgba(15,23,42,.06);cursor:pointer;transition:transform .12s ease;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:112px;}' +
+      '.ps16-tile:active{transform:scale(.96);}' +
+      '.ps16-tile-ic{width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:24px;margin-bottom:9px;}' +
+      '.ps16-tile-lbl{font-size:12.5px;font-weight:700;color:#1e293b;line-height:1.25;}' +
+      '.ps16-tile-sub{font-size:10.5px;color:#64748b;margin-top:2px;}' +
+      '#ps16PillNav{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);width:min(440px,calc(100% - 28px));background:rgba(255,255,255,.97);backdrop-filter:blur(10px);border:1px solid #e2e8f0;border-radius:999px;padding:7px 10px;display:flex;align-items:center;justify-content:space-around;box-shadow:0 10px 30px rgba(15,23,42,.18);z-index:930;}' +
+      '.ps16-pnav-btn{border:none;background:transparent;color:#334155;padding:8px 18px;border-radius:999px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:700;transition:background .15s;}' +
+      '.ps16-pnav-btn.act{background:#e2e8f0;color:#0f172a;}' +
+      '.ps16-pnav-ic{font-size:20px;line-height:1;}' +
+      '#ps16DrawerBg{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:960;display:none;}' +
+      '#ps16Drawer{position:fixed;top:0;left:0;bottom:0;width:min(285px,82vw);background:#fff;z-index:961;transform:translateX(-105%);transition:transform .22s ease;display:flex;flex-direction:column;box-shadow:8px 0 28px rgba(0,0,0,.22);}' +
+      '#ps16Drawer.open{transform:translateX(0);}' +
+      '.ps16-dr-hdr{background:linear-gradient(135deg,#1565c0,#1e3a8a);color:#fff;padding:18px 16px;display:flex;align-items:center;gap:12px;}' +
+      '.ps16-dr-item{border:none;background:transparent;text-align:left;padding:13px 18px;font-size:14px;font-weight:600;color:#1e293b;display:flex;align-items:center;gap:12px;cursor:pointer;border-bottom:1px solid #f1f5f9;}' +
+      '.ps16-dr-item:hover{background:#f8fafc;}' +
+      '.ps13-fig-wrap{margin:10px 0;padding:10px;background:#fff;border:1.5px solid #cbd5e1;border-radius:10px;text-align:center;overflow:hidden;}' +
+      '.ps13-fig-img{display:block;margin:0 auto;max-width:100%;max-height:240px;height:auto;object-fit:contain;background:#fff;}' +
+      '.ps13-opt-grid{display:grid;grid-template-columns:repeat(2,minmax(130px,1fr));gap:8px;margin:8px 0;}' +
+      '@media(max-width:540px){.ps13-opt-grid{grid-template-columns:1fr;}}' +
+      '.ps13-opt-fig{display:block;margin-top:6px;max-width:100%;max-height:110px;height:auto;border:1px solid #e2e8f0;border-radius:6px;background:#fff;padding:4px;}' +
+      'body.ps16-app-padded{padding-bottom:88px !important;}';
+    document.head.appendChild(st);
+  }
+
+  // 3. Hide Admin Login Everywhere + Deduplicate Student Login + Set Logo
+  function isProtected_(el) {
+    return !!(el && el.closest && el.closest('#adminPortalView, #adminView, #adminDashboard, #modalBox, #modalBg, [id^="atab-"]'));
+  }
+
+  function applyBrandingAndGuards_() {
+    injectV16Css_();
+
+    // A) Set Pariksha Setu Logo (./icon-192.png) on site header
+    document.querySelectorAll('header, nav, .hdr, .topbar, .navbar').forEach(hdr => {
+      if (hdr.id === 'ps16AppBar' || hdr.dataset.v16Logo) return;
+      const oldImg = hdr.querySelector('img');
+      if (oldImg) {
+        if (!oldImg.src.includes('icon-192.png')) oldImg.src = './icon-192.png';
+        oldImg.classList.add('ps16-logo-img');
+        hdr.dataset.v16Logo = '1';
+      } else {
+        const titleEl = hdr.querySelector('h1, h2, .brand, .logo, .title');
+        if (titleEl && !titleEl.querySelector('.ps16-logo-img')) {
+          const img = document.createElement('img');
+          img.src = './icon-192.png'; img.alt = 'परीक्षा सेतु'; img.className = 'ps16-logo-img'; img.style.marginRight = '8px';
+          img.onerror = function() { this.style.display = 'none'; };
+          titleEl.insertBefore(img, titleEl.firstChild);
+          hdr.dataset.v16Logo = '1';
+        }
       }
     });
 
-    // B) Inject Edit button on every row of Syllabus / Bharti list table (for both Permanent & Custom Bhartis)
-    admRoot.querySelectorAll('tr').forEach(tr => {
-      if (tr.dataset.v14RowDone) return;
-      const actBtn = tr.querySelector('button[onclick*="admDelBp"], button[onclick*="admDelCustom"], button[onclick*="adminDeleteBlueprint"], button[onclick*="adminDeleteCustomBhartiOrPost"]');
-      if (!actBtn) return;
-      const oc = actBtn.getAttribute('onclick') || '';
-      const m = oc.match(/\(\s*'([^']+)'\s*,\s*'([^']*)'/);
-      if (!m) return;
-      tr.dataset.v14RowDone = '1';
-
-      const bKey = m[1], pName = m[2];
-      const edBtn = document.createElement('button');
-      edBtn.type = 'button';
-      edBtn.className = 'btn btn-blue btn-sm';
-      edBtn.style.marginRight = '5px';
-      edBtn.textContent = '✏️ एडिट';
-      edBtn.onclick = () => window.v14OpenEditBharti(bKey, pName);
-      actBtn.parentNode.insertBefore(edBtn, actBtn);
+    // B) Hide EVERY visible Admin Login button/tab/box across Main Site, Student Portal, Android & Windows App
+    document.querySelectorAll('button, a, [role="button"], .tab, .nav-btn').forEach(el => {
+      if (isProtected_(el)) return;
+      const oc = String(el.getAttribute('onclick') || '').toLowerCase();
+      const id = String(el.id || '').toLowerCase();
+      const txt = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+      const isAdm =
+        /(openadmin|showadmin|adminlogin|admlogin|setview\s*\(\s*['"]admin|switch.*['"]admin|openmodal\s*\(\s*['"]admin)/i.test(oc) ||
+        /^(btn_?adm|adm_?login|admin_?login|nav_?adm|tab_?adm|open_?adm)/i.test(id) ||
+        /^([^\w\u0900-\u097F]*)(एडमिन(\s*(लॉगिन|पैनल|प्रवेश))?|admin(\s*(login|panel))?)$/i.test(txt);
+      if (isAdm) { el.classList.add('ps16-hidden'); el.setAttribute('aria-hidden', 'true'); el.setAttribute('tabindex', '-1'); }
     });
+    ['adminLoginCard', 'adminLoginView', 'admLoginBox', 'loginTabAdmin'].forEach(cid => {
+      const box = $(cid);
+      if (box && !isProtected_(box)) box.classList.add('ps16-hidden');
+    });
+
+    // C) Fix duplicate Login button on Main Site (keep ONLY ONE clean Login button)
+    const loginBtns = [];
+    document.querySelectorAll('button, a').forEach(el => {
+      if (isProtected_(el) || el.closest('#ps16AppBar, #ps16AppHome, #ps16Drawer, #ps16PillNav')) return;
+      if (el.classList.contains('ps16-hidden') || el.offsetParent === null) return;
+      const txt = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+      const oc = String(el.getAttribute('onclick') || '').toLowerCase();
+      const isStuLogin =
+        /^(.*)?(छात्र\s*लॉगिन|स्टूडेंट\s*लॉगिन|लॉगिन\s*करें|student\s*login|login)$/i.test(txt) &&
+        !/(रजिस्टर|register|साइन\s*अप|signup|पासवर्ड|forgot)/i.test(txt) &&
+        !/(submit|doLogin|studentLoginSubmit)/i.test(oc);
+      if (isStuLogin) loginBtns.push(el);
+    });
+    for (let i = 1; i < loginBtns.length; i++) loginBtns[i].classList.add('ps16-hidden');
   }
 
-  // 2. Open Full Edit Modal (Bharti Name, Post Name, Syllabus Summary, Subjects & Current Affairs Toggle)
-  window.v14OpenEditBharti = async function(bKey, pName) {
-    if (!bKey) return alert('❌ कृपया पहले भर्ती चुनें।');
-    showLoader(true, 'भर्ती और सिलेबस विवरण लोड हो रहा है...');
-    try {
-      const r = await rpc('adminGetBhartiEditDetails', ADM_PASS, bKey, pName || '');
-      showLoader(false);
-      if (!r || !r.ok) return alert('❌ ' + ((r && r.error) || 'विवरण लोड नहीं हो सका।'));
-
-      const subs = Array.isArray(r.subjects) ? r.subjects : [];
-      const hasCA = subs.some(s => String(s.key || '').toLowerCase() === 'current_affairs' || /(समसामयिक|समसामियिक|घटना\s*चक्र|current\s*affairs)/i.test(String(s.name || '')));
-
-      const subRowsHtml = subs.map((s, idx) => v14BuildSubRowHtml_(s, idx)).join('');
-
-      openModal(
-        '<div class="between mb">' +
-          '<h3 style="color:var(--navy);">✏️ भर्ती व सिलेबस एडिट करें (' + esc(r.bhartiKey) + ')</h3>' +
-          '<button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button>' +
+  // 4. Secret Admin Login (5-Tap Logo/Header | Alt+Shift+A | #ps-admin)
+  window.v133OpenSecretAdmin = function() {
+    const admView = $('adminPortalView') || $('adminView') || $('adminDashboard');
+    if (admView && !admView.classList.contains('hidden') && admView.offsetParent !== null) return;
+    openModal(
+      '<div class="between mb"><h3 style="color:var(--navy);">🔐 एडमिन सुरक्षित प्रवेश</h3><button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button></div>' +
+      '<div id="v16AdmErr" class="alert a-err hidden" style="margin-bottom:10px;"></div>' +
+      '<form onsubmit="event.preventDefault();v16SubmitAdmin();">' +
+        '<label for="v16AdmPass">एडमिन पासवर्ड दर्ज करें</label>' +
+        '<div class="flex" style="gap:6px;margin-top:4px;">' +
+          '<input id="v16AdmPass" type="password" autocomplete="current-password" placeholder="एडमिन पासवर्ड..." required style="flex:1;">' +
+          '<button type="button" class="btn btn-out btn-sm" onclick="var i=$(\'v16AdmPass\');if(i)i.type=i.type===\'password\'?\'text\':\'password\';">👁️</button>' +
         '</div>' +
-        '<div style="max-height:76vh;overflow-y:auto;padding-right:4px;">' +
-          '<div class="grid2" style="gap:10px;margin-bottom:10px;">' +
-            '<div>' +
-              '<label style="font-weight:700;font-size:12px;">भर्ती का नाम (Bharti Name)</label>' +
-              '<input id="v14_ed_blabel" type="text" value="' + esc(r.bhartiLabel) + '" placeholder="जैसे: UP Police / Railway ALP">' +
-            '</div>' +
-            '<div>' +
-              '<label style="font-weight:700;font-size:12px;">पोस्ट / पद का नाम (Post Name)</label>' +
-              '<input id="v14_ed_post" type="text" value="' + esc(r.postFolder) + '" placeholder="जैसे: Constable / Technician">' +
-            '</div>' +
-          '</div>' +
-          '<div style="margin-bottom:10px;">' +
-            '<label style="font-weight:700;font-size:12px;">सिलेबस व परीक्षा स्तर विवरण (Syllabus Summary — समसामयिकी घटना चक्र लिखने पर फ़ोल्डर स्वतः जुड़ेगा)</label>' +
-            '<textarea id="v14_ed_lvl" rows="3" style="width:100%;font-size:13px;" placeholder="सिलेबस के मुख्य बिंदु लिखें...">' + esc(r.levelSummary) + '</textarea>' +
-          '</div>' +
-          '<div style="margin-bottom:10px;">' +
-            '<label style="font-weight:700;font-size:12px;">सैंपल पेपर पैटर्न सारांश (Sample Paper Summary)</label>' +
-            '<textarea id="v14_ed_smp" rows="2" style="width:100%;font-size:13px;" placeholder="सैंपल पेपर का पैटर्न...">' + esc(r.sampleSummary) + '</textarea>' +
-          '</div>' +
-          '<div class="between" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 10px;margin-bottom:10px;">' +
-            '<div>' +
-              '<b style="font-size:13px;color:#1e3a8a;">📰 समसामयिकी / घटना चक्र (Current Affairs) फ़ोल्डर</b>' +
-              '<div style="font-size:11.5px;color:#475569;">मिनी मॉक में 10 प्रश्न और फुल मॉक में 8 प्रश्न (7–10) स्वतः जुड़ेंगे</div>' +
-            '</div>' +
-            '<button type="button" class="btn btn-blue btn-sm" onclick="v14AddCurrentAffairsRow()">' + (hasCA ? '✅ जुड़ा हुआ है' : '➕ घटना चक्र जोड़ें') + '</button>' +
-          '</div>' +
-          '<div class="between mb">' +
-            '<b style="font-size:13px;color:var(--navy);">📚 विषय सूची (Subjects, Mini Qs, Full Qs & Topics)</b>' +
-            '<button type="button" class="btn btn-green btn-sm" onclick="v14AddSubjectRow()">➕ नया विषय जोड़ें</button>' +
-          '</div>' +
-          '<div id="v14_sub_list">' + (subRowsHtml || '<div class="alert a-info">अभी इस पोस्ट का सिलेबस अपलोड नहीं है। ऊपर "➕ नया विषय जोड़ें" से विषय जोड़ सकते हैं।</div>') + '</div>' +
-        '</div>' +
-        '<div class="flex" style="justify-content:flex-end;gap:8px;margin-top:12px;border-top:1px solid #e2e8f0;padding-top:10px;">' +
+        '<div class="flex" style="justify-content:flex-end;gap:8px;margin-top:14px;">' +
           '<button type="button" class="btn btn-out" onclick="closeModal()">रद्द करें</button>' +
-          '<button type="button" id="v14_save_btn" class="btn btn-green" onclick="v14SaveEditedBharti(\'' + escJs(r.bhartiKey) + '\',\'' + escJs(r.postFolder) + '\')">💾 सभी बदलाव सेव करें</button>' +
-        '</div>'
-      );
+          '<button type="submit" id="v16AdmGoBtn" class="btn btn-blue">🔓 लॉगिन करें</button>' +
+        '</div>' +
+      '</form>'
+    );
+    setTimeout(() => { const inp = $('v16AdmPass'); if (inp) inp.focus(); }, 60);
+  };
+
+  window.v16SubmitAdmin = async function() {
+    const inp = $('v16AdmPass'), errBox = $('v16AdmErr'), btn = $('v16AdmGoBtn');
+    const pass = inp ? inp.value.trim() : '';
+    if (!pass) return;
+    if (errBox) errBox.classList.add('hidden');
+    if (btn) { btn.disabled = true; btn.textContent = 'जाँच हो रही है...'; }
+    try {
+      const r = await rpc('adminGetDashboard', pass);
+      if (!r || !r.ok) {
+        if (errBox) { errBox.textContent = '❌ ' + ((r && r.error) || 'गलत एडमिन पासवर्ड।'); errBox.classList.remove('hidden'); }
+        if (btn) { btn.disabled = false; btn.textContent = '🔓 लॉगिन करें'; }
+        if (inp) { inp.value = ''; inp.focus(); }
+        return;
+      }
+      ADM_PASS = pass; ADM_DATA = r; closeModal();
+      if (typeof setView === 'function') setView('admin');
+      if (typeof renderAdminDashboard === 'function') renderAdminDashboard();
+      syncAppUi_();
     } catch (e) {
-      showLoader(false);
-      alert('❌ त्रुटि: ' + (e.message || e));
+      if (errBox) { errBox.textContent = '❌ ' + ((e && e.message) || e); errBox.classList.remove('hidden'); }
+      if (btn) { btn.disabled = false; btn.textContent = '🔓 लॉगिन करें'; }
     }
   };
 
-  function v14BuildSubRowHtml_(s, idx) {
-    const nm = s && s.name ? s.name : '';
-    const ky = s && s.key ? s.key : '';
-    const mc = s && s.miniCount ? s.miniCount : 20;
-    const fc = s && s.fullCount ? s.fullCount : 25;
-    const tp = s && s.topics ? s.topics : '';
-    return '<div class="v14-sub-item" data-key="' + esc(ky) + '" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:8px;margin-bottom:8px;">' +
-      '<div style="display:grid;grid-template-columns:2fr 72px 72px auto;gap:6px;align-items:center;">' +
-        '<input type="text" class="v14-s-name" value="' + esc(nm) + '" placeholder="विषय का नाम">' +
-        '<input type="number" class="v14-s-mini" value="' + esc(String(mc)) + '" min="5" max="100" title="मिनी मॉक प्रश्न">' +
-        '<input type="number" class="v14-s-full" value="' + esc(String(fc)) + '" min="5" max="150" title="फुल मॉक प्रश्न">' +
-        '<button type="button" class="btn btn-red btn-sm" onclick="this.closest(\'.v14-sub-item\').remove()" title="विषय हटाएँ">🗑️</button>' +
+  document.addEventListener('click', ev => {
+    const t = ev.target;
+    if (!t || !t.closest || isProtected_(t)) return;
+    if (t.closest('button, a, input, select, textarea, label') && !t.closest('#ps16TapZone')) return;
+    if (!t.closest('#ps16TapZone, header, nav, .hdr, .topbar, .navbar, .brand, .logo, h1')) return;
+    tapCount++; clearTimeout(tapTimer);
+    if (tapCount >= 5) { tapCount = 0; window.v133OpenSecretAdmin(); return; }
+    tapTimer = setTimeout(() => { tapCount = 0; }, 3000);
+  });
+
+  document.addEventListener('keydown', ev => {
+    if (ev.altKey && ev.shiftKey && !ev.ctrlKey && !ev.metaKey && String(ev.key || '').toLowerCase() === 'a') {
+      ev.preventDefault(); window.v133OpenSecretAdmin();
+    }
+  });
+
+  function checkSecretHash_() {
+    if (String(window.location.hash || '').toLowerCase() !== SECRET_HASH) return;
+    try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
+    setTimeout(() => window.v133OpenSecretAdmin(), 250);
+  }
+  window.addEventListener('hashchange', checkSecretHash_);
+
+  // 5. App Interface (Blue App Bar + Banner Slider + 3x3 Icon Grid + Floating Pill Nav)
+  const isExamOrAdmin_ = () => ['adminPortalView', 'adminView', 'adminDashboard', 'dailyHallCard', 'cbtHallCard'].some(id => {
+    const el = $(id); return !!(el && !el.classList.contains('hidden') && el.offsetParent !== null);
+  });
+  const isStuIn_ = () => !!(typeof STU !== 'undefined' && STU && (STU.email || STU.id || STU.name));
+  const curPostLbl_ = () => (isStuIn_() && STU.postFolder) ? STU.postFolder : 'All Exams';
+
+  function openStuAuth_() {
+    if (typeof openLoginModal === 'function') return openLoginModal();
+    if (typeof showStudentLogin === 'function') return showStudentLogin();
+    const btn = Array.from(document.querySelectorAll('button, a')).find(el =>
+      !el.closest('#ps16AppBar, #ps16AppHome, #ps16Drawer, #ps16PillNav') &&
+      /छात्र\s*लॉगिन|स्टूडेंट\s*लॉगिन|लॉगिन|student\s*login|login/i.test(el.textContent || '') &&
+      !/एडमिन|admin|रजिस्टर|register/i.test(el.textContent || '')
+    );
+    if (btn) btn.click();
+    else if (typeof setView === 'function') setView('student');
+  }
+
+  function jumpSection_(kw) {
+    if (!isStuIn_()) { openStuAuth_(); return; }
+    psAppTab = 'tests'; syncAppUi_();
+    const re = new RegExp(kw, 'i');
+    const el = Array.from(document.querySelectorAll('button, .tab, h2, h3, .card')).find(n =>
+      !n.closest('#ps16AppBar, #ps16AppHome, #ps16Drawer, #ps16PillNav') && n.offsetParent !== null && re.test(n.textContent || '')
+    );
+    if (el) {
+      if (el.tagName === 'BUTTON' || el.classList.contains('tab')) el.click();
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  window.ps16DrawerToggle = function(show) {
+    const bg = $('ps16DrawerBg'), dr = $('ps16Drawer');
+    if (!bg || !dr) return;
+    if (show) { bg.style.display = 'block'; setTimeout(() => dr.classList.add('open'), 10); }
+    else { dr.classList.remove('open'); setTimeout(() => { bg.style.display = 'none'; }, 220); }
+  };
+
+  window.ps16SwitchNav = function(tab) {
+    psAppTab = tab; syncAppUi_();
+    if (tab === 'home') window.scrollTo({ top: 0, behavior: 'smooth' });
+    else if (tab === 'tests') jumpSection_('मिनी मॉक|दैनिक|फुल मॉक|CBT|विषय');
+    else if (tab === 'results') jumpSection_('परिणाम|रिजल्ट|आंसर की|रैंक|Result|Answer Key');
+    else if (tab === 'profile') {
+      if (!isStuIn_()) { openStuAuth_(); return; }
+      openModal(
+        '<div class="between mb"><h3 style="color:var(--navy);">👤 छात्र प्रोफ़ाइल</h3><button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button></div>' +
+        '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:12px;">' +
+          '<div style="font-size:16px;font-weight:800;color:#0f172a;">' + esc(STU.name || 'छात्र') + '</div>' +
+          '<div style="font-size:13px;color:#475569;margin-top:3px;">📧 ' + esc(STU.email || '') + '</div>' +
+          '<div style="font-size:13px;color:#1e3a8a;font-weight:700;margin-top:6px;">🎯 परीक्षा: ' + esc(STU.bharti || '') + ' — ' + esc(STU.postFolder || '') + '</div>' +
+        '</div>' +
+        '<div class="flex" style="gap:8px;justify-content:flex-end;">' +
+          '<button type="button" class="btn btn-blue btn-sm" onclick="closeModal();ps16TileClick(\'switch\')">🔄 परीक्षा बदलें</button>' +
+          (typeof studentLogout === 'function' ? '<button type="button" class="btn btn-red btn-sm" onclick="closeModal();studentLogout()">🚪 लॉगआउट</button>' : '') +
+        '</div>'
+      );
+    }
+  };
+
+  window.ps16TileClick = function(act) {
+    if (act === 'install') return window.v132InstallPwa();
+    if (!isStuIn_()) return openStuAuth_();
+    if (act === 'daily') return jumpSection_('दैनिक मिनी मॉक|मिनी मॉक|Daily');
+    if (act === 'full') return jumpSection_('रविवार फुल|फुल मॉक|Full Mock|CBT');
+    if (act === 'ca') {
+      if (typeof startDailyMini === 'function') { psAppTab = 'tests'; syncAppUi_(); return startDailyMini('current_affairs'); }
+      return jumpSection_('समसामयिकी|घटना चक्र|Current Affairs');
+    }
+    if (act === 'folders') return jumpSection_('विषय|फ़ोल्डर|Subject');
+    if (act === 'archive') return jumpSection_('पुराने टेस्ट|सेव्ड|Archive|Saved');
+    if (act === 'results') return window.ps16SwitchNav('results');
+    if (act === 'syllabus') return jumpSection_('सिलेबस|पैटर्न|Syllabus');
+    if (act === 'switch') return jumpSection_('भर्ती बदलें|पोस्ट बदलें|Switch');
+  };
+
+  function buildAppShell_() {
+    injectV16Css_();
+    if (!$('ps16AppBar')) {
+      const bar = document.createElement('div'); bar.id = 'ps16AppBar';
+      bar.innerHTML =
+        '<div class="ps16-bar-l">' +
+          '<button type="button" class="ps16-iconbtn" onclick="ps16DrawerToggle(true)" aria-label="Menu">☰</button>' +
+          '<div id="ps16TapZone" style="display:flex;align-items:center;gap:8px;cursor:pointer;">' +
+            '<img src="./icon-192.png" alt="परीक्षा सेतु" class="ps16-logo-img" onerror="this.style.display=\'none\'">' +
+            '<button type="button" id="ps16ExamPill" class="ps16-exam-pill" onclick="ps16TileClick(\'switch\')">All Exams ⌄</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ps16-bar-r">' +
+          '<button type="button" class="ps16-iconbtn" onclick="ps16TileClick(\'ca\')" title="समसामयिकी घटना चक्र">🔔</button>' +
+          '<button type="button" class="ps16-iconbtn" onclick="ps16TileClick(\'archive\')" title="सेव्ड टेस्ट">📁</button>' +
+          '<button type="button" class="ps16-iconbtn" onclick="ps16TileClick(\'folders\')" title="विषय खोजें">🔍</button>' +
+        '</div>';
+      document.body.insertBefore(bar, document.body.firstChild);
+    }
+    if (!$('ps16AppHome')) {
+      const home = document.createElement('div'); home.id = 'ps16AppHome';
+      const bar = $('ps16AppBar'); bar.parentNode.insertBefore(home, bar.nextSibling);
+    }
+    if (!$('ps16PillNav')) {
+      const nav = document.createElement('div'); nav.id = 'ps16PillNav';
+      nav.innerHTML =
+        '<button type="button" class="ps16-pnav-btn act" data-tab="home" onclick="ps16SwitchNav(\'home\')"><span class="ps16-pnav-ic">🏠</span><span>होम</span></button>' +
+        '<button type="button" class="ps16-pnav-btn" data-tab="tests" onclick="ps16SwitchNav(\'tests\')"><span class="ps16-pnav-ic">📚</span><span>टेस्ट्स</span></button>' +
+        '<button type="button" class="ps16-pnav-btn" data-tab="results" onclick="ps16SwitchNav(\'results\')"><span class="ps16-pnav-ic">📄</span><span>परिणाम</span></button>' +
+        '<button type="button" class="ps16-pnav-btn" data-tab="profile" onclick="ps16SwitchNav(\'profile\')"><span class="ps16-pnav-ic">👤</span><span>प्रोफ़ाइल</span></button>';
+      document.body.appendChild(nav);
+    }
+    if (!$('ps16DrawerBg')) {
+      const bg = document.createElement('div'); bg.id = 'ps16DrawerBg'; bg.onclick = () => window.ps16DrawerToggle(false);
+      document.body.appendChild(bg);
+      const dr = document.createElement('div'); dr.id = 'ps16Drawer';
+      dr.innerHTML =
+        '<div class="ps16-dr-hdr">' +
+          '<img src="./icon-192.png" alt="परीक्षा सेतु" class="ps16-logo-img" style="width:44px;height:44px;" onerror="this.style.display=\'none\'">' +
+          '<div><div style="font-weight:800;font-size:16px;">परीक्षा सेतु</div><div id="ps16DrSub" style="font-size:12px;opacity:.9;">ऑनलाइन मॉक टेस्ट पोर्टल</div></div>' +
+        '</div>' +
+        '<button type="button" class="ps16-dr-item" onclick="ps16DrawerToggle(false);ps16SwitchNav(\'home\')">🏠 होम डैशबोर्ड</button>' +
+        '<button type="button" class="ps16-dr-item" onclick="ps16DrawerToggle(false);ps16TileClick(\'daily\')">⏱️ दैनिक मिनी मॉक</button>' +
+        '<button type="button" class="ps16-dr-item" onclick="ps16DrawerToggle(false);ps16TileClick(\'full\')">📝 साप्ताहिक फुल CBT टेस्ट</button>' +
+        '<button type="button" class="ps16-dr-item" onclick="ps16DrawerToggle(false);ps16TileClick(\'ca\')">📰 समसामयिकी घटना चक्र</button>' +
+        '<button type="button" class="ps16-dr-item" onclick="ps16DrawerToggle(false);ps16TileClick(\'results\')">📊 मेरे परिणाम व रैंक</button>' +
+        '<button type="button" class="ps16-dr-item" id="ps16DrInstall" onclick="ps16DrawerToggle(false);v132InstallPwa()">📲 फ्री ऐप इंस्टॉल करें</button>';
+      document.body.appendChild(dr);
+    }
+  }
+
+  function renderAppHomeGrid_() {
+    const home = $('ps16AppHome'); if (!home) return;
+    const slides = [
+      { bg: 'linear-gradient(135deg,#0f172a,#1e3a8a,#1d4ed8)', tag: '100% निःशुल्क पोर्टल', title: 'परीक्षा सेतु — डेली मिनी व फुल CBT मॉक', sub: 'द्विभाषी (हिंदी + English), आकृति-आधारित प्रश्न व तुरंत रैंक विश्लेषण।', cta: isStuIn_() ? 'टेस्ट शुरू करें →' : 'छात्र लॉगिन / रजिस्टर →', act: 'daily' },
+      { bg: 'linear-gradient(135deg,#064e3b,#047857,#059669)', tag: 'नई सुविधा • 10 प्रश्न रोज़', title: 'समसामयिकी / घटना चक्र (Current Affairs)', sub: 'हर भर्ती के सिलेबस अनुसार ताज़ा राष्ट्रीय व अंतरराष्ट्रीय घटना चक्र।', cta: 'घटना चक्र टेस्ट दें →', act: 'ca' },
+      { bg: 'linear-gradient(135deg,#7c2d12,#c2410c,#ea580c)', tag: 'हर रविवार • फुल पैटर्न', title: 'रविवार साप्ताहिक फुल CBT मॉक टेस्ट', sub: 'असली परीक्षा जैसा टाइमर, सेक्शन स्विच व विस्तृत हल।', cta: 'फुल टेस्ट देखें →', act: 'full' }
+    ];
+    const sl = slides[psSlideIdx % slides.length];
+    const tiles = [
+      { ic: '⏱️', bg: '#eff6ff', lbl: 'Daily Mini Mock', sub: 'दैनिक विषय टेस्ट', act: 'daily' },
+      { ic: '📅', bg: '#ecfdf5', lbl: 'Free Weekly Test', sub: 'रविवार फुल CBT', act: 'full' },
+      { ic: '📰', bg: '#fef3c7', lbl: 'Current Affairs', sub: 'घटना चक्र (10Q)', act: 'ca' },
+      { ic: '📂', bg: '#f3e8ff', lbl: 'Subject Folders', sub: 'विषयवार फ़ोल्डर', act: 'folders' },
+      { ic: '🗂️', bg: '#e0f2fe', lbl: 'Saved Archive', sub: 'पुराने मॉक टेस्ट', act: 'archive' },
+      { ic: '📊', bg: '#dcfce7', lbl: 'Results & Rank', sub: 'स्कोर व आंसर की', act: 'results' },
+      { ic: '📋', bg: '#ffedd5', lbl: 'Syllabus & Info', sub: 'परीक्षा पैटर्न', act: 'syllabus' },
+      { ic: '🔄', bg: '#e0e7ff', lbl: 'Switch Exam', sub: 'भर्ती / पोस्ट बदलें', act: 'switch' },
+      { ic: psIsInstalled ? '👤' : '📲', bg: '#fce7f3', lbl: psIsInstalled ? 'My Profile' : 'Install Free App', sub: psIsInstalled ? 'छात्र प्रोफ़ाइल' : '1-क्लिक मोबाइल ऐप', act: psIsInstalled ? 'profile' : 'install' }
+    ];
+
+    home.innerHTML =
+      '<div class="ps16-banner" style="background:' + sl.bg + ';">' +
+        '<span class="ps16-b-tag">' + sl.tag + '</span>' +
+        '<div class="ps16-b-title">' + sl.title + '</div>' +
+        '<div class="ps16-b-sub">' + sl.sub + '</div>' +
+        '<button type="button" class="ps16-b-cta" onclick="ps16TileClick(\'' + sl.act + '\')">' + sl.cta + '</button>' +
       '</div>' +
-      '<input type="text" class="v14-s-topics" value="' + esc(tp) + '" placeholder="इस विषय के मुख्य टॉपिक..." style="margin-top:5px;font-size:12px;">' +
+      '<div class="ps16-dots">' + slides.map((_, idx) => '<span class="ps16-dot ' + (idx === (psSlideIdx % slides.length) ? 'act' : '') + '"></span>').join('') + '</div>' +
+      '<div class="ps16-grid">' +
+        tiles.map(t => '<div class="ps16-tile" onclick="' + (t.act === 'profile' ? 'ps16SwitchNav(\'profile\')' : 'ps16TileClick(\'' + t.act + '\')') + '"><div class="ps16-tile-ic" style="background:' + t.bg + ';">' + t.ic + '</div><div class="ps16-tile-lbl">' + t.lbl + '</div><div class="ps16-tile-sub">' + t.sub + '</div></div>').join('') +
+      '</div>';
+
+    const pill = $('ps16ExamPill'); if (pill) pill.textContent = curPostLbl_() + ' ⌄';
+    const drSub = $('ps16DrSub'); if (drSub) drSub.textContent = isStuIn_() ? (STU.name + ' • ' + curPostLbl_()) : 'छात्र लॉगिन खुला है';
+    const drInst = $('ps16DrInstall'); if (drInst) drInst.style.display = psIsInstalled ? 'none' : '';
+  }
+
+  function syncAppUi_() {
+    buildAppShell_(); applyBrandingAndGuards_();
+    const busy = isExamOrAdmin_(), bar = $('ps16AppBar'), home = $('ps16AppHome'), nav = $('ps16PillNav');
+    if (busy) {
+      if (bar) bar.style.display = 'none';
+      if (home) home.style.display = 'none';
+      if (nav) nav.style.display = 'none';
+      document.body.classList.remove('ps16-app-padded');
+      return;
+    }
+    if (bar) bar.style.display = 'flex';
+    if (nav) nav.style.display = 'flex';
+    document.body.classList.add('ps16-app-padded');
+    if (home) { home.style.display = psAppTab === 'home' ? 'block' : 'none'; if (psAppTab === 'home') renderAppHomeGrid_(); }
+    if (nav) nav.querySelectorAll('.ps16-pnav-btn').forEach(b => b.classList.toggle('act', b.dataset.tab === psAppTab));
+  }
+
+  // 6. Free PWA Installer
+  window.v132InstallPwa = async function() {
+    const extUrl = (PUB && PUB.appDownloadUrl && /^https?:\/\/[^\s]+$/i.test(String(PUB.appDownloadUrl).trim())) ? String(PUB.appDownloadUrl).trim() : '';
+    if (extUrl) { window.open(extUrl, '_blank', 'noopener,noreferrer'); return; }
+    if (psDeferredPrompt) {
+      const ev = psDeferredPrompt; psDeferredPrompt = null;
+      try { await ev.prompt(); const ch = await ev.userChoice; if (ch && ch.outcome === 'accepted') psIsInstalled = true; } catch (e) {}
+      syncAppUi_(); return;
+    }
+    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    openModal(
+      '<div class="between mb"><h3 style="color:var(--navy);">📲 फ्री ऐप इंस्टॉल करें</h3><button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button></div>' +
+      (isIOS ? '<p style="font-size:13.5px;line-height:1.7;">Safari में नीचे <b>Share (⬆️)</b> दबाएँ → <b>Add to Home Screen</b> चुनें → <b>Add</b> टैप करें।</p>'
+        : '<p style="font-size:13.5px;line-height:1.7;">ब्राउज़र के ऊपर <b>⋮ (3 डॉट)</b> मेनू में जाकर <b>Install app / Add to Home screen</b> पर टैप करें।</p>') +
+      '<div class="flex" style="justify-content:flex-end;margin-top:12px;"><button type="button" class="btn btn-blue" onclick="closeModal()">समझ गया</button></div>'
+    );
+  };
+  window.v107HandleAppDownload = window.v132InstallPwa;
+  window.addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); psDeferredPrompt = ev; syncAppUi_(); });
+  window.addEventListener('appinstalled', () => { psIsInstalled = true; psDeferredPrompt = null; syncAppUi_(); });
+
+  // 7. Universal Safe SVG Figure Renderer (Question + 4 Options + Result + Objection)
+  function v13CleanSvg_(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    const m = raw.trim().match(/<svg[\s\S]*<\/svg>/i); if (!m) return '';
+    let s = m[0]
+      .replace(/<!DOCTYPE[\s\S]*?>/gi, '').replace(/<\?[\s\S]*?\?>/gi, '').replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/<(script|foreignObject|iframe|object|embed|style|link|meta|audio|video|animate|set|animateTransform|animateMotion|a|image|feImage|use|switch)[^>]*>[\s\S]*?<\/\1>/gi, '')
+      .replace(/<(script|foreignObject|iframe|object|embed|style|link|meta|audio|video|animate|set|animateTransform|animateMotion|a|image|feImage|use|switch)[^>]*\/?>/gi, '')
+      .replace(/\s+on[a-z0-9_-]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/\s+(?:xlink:)?href\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/javascript\s*:/gi, '').replace(/data\s*:/gi, '');
+    if (!/xmlns\s*=\s*["']http:\/\/www\.w3\.org\/2000\/svg["']/i.test(s)) s = s.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+    if (!/viewBox\s*=/i.test(s)) s = s.replace(/^<svg\b/i, '<svg viewBox="0 0 240 150"');
+    try {
+      const doc = new DOMParser().parseFromString(s, 'image/svg+xml');
+      if (!doc || !doc.documentElement || doc.querySelector('parsererror') || String(doc.documentElement.localName || '').toLowerCase() !== 'svg') return '';
+      return new XMLSerializer().serializeToString(doc.documentElement);
+    } catch (e) { return ''; }
+  }
+  const v13SvgUri_ = s => { const c = v13CleanSvg_(s); return c ? ('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(c)) : ''; };
+  const v13FigBox_ = q => { const u = (q && q.svg) ? v13SvgUri_(q.svg) : ''; return u ? ('<div class="ps13-fig-wrap"><img class="ps13-fig-img" src="' + u + '" alt="प्रश्न आकृति" loading="eager"></div>') : ''; };
+  const v13OptFig_ = (q, i) => { const u = (q && Array.isArray(q.o_svg) && q.o_svg[i]) ? v13SvgUri_(q.o_svg[i]) : ''; return u ? ('<img class="ps13-opt-fig" src="' + u + '" alt="विकल्प आकृति" loading="eager">') : ''; };
+  const getLang_ = () => { try { const v = localStorage.getItem('ps10_exam_lang'); if (v === 'hi' || v === 'en' || v === 'both') return v; } catch (e) {} return 'both'; };
+  const v13QHtml_ = q => {
+    const m = getLang_(), hi = esc(q.q || ''), en = (q.q_en && String(q.q_en).trim()) ? esc(q.q_en) : '';
+    const t = (m === 'hi' || !en) ? ('<div>' + hi + '</div>') : (m === 'en' ? ('<div>' + en + '</div>') : ('<div>' + hi + '</div><div style="font-weight:500;font-size:13.5px;color:#334155;margin-top:4px;">' + en + '</div>'));
+    return t + v13FigBox_(q);
+  };
+  const v13OHtml_ = (q, i) => {
+    const m = getLang_(), hi = String((q.o && q.o[i]) || '').trim(), en = (Array.isArray(q.o_en) && q.o_en[i]) ? String(q.o_en[i]).trim() : '';
+    const t = (m === 'hi' || !en || en === hi) ? ('<span>' + esc(hi) + '</span>') : (m === 'en' ? ('<span>' + esc(en) + '</span>') : ('<span>' + esc(hi) + '<div style="font-size:12px;color:#475569;font-weight:400;">' + esc(en) + '</div></span>'));
+    return '<div style="width:100%;">' + t + v13OptFig_(q, i) + '</div>';
+  };
+
+  const _origDailyQ = window.renderDailyQ;
+  window.renderDailyQ = function() {
+    injectV16Css_(); syncAppUi_();
+    if (typeof _origDailyQ === 'function') _origDailyQ();
+    if (!DAILY || !Array.isArray(DAILY.questions)) return;
+    const i = DAILY.qIdx, q = DAILY.questions[i], ch = DAILY.responses[i];
+    if (!q || (!q.svg && !q.o_svg)) return;
+    const hasO = Array.isArray(q.o_svg) && q.o_svg.some(Boolean);
+    const opts = q.o.map((_, idx) => '<div class="opt ' + (ch === idx ? 'sel' : '') + '" onclick="DAILY.responses[' + i + ']=' + idx + ';renderDailyQ()"><b>(' + String.fromCharCode(65 + idx) + ')</b> ' + v13OHtml_(q, idx) + '</div>').join('');
+    $('dlQBody').innerHTML = '<div style="font-weight:700;font-size:15px;margin-bottom:10px;"><b>Q' + (i + 1) + '.</b> ' + v13QHtml_(q) + '</div>' + (hasO ? '<div class="ps13-opt-grid">' + opts + '</div>' : opts) + (ch !== undefined ? '<button type="button" class="btn btn-out btn-sm mt" onclick="delete DAILY.responses[' + i + '];renderDailyQ()">उत्तर हटाएँ</button>' : '');
+  };
+
+  const _origCBT = window.renderCBT;
+  window.renderCBT = function() {
+    injectV16Css_(); syncAppUi_();
+    if (typeof _origCBT === 'function') _origCBT();
+    if (!CBT || !CBT.secs || !CBT.secs[CBT.secIdx]) return;
+    const sec = CBT.secs[CBT.secIdx], list = CBT.questions[sec.key] || [], i = CBT.qIdx, q = list[i];
+    if (!q || (!q.svg && !q.o_svg)) return;
+    const k = sec.key + '_' + i, ch = CBT.responses[k], hasO = Array.isArray(q.o_svg) && q.o_svg.some(Boolean);
+    const opts = q.o.map((_, idx) => '<div class="opt ' + (ch === idx ? 'sel' : '') + '" onclick="CBT.responses[\'' + k + '\']=' + idx + ';renderCBT()"><b>(' + String.fromCharCode(65 + idx) + ')</b> ' + v13OHtml_(q, idx) + '</div>').join('');
+    $('cbtQBody').innerHTML = '<div style="font-weight:700;font-size:15px;margin-bottom:10px;"><b>[' + esc(sec.name) + '] Q' + (i + 1) + '.</b> ' + v13QHtml_(q) + '</div>' + (hasO ? '<div class="ps13-opt-grid">' + opts + '</div>' : opts) + (ch !== undefined ? '<button type="button" class="btn btn-out btn-sm mt" onclick="delete CBT.responses[\'' + k + '\'];renderCBT()">उत्तर हटाएँ</button>' : '');
+  };
+
+  function injectResFigs_(el, lookup) {
+    if (!el) return;
+    el.querySelectorAll('.ps12-qcard').forEach(card => {
+      if (card.dataset.v16Fig) return;
+      let qObj = null;
+      const objBtn = card.querySelector('button[onclick*="openObjModal"]');
+      if (objBtn) { const m = (objBtn.getAttribute('onclick') || '').match(/openObjModal\('([^']*)','([^']*)',(\d+),/); if (m) qObj = lookup(m[2], Number(m[3]), card); }
+      if (!qObj) { const b = card.querySelector('b'), qm = b && String(b.textContent || '').match(/^Q(\d+)\./); if (qm) qObj = lookup(null, Number(qm[1]) - 1, card); }
+      if (!qObj || (!qObj.svg && !qObj.o_svg)) return;
+      card.dataset.v16Fig = '1';
+      if (qObj.svg) { const ow = card.querySelector('.ps12-opts'); if (ow) ow.insertAdjacentHTML('beforebegin', v13FigBox_(qObj)); }
+      if (Array.isArray(qObj.o_svg)) card.querySelectorAll('.ps12-opt').forEach((row, oIdx) => { const f = v13OptFig_(qObj, oIdx); if (f) (row.querySelector('.ps12-opt-l') || row).insertAdjacentHTML('beforeend', f); });
+    });
+  }
+
+  const _origDailyRes = window.renderDailyResult;
+  window.renderDailyResult = function() {
+    if (typeof _origDailyRes === 'function') _origDailyRes();
+    if (DAILY && Array.isArray(DAILY.questions)) injectResFigs_($('dailyResultCard'), (_, idx) => DAILY.questions[idx] || null);
+    syncAppUi_();
+  };
+
+  const _origAnsKey = window.renderAnswerKey;
+  window.renderAnswerKey = function(d) {
+    if (typeof _origAnsKey === 'function') _origAnsKey(d);
+    if (!d || !d.questions) return;
+    const map = {}; ((typeof buildSecs === 'function') ? buildSecs(d.questions, d.subjects) : []).forEach(s => { map[String(s.name || '').trim()] = s.key; });
+    injectResFigs_($('keyContent'), (sec, idx, card) => {
+      if (sec && d.questions[sec]) return d.questions[sec][idx] || null;
+      const bdg = card && card.querySelector('.between .badge.b-info');
+      const sk = bdg ? map[String(bdg.textContent || '').trim()] : '';
+      if (sk && d.questions[sk]) return d.questions[sk][idx] || null;
+      const ks = Object.keys(d.questions); return ks.length === 1 ? (d.questions[ks[0]][idx] || null) : null;
+    });
+  };
+
+  const _origObjModal = window.openObjModal;
+  window.openObjModal = function(mid, sec, qi, offAns, isD) {
+    if (typeof _origObjModal === 'function') _origObjModal(mid, sec, qi, offAns, isD);
+    let qIt = null;
+    if (isD && DAILY && Array.isArray(DAILY.questions)) qIt = DAILY.questions[qi] || null;
+    else if (!isD && typeof LAST_KEY !== 'undefined' && LAST_KEY && LAST_KEY.questions && LAST_KEY.questions[sec]) qIt = LAST_KEY.questions[sec][qi] || null;
+    if (!qIt || !qIt.svg) return;
+    const modal = $('modalBox') || $('modalBg');
+    const pv = modal && modal.querySelector('div[style*="background:#f8fafc"]');
+    if (pv && !pv.querySelector('.ps13-fig-wrap')) pv.insertAdjacentHTML('beforeend', v13FigBox_(qIt));
+  };
+
+  const _origStartDaily = window.startDailyMini;
+  if (typeof _origStartDaily === 'function') {
+    window.startDailyMini = async function(subKey, dtKey) {
+      await _origStartDaily(subKey, dtKey);
+      if (window.DAILY && Array.isArray(window.DAILY.questions)) {
+        const exp = Number(window.DAILY.expectedCount || window.DAILY.questions.length || 0);
+        if (exp > 0 && window.DAILY.questions.length < exp) {
+          window.DAILY = null;
+          if ($('dailyHallCard')) $('dailyHallCard').classList.add('hidden');
+          alert('⚠️ यह मिनी मॉक अभी अधूरा है। कृपया एडमिन पैनल से इसे दोबारा जनरेट करें।');
+        }
+      }
+      syncAppUi_();
+    };
+  }
+
+  // 8. Admin 503 Auto-Retry + Model Selector + Bharti/Syllabus Editor + Cleanup & Schedule
+  const isRetryable503_ = msg => /503|high demand|UNAVAILABLE|overloaded|429|RESOURCE_EXHAUSTED|टाइमआउट|JSON नहीं मिला/i.test(String(msg || ''));
+  async function runWithRetry_(lbl, fnCall) {
+    const waits = [8, 15, 25]; let last = null;
+    for (let a = 0; a <= waits.length; a++) {
+      try { const r = await fnCall(); if (r && r.ok) return r; last = r || { ok: false, error: 'अज्ञात त्रुटि' }; }
+      catch (e) { last = { ok: false, error: String((e && e.message) || e) }; }
+      if (!isRetryable503_(last.error) || a === waits.length) return last;
+      showLoader(true, `⏳ Google सर्वर व्यस्त (503) — ${waits[a]}s में ${lbl} पुनः प्रयास (${a + 2}/${waits.length + 1})...`);
+      await sleep(waits[a] * 1000);
+    }
+    return last;
+  }
+
+  window.admGenDaily = async function(force) {
+    const b = $('adm_ai_b') ? $('adm_ai_b').value : '', p = $('adm_ai_p') ? $('adm_ai_p').value : '';
+    if (!b || !p) return alert('❌ कृपया पहले भर्ती और पोस्ट चुनें।');
+    showLoader(true, `[${p}] सिलेबस पैटर्न जाँचा जा रहा है...`);
+    try {
+      const pl = await rpc('adminGetGenerationPlan', ADM_PASS, 'DAILY', '', b, p);
+      if (!pl || !pl.ok) { showLoader(false); return alert('❌ ' + ((pl && pl.error) || 'प्लान नहीं मिला।')); }
+      const dn = [], er = [];
+      for (let i = 0; i < pl.subjects.length; i++) {
+        const sk = pl.subjects[i], sn = (pl.subjectNames && pl.subjectNames[sk]) || sk;
+        showLoader(true, `[${p}] ${sn} — ${i + 1}/${pl.subjects.length}...`);
+        const r = await runWithRetry_(sn, () => rpc('adminGenerateDailySingleSubject', ADM_PASS, !!force, b, p, sk));
+        if (r && r.ok) dn.push(r.message || sn); else er.push(`${sn}: ${(r && r.error) || 'अज्ञात त्रुटि'}`);
+        if (i < pl.subjects.length - 1) await sleep(1500);
+      }
+      showLoader(false);
+      alert((dn.length ? '✅ तैयार:\n' + dn.join('\n') + '\n\n' : '') + (er.length ? '❌ असफल:\n' + er.join('\n') : '') || 'पूरा हुआ।');
+      refreshAdminData();
+    } catch (e) { showLoader(false); alert('❌ ' + (e.message || e)); }
+  };
+
+  window.admGenFull = async function() {
+    const b = $('adm_ai_b') ? $('adm_ai_b').value : '', p = $('adm_ai_p') ? $('adm_ai_p').value : '';
+    const dt = ($('adm_sun_date') && $('adm_sun_date').value) || (PUB && PUB.nextSunday) || '';
+    if (!b || !p) return alert('❌ कृपया पहले भर्ती और पोस्ट चुनें।');
+    showLoader(true, `[${p}] फुल मॉक पैटर्न जाँचा जा रहा है...`);
+    try {
+      const pl = await rpc('adminGetGenerationPlan', ADM_PASS, 'FULL', dt, b, p);
+      if (!pl || !pl.ok) { showLoader(false); return alert('❌ ' + ((pl && pl.error) || 'प्लान नहीं मिला।')); }
+      const dk = 'FM' + Date.now();
+      for (let i = 0; i < pl.subjects.length; i++) {
+        const sk = pl.subjects[i], sn = (pl.subjectNames && pl.subjectNames[sk]) || sk;
+        showLoader(true, `[${p}] फुल मॉक: ${sn} — ${i + 1}/${pl.subjects.length}...`);
+        const r = await runWithRetry_(sn, () => rpc('adminGenerateFullMockSingleSubject', ADM_PASS, dt, b, p, sk, dk));
+        if (!r || !r.ok) { showLoader(false); return alert(`❌ ${sn} बनाने में त्रुटि:\n${(r && r.error) || 'अज्ञात त्रुटि'}`); }
+        if (i < pl.subjects.length - 1) await sleep(1500);
+      }
+      showLoader(true, `[${p}] फुल मॉक सेव हो रहा है...`);
+      const fin = await rpc('adminFinalizeFullMock', ADM_PASS, dt, b, p, dk);
+      showLoader(false);
+      alert(fin && fin.ok ? ('✅ ' + fin.message) : ('❌ ' + ((fin && fin.error) || 'सेव नहीं हो सका।')));
+      if (fin && fin.ok) refreshAdminData();
+    } catch (e) { showLoader(false); alert('❌ ' + (e.message || e)); }
+  };
+
+  function buildSubRow_(s) {
+    return '<div class="v14-sub-item" data-key="' + esc((s && s.key) || '') + '" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:8px;margin-bottom:8px;">' +
+      '<div style="display:grid;grid-template-columns:2fr 70px 70px auto;gap:6px;align-items:center;">' +
+        '<input type="text" class="v14-s-name" value="' + esc((s && s.name) || '') + '" placeholder="विषय का नाम">' +
+        '<input type="number" class="v14-s-mini" value="' + esc(String((s && s.miniCount) || 20)) + '" min="5" max="100" title="मिनी मॉक प्रश्न">' +
+        '<input type="number" class="v14-s-full" value="' + esc(String((s && s.fullCount) || 25)) + '" min="5" max="150" title="फुल मॉक प्रश्न">' +
+        '<button type="button" class="btn btn-red btn-sm" onclick="this.closest(\'.v14-sub-item\').remove()">🗑️</button>' +
+      '</div>' +
+      '<input type="text" class="v14-s-topics" value="' + esc((s && s.topics) || '') + '" placeholder="मुख्य टॉपिक..." style="margin-top:5px;font-size:12px;">' +
     '</div>';
   }
 
-  window.v14AddSubjectRow = function() {
-    const box = $('v14_sub_list');
-    if (!box) return;
-    const emptyAlert = box.querySelector('.alert');
-    if (emptyAlert) emptyAlert.remove();
-    box.insertAdjacentHTML('beforeend', v14BuildSubRowHtml_({ key: '', name: '', miniCount: 20, fullCount: 25, topics: '' }, box.children.length));
+  window.v14OpenEditBharti = async function(bKey, pName) {
+    if (!bKey) return alert('❌ कृपया पहले भर्ती चुनें।');
+    showLoader(true, 'भर्ती व सिलेबस लोड हो रहा है...');
+    try {
+      const r = await rpc('adminGetBhartiEditDetails', ADM_PASS, bKey, pName || '');
+      showLoader(false);
+      if (!r || !r.ok) return alert('❌ ' + ((r && r.error) || 'लोड नहीं हो सका।'));
+      const subs = Array.isArray(r.subjects) ? r.subjects : [];
+      const hasCA = subs.some(s => String(s.key || '').toLowerCase() === 'current_affairs' || /(समसामयिक|घटना\s*चक्र|current\s*affairs)/i.test(String(s.name || '')));
+      openModal(
+        '<div class="between mb"><h3 style="color:var(--navy);">✏️ भर्ती व सिलेबस एडिट (' + esc(r.bhartiKey) + ')</h3><button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button></div>' +
+        '<div style="max-height:74vh;overflow-y:auto;padding-right:4px;">' +
+          '<div class="grid2" style="gap:10px;margin-bottom:10px;">' +
+            '<div><label style="font-weight:700;font-size:12px;">भर्ती का नाम</label><input id="v14_ed_blabel" type="text" value="' + esc(r.bhartiLabel) + '"></div>' +
+            '<div><label style="font-weight:700;font-size:12px;">पोस्ट का नाम</label><input id="v14_ed_post" type="text" value="' + esc(r.postFolder) + '"></div>' +
+          '</div>' +
+          '<div style="margin-bottom:10px;"><label style="font-weight:700;font-size:12px;">सिलेबस विवरण</label><textarea id="v14_ed_lvl" rows="3" style="width:100%;font-size:13px;">' + esc(r.levelSummary) + '</textarea></div>' +
+          '<div style="margin-bottom:10px;"><label style="font-weight:700;font-size:12px;">सैंपल पेपर पैटर्न</label><textarea id="v14_ed_smp" rows="2" style="width:100%;font-size:13px;">' + esc(r.sampleSummary) + '</textarea></div>' +
+          '<div class="between" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 10px;margin-bottom:10px;">' +
+            '<div><b style="font-size:13px;color:#1e3a8a;">📰 समसामयिकी / घटना चक्र फ़ोल्डर</b><div style="font-size:11.5px;color:#475569;">मिनी 10Q • फुल 8Q (7–10)</div></div>' +
+            '<button type="button" class="btn btn-blue btn-sm" onclick="v14AddCA()">' + (hasCA ? '✅ जुड़ा है' : '➕ घटना चक्र जोड़ें') + '</button>' +
+          '</div>' +
+          '<div class="between mb"><b style="font-size:13px;color:var(--navy);">📚 विषय सूची</b><button type="button" class="btn btn-green btn-sm" onclick="$(\'v14_sub_list\').insertAdjacentHTML(\'beforeend\',v16EmptySubRow())">➕ नया विषय</button></div>' +
+          '<div id="v14_sub_list">' + (subs.map(buildSubRow_).join('') || '<div class="alert a-info">अभी विषय नहीं हैं।</div>') + '</div>' +
+        '</div>' +
+        '<div class="flex" style="justify-content:flex-end;gap:8px;margin-top:12px;border-top:1px solid #e2e8f0;padding-top:10px;">' +
+          '<button type="button" class="btn btn-out" onclick="closeModal()">रद्द करें</button>' +
+          '<button type="button" id="v14_save_btn" class="btn btn-green" onclick="v14SaveEdit(\'' + escJs(r.bhartiKey) + '\',\'' + escJs(r.postFolder) + '\')">💾 सेव करें</button>' +
+        '</div>'
+      );
+    } catch (e) { showLoader(false); alert('❌ ' + (e.message || e)); }
   };
 
-  window.v14AddCurrentAffairsRow = function() {
-    const box = $('v14_sub_list');
-    if (!box) return;
-    const exists = Array.from(box.querySelectorAll('.v14-sub-item')).some(el =>
-      String(el.dataset.key || '').toLowerCase() === 'current_affairs' ||
-      /(समसामयिक|समसामियिक|घटना\s*चक्र|current\s*affairs)/i.test((el.querySelector('.v14-s-name') || {}).value || '')
-    );
-    if (exists) return alert('✅ इस भर्ती में समसामयिकी / घटना चक्र का फ़ोल्डर पहले से जुड़ा हुआ है!');
-    const emptyAlert = box.querySelector('.alert');
-    if (emptyAlert) emptyAlert.remove();
-    box.insertAdjacentHTML('beforeend', v14BuildSubRowHtml_({
-      key: 'current_affairs',
-      name: 'समसामयिकी / घटना चक्र (Current Affairs)',
-      miniCount: 10,
-      fullCount: 8,
-      topics: 'राष्ट्रीय व अंतरराष्ट्रीय समसामयिकी घटना चक्र, सरकारी योजनाएँ, पुरस्कार, खेलकूद, प्रमुख नियुक्तियाँ, बजट व सूचकांक'
-    }, box.children.length));
+  window.v16EmptySubRow = () => buildSubRow_({ key: '', name: '', miniCount: 20, fullCount: 25, topics: '' });
+  window.v14AddCA = function() {
+    const box = $('v14_sub_list'); if (!box) return;
+    if (Array.from(box.querySelectorAll('.v14-sub-item')).some(el => el.dataset.key === 'current_affairs')) return alert('✅ घटना चक्र फ़ोल्डर पहले से जुड़ा है!');
+    const a = box.querySelector('.alert'); if (a) a.remove();
+    box.insertAdjacentHTML('beforeend', buildSubRow_({ key: 'current_affairs', name: 'समसामयिकी / घटना चक्र (Current Affairs)', miniCount: 10, fullCount: 8, topics: 'राष्ट्रीय व अंतरराष्ट्रीय समसामयिकी घटना चक्र, योजनाएँ, पुरस्कार, खेल, नियुक्तियाँ, बजट व सूचकांक' }));
   };
 
-  window.v14SaveEditedBharti = async function(bKey, oldPost) {
-    const newLabel = ($('v14_ed_blabel') && $('v14_ed_blabel').value.trim()) || '';
-    const newPost = ($('v14_ed_post') && $('v14_ed_post').value.trim()) || oldPost;
-    const levelSummary = $('v14_ed_lvl') ? $('v14_ed_lvl').value.trim() : '';
-    const sampleSummary = $('v14_ed_smp') ? $('v14_ed_smp').value.trim() : '';
-
+  window.v14SaveEdit = async function(bKey, oldPost) {
     const subjects = [];
     document.querySelectorAll('#v14_sub_list .v14-sub-item').forEach(el => {
-      const name = (el.querySelector('.v14-s-name') || {}).value.trim();
-      if (!name) return;
-      subjects.push({
-        key: el.dataset.key || '',
-        name,
-        miniCount: Number((el.querySelector('.v14-s-mini') || {}).value) || 20,
-        fullCount: Number((el.querySelector('.v14-s-full') || {}).value) || 25,
-        topics: (el.querySelector('.v14-s-topics') || {}).value.trim()
-      });
+      const name = (el.querySelector('.v14-s-name') || {}).value.trim(); if (!name) return;
+      subjects.push({ key: el.dataset.key || '', name, miniCount: Number((el.querySelector('.v14-s-mini') || {}).value) || 20, fullCount: Number((el.querySelector('.v14-s-full') || {}).value) || 25, topics: (el.querySelector('.v14-s-topics') || {}).value.trim() });
     });
-
-    const btn = $('v14_save_btn');
-    if (btn) { btn.disabled = true; btn.textContent = 'सेव हो रहा है...'; }
+    const btn = $('v14_save_btn'); if (btn) { btn.disabled = true; btn.textContent = 'सेव हो रहा है...'; }
     try {
       const r = await rpc('adminUpdateBhartiAndSyllabus', ADM_PASS, {
-        bhartiKey: bKey,
-        bhartiLabel: newLabel,
-        oldPostFolder: oldPost,
-        newPostFolder: newPost,
-        levelSummary,
-        sampleSummary,
-        subjects
+        bhartiKey: bKey, bhartiLabel: ($('v14_ed_blabel') || {}).value.trim(),
+        oldPostFolder: oldPost, newPostFolder: (($('v14_ed_post') || {}).value || oldPost).trim(),
+        levelSummary: ($('v14_ed_lvl') || {}).value.trim(), sampleSummary: ($('v14_ed_smp') || {}).value.trim(), subjects
       });
-      if (!r || !r.ok) {
-        if (btn) { btn.disabled = false; btn.textContent = '💾 सभी बदलाव सेव करें'; }
-        return alert('❌ ' + ((r && r.error) || 'सेव नहीं हो सका।'));
-      }
-      closeModal();
-      alert(r.message);
+      if (!r || !r.ok) { if (btn) { btn.disabled = false; btn.textContent = '💾 सेव करें'; } return alert('❌ ' + ((r && r.error) || 'त्रुटि')); }
+      closeModal(); alert(r.message);
       if (typeof refreshAdminData === 'function') refreshAdminData();
       if (typeof loadPublicState === 'function') loadPublicState();
-    } catch (e) {
-      if (btn) { btn.disabled = false; btn.textContent = '💾 सभी बदलाव सेव करें'; }
-      alert('❌ त्रुटि: ' + (e.message || e));
-    }
+    } catch (e) { if (btn) { btn.disabled = false; btn.textContent = '💾 सेव करें'; } alert('❌ ' + (e.message || e)); }
   };
 
-  // Hook Admin Dashboard renders so Edit buttons always appear
-  const _v14OrigAdm = window.renderAdminDashboard;
-  window.renderAdminDashboard = function() {
-    if (typeof _v14OrigAdm === 'function') _v14OrigAdm();
-    setTimeout(injectAdminEditButtons_, 60);
-  };
-  if (typeof ADM_DATA !== 'undefined' && ADM_DATA) setTimeout(injectAdminEditButtons_, 60);
-})();
-// =========================================================================
-// v15.0 STRICT QUESTION-COUNT GUARD + CLEANUP & STAGGERED SCHEDULE BUTTON
-// Never shows incomplete/corrupted mock sets to students; lets admin clean & schedule
-// Paste at the VERY BOTTOM of app.js -> Commit changes (No index.html edit needed)
-// =========================================================================
-
-(function() {
-  function v15HasBadSvgOrSpoiler_(q) {
-    if (!q || !q.q || !Array.isArray(q.o) || q.o.length !== 4) return true;
-    const txt = String(q.q || '') + ' ' + String(q.q_en || '');
-    if (/\bSVG\b|viewBox|xmlns|o_svg|क्वाड्रेंट|पॉइंटर्स|फ्लोचार्ट|लॉजिक गेट/i.test(txt)) return true;
-    if (q.svg) {
-      const s = String(q.svg);
-      const polyPts = (s.match(/<polyline\b[^>]*points\s*=\s*["'][^"']+["']/gi) || []).join(' ');
-      const ptsCount = (polyPts.match(/-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?/g) || []).length;
-      if (/(दिशा|मीटर|दूरी|सिपाही|व्यक्ति|north|south|east|west|meter|distance)/i.test(txt) && ptsCount >= 4) {
-        return true;
-      }
+  function patchAdminControls_() {
+    const sel = $('adm_api_model');
+    if (sel) {
+      const saved = (ADM_DATA && ADM_DATA.settings && ADM_DATA.settings.geminiModel) || 'gemini-4-hydrogen';
+      const opts = [
+        { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Free Tier — Recommended)' },
+        { id: 'gemini-4-neon', label: 'Gemini 4 Neon (Paid API Only — Auto Free Backup)' },
+        { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (Free Tier — Fast)' },
+        { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash (Free Tier — Balanced)' },
+        { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (Free Tier — High Accuracy)' },
+        { id: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash-Lite (Free Tier — Backup)' }
+      ];
+      sel.innerHTML = opts.map(o => `<option value="${o.id}" ${saved === o.id ? 'selected' : ''}>${o.label}</option>`).join('');
+      if (!opts.some(o => o.id === saved)) sel.value = 'gemini-4-hydrogen';
     }
-    return false;
-  }
 
-  const _v15_origStartDaily = window.startDailyMini;
-  if (typeof _v15_origStartDaily === 'function') {
-    window.startDailyMini = async function(subKey, dtKey) {
-      await _v15_origStartDaily(subKey, dtKey);
-      if (window.DAILY && Array.isArray(window.DAILY.questions)) {
-        const expected = Number(window.DAILY.expectedCount || window.DAILY.questions.length || 0);
-        const badCount = window.DAILY.questions.some(v15HasBadSvgOrSpoiler_);
-        if (badCount || (expected > 0 && window.DAILY.questions.length < expected)) {
-          window.DAILY = null;
-          if ($('dailyHallCard')) $('dailyHallCard').classList.add('hidden');
-          alert('⚠️ यह मिनी मॉक अभी पूरा या त्रुटि-रहित तैयार नहीं है। कृपया एडमिन पैनल से इसे दोबारा जनरेट करें।');
-        }
-      }
-    };
-  }
+    ['adm_doc_p', 'adm_ai_p'].forEach(selId => {
+      const pSel = $(selId), bSel = $(selId.replace('_p', '_b'));
+      if (!pSel || !bSel || $('v14_btn_' + selId)) return;
+      const btn = document.createElement('button');
+      btn.id = 'v14_btn_' + selId; btn.type = 'button'; btn.className = 'btn btn-amber btn-sm'; btn.style.marginLeft = '6px';
+      btn.textContent = '✏️ भर्ती / सिलेबस एडिट';
+      btn.onclick = () => window.v14OpenEditBharti(bSel.value, pSel.value);
+      pSel.parentNode.insertBefore(btn, pSel.nextSibling);
+    });
 
-  function v15InjectAdminTools_() {
     const admRoot = $('adminPortalView') || $('adminView') || $('adminDashboard') || document.body;
-    if (!admRoot || $('v15CleanSchedBtn')) return;
-    const targetBar = admRoot.querySelector('.flex') || admRoot;
-    const btn = document.createElement('button');
-    btn.id = 'v15CleanSchedBtn';
-    btn.type = 'button';
-    btn.className = 'btn btn-amber btn-sm';
-    btn.textContent = '🧹 अधूरे मॉक हटाएँ + रात शेड्यूल चालू करें';
-    btn.onclick = async () => {
-      if (!confirm('क्या आप पुराने अधूरे/गलत मॉक हटाकर रात 12–सुबह 7 (मिनी) व रविवार रात 12–सुबह 8 (फुल मॉक) शेड्यूल चालू करना चाहते हैं?')) return;
-      showLoader(true, 'अधूरे मॉक साफ़ किए जा रहे हैं और शेड्यूल सेट हो रहा है...');
-      try {
-        const r = await rpc('v15_adminCleanAndSchedule', ADM_PASS);
-        showLoader(false);
-        alert((r && r.message) || 'पूरा हुआ।');
-        if (typeof refreshAdminData === 'function') refreshAdminData();
-      } catch (e) {
-        showLoader(false);
-        alert('❌ त्रुटि: ' + ((e && e.message) || e));
-      }
-    };
-    targetBar.appendChild(btn);
+    admRoot.querySelectorAll('tr').forEach(tr => {
+      if (tr.dataset.v14RowDone) return;
+      const actBtn = tr.querySelector('button[onclick*="admDelBp"], button[onclick*="admDelCustom"], button[onclick*="adminDeleteBlueprint"]');
+      if (!actBtn) return;
+      const m = (actBtn.getAttribute('onclick') || '').match(/\(\s*'([^']+)'\s*,\s*'([^']*)'/);
+      if (!m) return;
+      tr.dataset.v14RowDone = '1';
+      const edBtn = document.createElement('button');
+      edBtn.type = 'button'; edBtn.className = 'btn btn-blue btn-sm'; edBtn.style.marginRight = '5px'; edBtn.textContent = '✏️ एडिट';
+      edBtn.onclick = () => window.v14OpenEditBharti(m[1], m[2]);
+      actBtn.parentNode.insertBefore(edBtn, actBtn);
+    });
+
+    if (!$('v16CleanSchedBtn')) {
+      const bar = admRoot.querySelector('.flex') || admRoot;
+      const btn = document.createElement('button');
+      btn.id = 'v16CleanSchedBtn'; btn.type = 'button'; btn.className = 'btn btn-amber btn-sm';
+      btn.textContent = '🧹 अधूरे मॉक हटाएँ + रात शेड्यूल चालू करें';
+      btn.onclick = async () => {
+        if (!confirm('पुराने अधूरे/गलत मॉक हटाकर, घटना चक्र फ़ोल्डर सिंक करें और रात 12–7 (मिनी) व रविवार रात 12–8 (फुल) शेड्यूल चालू करें?')) return;
+        showLoader(true, 'सफ़ाई व शेड्यूल सेट हो रहा है...');
+        try { const r = await rpc('v16_adminCleanAndSchedule', ADM_PASS); showLoader(false); alert((r && r.message) || 'पूरा हुआ।'); refreshAdminData(); }
+        catch (e) { showLoader(false); alert('❌ ' + ((e && e.message) || e)); }
+      };
+      bar.appendChild(btn);
+    }
   }
 
-  const _v15OrigAdm = window.renderAdminDashboard;
-  window.renderAdminDashboard = function() {
-    if (typeof _v15OrigAdm === 'function') _v15OrigAdm();
-    setTimeout(v15InjectAdminTools_, 80);
-  };
-  if (typeof ADM_DATA !== 'undefined' && ADM_DATA) setTimeout(v15InjectAdminTools_, 80);
+  // 9. Lifecycle Hooks + Debounced MutationObserver + Auto Banner Slider
+  const _origAdm = window.renderAdminDashboard;
+  window.renderAdminDashboard = function() { if (typeof _origAdm === 'function') _origAdm(); setTimeout(() => { patchAdminControls_(); syncAppUi_(); }, 70); };
+  const _origHome = window.renderPublicHome;
+  window.renderPublicHome = function() { if (typeof _origHome === 'function') _origHome(); setTimeout(syncAppUi_, 40); };
+  const _origStuHdr = window.renderStudentHeader;
+  window.renderStudentHeader = function() { if (typeof _origStuHdr === 'function') _origStuHdr(); setTimeout(syncAppUi_, 40); };
+  const _origSetView = window.setView;
+  window.setView = function(mode) { if (typeof _origSetView === 'function') _origSetView(mode); setTimeout(syncAppUi_, 40); };
+
+  function bootV16_() {
+    syncAppUi_(); checkSecretHash_();
+    if (!psSlideTimer) psSlideTimer = setInterval(() => { if (psAppTab === 'home' && !isExamOrAdmin_()) { psSlideIdx++; renderAppHomeGrid_(); } }, 4500);
+    if (window.MutationObserver) {
+      let mutT = null;
+      new MutationObserver(() => { clearTimeout(mutT); mutT = setTimeout(applyBrandingAndGuards_, 80); }).observe(document.body, { childList: true, subtree: true });
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootV16_);
+  else bootV16_();
 })();
+// === END OF PARIKSHA SETU v16.0 app.js ===
