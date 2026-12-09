@@ -2189,3 +2189,374 @@ setInterval(() => autoBgCheck_(false), 90000);
   });
 })();
 // === END OF v16.2 BACK BUTTON FIX ===
+// =========================================================================
+// v16.3 EXAM HALL UI UPGRADE (DAILY MINI MOCK + FULL CBT MOCK)
+// 1. Submit Test button moved to TOP-RIGHT (sabse upar right side)
+// 2. Question Palette moved to TOP-RIGHT & opens ONLY on click (hidden by default)
+// 3. Mark for Review button added to Daily Mini Mock & upgraded in Full CBT Mock
+// Paste at the VERY BOTTOM of app.js -> Commit changes (No Code.gs edit needed)
+// =========================================================================
+
+(function() {
+  function injectV163Css_() {
+    if ($('v163ExamUiCss')) return;
+    const st = document.createElement('style');
+    st.id = 'v163ExamUiCss';
+    st.textContent =
+      '.ps163-top-hdr{position:relative;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;border-bottom:1.5px solid #e2e8f0;padding-bottom:10px;margin-bottom:8px;}' +
+      '.ps163-top-left{flex:1;min-width:170px;}' +
+      '.ps163-top-right{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin-left:auto;}' +
+      '.ps163-top-row{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;}' +
+      '.ps163-pal-btn{background:#1e3a8a;color:#fff;border:none;border-radius:8px;padding:6px 11px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;}' +
+      '.ps163-pal-btn[aria-expanded="true"]{background:#1d4ed8;box-shadow:0 0 0 2px #93c5fd;}' +
+      '.ps163-pal-pop{position:absolute;top:calc(100% + 6px);right:0;z-index:850;width:min(340px,calc(100vw - 32px));max-height:72vh;overflow-y:auto;background:#ffffff;border:1.5px solid #93c5fd;border-radius:12px;padding:12px;box-shadow:0 14px 36px rgba(15,23,42,.24);}' +
+      '.ps163-pal-pop[hidden]{display:none !important;}' +
+      '.ps163-pal-hdr{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #e2e8f0;padding-bottom:8px;margin-bottom:8px;}' +
+      '.ps163-legend{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:11px;color:#334155;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px;margin-bottom:9px;}' +
+      '.ps163-lg-it{display:inline-flex;align-items:center;gap:4px;font-weight:600;}' +
+      '.ps163-lg-dot{width:11px;height:11px;border-radius:3px;display:inline-block;border:1px solid #cbd5e1;}' +
+      '.p-dot.ans.mrk{background:#7c3aed !important;color:#fff !important;border-color:#7c3aed !important;position:relative;}' +
+      '.p-dot.ans.mrk::after{content:"";position:absolute;top:2px;right:2px;width:7px;height:7px;border-radius:50%;background:#22c55e;border:1px solid #fff;}' +
+      '.ps163-mrk-active{background:#5b21b6 !important;box-shadow:0 0 0 2px #c4b5fd;}' +
+      '.ps163-hide{display:none !important;}';
+    document.head.appendChild(st);
+  }
+
+  function closeAllPalettes_() {
+    ['dl', 'cbt'].forEach(kind => {
+      const pop = $('v163_' + kind + '_pop');
+      const btn = $('v163_' + kind + '_palBtn');
+      if (pop) pop.hidden = true;
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    });
+  }
+
+  window.v163TogglePalette = function(kind, forceState) {
+    const pop = $('v163_' + kind + '_pop');
+    const btn = $('v163_' + kind + '_palBtn');
+    if (!pop || !btn) return;
+    const nextOpen = (typeof forceState === 'boolean') ? forceState : pop.hidden;
+    closeAllPalettes_();
+    pop.hidden = !nextOpen;
+    btn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+  };
+
+  function setupDailyHallLayout_() {
+    injectV163Css_();
+    const card = $('dailyHallCard');
+    if (!card || card.dataset.v163Ready === '1') return;
+
+    const topHdr = card.firstElementChild;
+    const titleEl = $('dlHallTitle');
+    const timerEl = $('dlTimer');
+    const palTitle = $('dlPalTitle');
+    const palGrid = $('dlPalette');
+    const oldSubBtn = card.querySelector('button[onclick*="confirmSubmitDaily"]');
+    if (!topHdr || !titleEl || !timerEl || !palGrid) return;
+
+    card.dataset.v163Ready = '1';
+    topHdr.className = 'ps163-top-hdr';
+    topHdr.removeAttribute('style');
+
+    const leftWrap = document.createElement('div');
+    leftWrap.className = 'ps163-top-left';
+    leftWrap.appendChild(titleEl);
+
+    const rightWrap = document.createElement('div');
+    rightWrap.className = 'ps163-top-right';
+
+    // Top-right Row 1 (Sabse upar right side): Timer + Submit Test button
+    const row1 = document.createElement('div');
+    row1.className = 'ps163-top-row';
+    const topSubBtn = document.createElement('button');
+    topSubBtn.type = 'button';
+    topSubBtn.id = 'v163_dl_topSub';
+    topSubBtn.className = 'btn btn-green btn-sm';
+    topSubBtn.textContent = '✅ सबमिट करें';
+    topSubBtn.onclick = () => confirmSubmitDaily();
+    row1.appendChild(timerEl);
+    row1.appendChild(topSubBtn);
+
+    // Top-right Row 2: Question Palette toggle button (hidden panel opens on click)
+    const row2 = document.createElement('div');
+    row2.className = 'ps163-top-row';
+    const palBtn = document.createElement('button');
+    palBtn.type = 'button';
+    palBtn.id = 'v163_dl_palBtn';
+    palBtn.className = 'ps163-pal-btn';
+    palBtn.setAttribute('aria-expanded', 'false');
+    palBtn.setAttribute('aria-controls', 'v163_dl_pop');
+    palBtn.textContent = '📋 प्रश्न पैलेट ▾';
+    palBtn.onclick = ev => { ev.stopPropagation(); window.v163TogglePalette('dl'); };
+    row2.appendChild(palBtn);
+
+    rightWrap.appendChild(row1);
+    rightWrap.appendChild(row2);
+
+    // Floating Top-Right Question Palette Popover
+    const pop = document.createElement('div');
+    pop.id = 'v163_dl_pop';
+    pop.className = 'ps163-pal-pop';
+    pop.hidden = true;
+    pop.innerHTML =
+      '<div class="ps163-pal-hdr">' +
+        '<b id="v163_dl_popTitle" style="font-size:13px;color:var(--navy);">प्रश्न पैलेट</b>' +
+        '<button type="button" class="btn btn-out btn-sm" onclick="v163TogglePalette(\'dl\',false)" aria-label="बंद करें">✕</button>' +
+      '</div>' +
+      '<div id="v163_dl_legend" class="ps163-legend"></div>';
+    if (palTitle) palTitle.classList.add('ps163-hide');
+    pop.appendChild(palGrid);
+
+    topHdr.innerHTML = '';
+    topHdr.appendChild(leftWrap);
+    topHdr.appendChild(rightWrap);
+    topHdr.appendChild(pop);
+
+    // Hide old bottom submit button & add Mark for Review button in Daily Mini Mock nav bar
+    if (oldSubBtn) oldSubBtn.classList.add('ps163-hide');
+    const navRow = card.querySelector('.between.mt .flex');
+    if (navRow && !$('v163_dl_mrkBtn')) {
+      const mrkBtn = document.createElement('button');
+      mrkBtn.type = 'button';
+      mrkBtn.id = 'v163_dl_mrkBtn';
+      mrkBtn.className = 'btn btn-purp';
+      mrkBtn.textContent = '🟣 मार्क फ़ॉर रिव्यू';
+      mrkBtn.onclick = () => window.dlToggleMark();
+      const nextBtn = navRow.querySelector('button[onclick*="dlNav(1)"]');
+      if (nextBtn) navRow.insertBefore(mrkBtn, nextBtn);
+      else navRow.appendChild(mrkBtn);
+    }
+  }
+
+  function setupCbtHallLayout_() {
+    injectV163Css_();
+    const card = $('cbtHallCard');
+    if (!card || card.dataset.v163Ready === '1') return;
+
+    const topHdr = card.firstElementChild;
+    const titleEl = $('cbtTitle');
+    const metaEl = $('cbtMeta');
+    const negEl = $('cbtNegBadge');
+    const timerEl = $('cbtTimer');
+    const palTitle = $('cbtPalTitle');
+    const palGrid = $('cbtPalette');
+    const oldSubBtn = card.querySelector('button[onclick*="confirmSubmitCBT"]');
+    if (!topHdr || !titleEl || !timerEl || !palGrid) return;
+
+    card.dataset.v163Ready = '1';
+    topHdr.className = 'ps163-top-hdr';
+    topHdr.removeAttribute('style');
+
+    const leftWrap = document.createElement('div');
+    leftWrap.className = 'ps163-top-left';
+    leftWrap.appendChild(titleEl);
+    if (metaEl) leftWrap.appendChild(metaEl);
+
+    const rightWrap = document.createElement('div');
+    rightWrap.className = 'ps163-top-right';
+
+    // Top-right Row 1 (Sabse upar right side): Timer + Submit Test button
+    const row1 = document.createElement('div');
+    row1.className = 'ps163-top-row';
+    const topSubBtn = document.createElement('button');
+    topSubBtn.type = 'button';
+    topSubBtn.id = 'v163_cbt_topSub';
+    topSubBtn.className = 'btn btn-green btn-sm';
+    topSubBtn.textContent = '✅ सबमिट करें';
+    topSubBtn.onclick = () => confirmSubmitCBT();
+    row1.appendChild(timerEl);
+    row1.appendChild(topSubBtn);
+
+    // Top-right Row 2: Negative Badge + Question Palette toggle button
+    const row2 = document.createElement('div');
+    row2.className = 'ps163-top-row';
+    if (negEl) row2.appendChild(negEl);
+    const palBtn = document.createElement('button');
+    palBtn.type = 'button';
+    palBtn.id = 'v163_cbt_palBtn';
+    palBtn.className = 'ps163-pal-btn';
+    palBtn.setAttribute('aria-expanded', 'false');
+    palBtn.setAttribute('aria-controls', 'v163_cbt_pop');
+    palBtn.textContent = '📋 प्रश्न पैलेट ▾';
+    palBtn.onclick = ev => { ev.stopPropagation(); window.v163TogglePalette('cbt'); };
+    row2.appendChild(palBtn);
+
+    rightWrap.appendChild(row1);
+    rightWrap.appendChild(row2);
+
+    // Floating Top-Right Question Palette Popover
+    const pop = document.createElement('div');
+    pop.id = 'v163_cbt_pop';
+    pop.className = 'ps163-pal-pop';
+    pop.hidden = true;
+    pop.innerHTML =
+      '<div class="ps163-pal-hdr">' +
+        '<b id="v163_cbt_popTitle" style="font-size:13px;color:var(--navy);">प्रश्न पैलेट</b>' +
+        '<button type="button" class="btn btn-out btn-sm" onclick="v163TogglePalette(\'cbt\',false)" aria-label="बंद करें">✕</button>' +
+      '</div>' +
+      '<div id="v163_cbt_legend" class="ps163-legend"></div>';
+    if (palTitle) palTitle.classList.add('ps163-hide');
+    pop.appendChild(palGrid);
+
+    topHdr.innerHTML = '';
+    topHdr.appendChild(leftWrap);
+    topHdr.appendChild(rightWrap);
+    topHdr.appendChild(pop);
+
+    // Hide old bottom submit button & upgrade Mark for Review button label
+    if (oldSubBtn) oldSubBtn.classList.add('ps163-hide');
+    const cbtMrkBtn = card.querySelector('button[onclick*="cbtToggleMark"]');
+    if (cbtMrkBtn) {
+      cbtMrkBtn.id = 'v163_cbt_mrkBtn';
+      cbtMrkBtn.textContent = '🟣 मार्क फ़ॉर रिव्यू';
+    }
+  }
+
+  function legendHtml_(ansCnt, mrkCnt, remCnt) {
+    return '<span class="ps163-lg-it"><i class="ps163-lg-dot" style="background:#16a34a;border-color:#16a34a;"></i>उत्तर दिया (' + ansCnt + ')</span>' +
+      '<span class="ps163-lg-it"><i class="ps163-lg-dot" style="background:#7c3aed;border-color:#7c3aed;"></i>मार्क रिव्यू (' + mrkCnt + ')</span>' +
+      '<span class="ps163-lg-it"><i class="ps163-lg-dot" style="background:#ffffff;"></i>शेष (' + remCnt + ')</span>';
+  }
+
+  // Daily Mini Mock Mark for Review toggle
+  window.dlToggleMark = function() {
+    if (!DAILY) return;
+    if (!DAILY.marked) DAILY.marked = {};
+    const i = DAILY.qIdx;
+    if (DAILY.marked[i]) delete DAILY.marked[i];
+    else DAILY.marked[i] = 1;
+    renderDailyQ();
+  };
+
+  window.v163JumpDaily = function(idx) {
+    if (!DAILY) return;
+    DAILY.qIdx = idx;
+    window.v163TogglePalette('dl', false);
+    renderDailyQ();
+  };
+
+  window.v163JumpCbt = function(idx) {
+    if (!CBT) return;
+    CBT.qIdx = idx;
+    window.v163TogglePalette('cbt', false);
+    renderCBT();
+  };
+
+  // Hook openDailyHall to initialize DAILY.marked & keep palette collapsed
+  const _v163OrigOpenDH = window.openDailyHall;
+  if (typeof _v163OrigOpenDH === 'function') {
+    window.openDailyHall = function(res, subKey) {
+      setupDailyHallLayout_();
+      _v163OrigOpenDH(res, subKey);
+      if (DAILY && !DAILY.marked) DAILY.marked = {};
+      closeAllPalettes_();
+    };
+  }
+
+  // Hook renderDailyQ to render Mark-for-Review states, top-right counts & auto-close on jump
+  const _v163OrigRenderDQ = window.renderDailyQ;
+  if (typeof _v163OrigRenderDQ === 'function') {
+    window.renderDailyQ = function() {
+      setupDailyHallLayout_();
+      if (DAILY && !DAILY.marked) DAILY.marked = {};
+      _v163OrigRenderDQ();
+      if (!DAILY || !Array.isArray(DAILY.questions)) return;
+
+      const cur = DAILY.qIdx, total = DAILY.questions.length;
+      let ansCnt = 0, mrkCnt = 0;
+      $('dlPalette').innerHTML = DAILY.questions.map((_, idx) => {
+        const isAns = DAILY.responses[idx] !== undefined;
+        const isMrk = !!(DAILY.marked && DAILY.marked[idx]);
+        if (isAns) ansCnt++;
+        if (isMrk) mrkCnt++;
+        const cls = (isAns ? ' ans' : '') + (isMrk ? ' mrk' : '') + (idx === cur ? ' cur' : '');
+        return '<button type="button" class="p-dot' + cls + '" onclick="v163JumpDaily(' + idx + ')">' + (idx + 1) + '</button>';
+      }).join('');
+
+      const remCnt = Math.max(0, total - ansCnt);
+      const palBtn = $('v163_dl_palBtn');
+      if (palBtn) palBtn.textContent = '📋 पैलेट (' + ansCnt + '/' + total + ') ▾';
+      const popT = $('v163_dl_popTitle');
+      if (popT) popT.textContent = 'प्रश्न पैलेट (1–' + total + ')';
+      const lg = $('v163_dl_legend');
+      if (lg) lg.innerHTML = legendHtml_(ansCnt, mrkCnt, remCnt);
+
+      const mrkBtn = $('v163_dl_mrkBtn');
+      if (mrkBtn) {
+        const isCurMrk = !!(DAILY.marked && DAILY.marked[cur]);
+        mrkBtn.textContent = isCurMrk ? '🟣 मार्क हटाएँ' : '🟣 मार्क फ़ॉर रिव्यू';
+        mrkBtn.classList.toggle('ps163-mrk-active', isCurMrk);
+      }
+    };
+  }
+
+  // Hook startFullMock to keep CBT palette collapsed initially
+  const _v163OrigStartFM = window.startFullMock;
+  if (typeof _v163OrigStartFM === 'function') {
+    window.startFullMock = async function(mid, allowRe) {
+      setupCbtHallLayout_();
+      await _v163OrigStartFM(mid, allowRe);
+      closeAllPalettes_();
+    };
+  }
+
+  // Hook renderCBT to render top-right palette counts, Answered+Marked state & Mark for Review label
+  const _v163OrigRenderCBT = window.renderCBT;
+  if (typeof _v163OrigRenderCBT === 'function') {
+    window.renderCBT = function() {
+      setupCbtHallLayout_();
+      _v163OrigRenderCBT();
+      if (!CBT || !CBT.secs || !CBT.secs[CBT.secIdx]) return;
+
+      const sec = CBT.secs[CBT.secIdx];
+      const list = CBT.questions[sec.key] || [];
+      const cur = CBT.qIdx, total = list.length;
+      let ansCnt = 0, mrkCnt = 0;
+
+      $('cbtPalette').innerHTML = list.map((_, idx) => {
+        const pk = sec.key + '_' + idx;
+        const isAns = CBT.responses[pk] !== undefined;
+        const isMrk = !!(CBT.marked && CBT.marked[pk]);
+        if (isAns) ansCnt++;
+        if (isMrk) mrkCnt++;
+        const cls = (isAns ? ' ans' : '') + (isMrk ? ' mrk' : '') + (idx === cur ? ' cur' : '');
+        return '<button type="button" class="p-dot' + cls + '" onclick="v163JumpCbt(' + idx + ')">' + (idx + 1) + '</button>';
+      }).join('');
+
+      const remCnt = Math.max(0, total - ansCnt);
+      const palBtn = $('v163_cbt_palBtn');
+      if (palBtn) palBtn.textContent = '📋 पैलेट (' + ansCnt + '/' + total + ') ▾';
+      const popT = $('v163_cbt_popTitle');
+      if (popT) popT.textContent = sec.name + ' — पैलेट (1–' + total + ')';
+      const lg = $('v163_cbt_legend');
+      if (lg) lg.innerHTML = legendHtml_(ansCnt, mrkCnt, remCnt);
+
+      const mrkBtn = $('v163_cbt_mrkBtn');
+      if (mrkBtn) {
+        const isCurMrk = !!(CBT.marked && CBT.marked[sec.key + '_' + cur]);
+        mrkBtn.textContent = isCurMrk ? '🟣 मार्क हटाएँ' : '🟣 मार्क फ़ॉर रिव्यू';
+        mrkBtn.classList.toggle('ps163-mrk-active', isCurMrk);
+      }
+    };
+  }
+
+  // Close palette cleanly on outside click or Escape key
+  document.addEventListener('click', ev => {
+    const t = ev.target;
+    if (!t || !t.closest) return;
+    if (t.closest('.ps163-pal-pop, .ps163-pal-btn')) return;
+    closeAllPalettes_();
+  });
+
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape') closeAllPalettes_();
+  });
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => { setupDailyHallLayout_(); setupCbtHallLayout_(); });
+  } else {
+    setupDailyHallLayout_();
+    setupCbtHallLayout_();
+  }
+})();
+// === END OF v16.3 EXAM HALL UI UPGRADE ===
