@@ -3013,3 +3013,86 @@ setInterval(() => autoBgCheck_(false), 90000);
   }, 500);
 })();
 // === END OF v16.4 NOTIFICATIONS FRONTEND ===
+// =========================================================================
+// v16.5 AUTO-NOTIFICATION UI UPGRADE (ZERO MANUAL TYPING + EXACT SUBJECT/DATE JUMP)
+// Hides manual Title/Message form inside Optional collapse; adds 1-click Auto-Sync
+// Paste at the VERY BOTTOM of app.js -> Commit changes
+// =========================================================================
+
+(function() {
+  // 1. Direct tap on Notification opens the exact Subject Folder or Full Mock immediately
+  window.v164NotifAction = function(type, targetKey) {
+    closeModal();
+    if (!isStuIn()) { openUnifiedLogin('student'); return; }
+    const parts = String(targetKey || '').split('|');
+    const mainKey = parts[0] || '';
+    if (type === 'FULL') {
+      ps16TileClick('full');
+    } else if (type === 'DAILY') {
+      psAppTab = 'tests';
+      if (typeof syncAppUi_ === 'function') syncAppUi_();
+      showStudentTab('daily');
+      if (mainKey) v11OpenDailyFolder(mainKey);
+      else renderDailyCards();
+    } else {
+      ps16SwitchNav('tests');
+    }
+  };
+
+  // 2. 1-Click Admin Auto-Sync for already-saved Mini Mocks & Full Mocks
+  window.v165SyncAutoNotifs = async function() {
+    const r = await admCall('सभी मिनी मॉक व फुल मॉक के ऑटो नोटिफिकेशन सिंक हो रहे हैं...', 'adminSyncAllAutoNotifs', ADM_PASS);
+    if (r && r.ok) {
+      alert(r.message);
+      refreshAdminData();
+    }
+  };
+
+  // 3. Upgrade Admin Notification Card so it NEVER asks Admin to type Title/Message
+  function upgradeAdminNotifUi_() {
+    const card = $('v164AdmNotifCard');
+    if (!card || !ADM_DATA) return;
+    const cfg = ADM_DATA.bhartiConfig || {}, s = ADM_DATA.settings || {};
+    const bOpts = '<option value="ALL">सभी भर्तियाँ (ALL Students)</option>' + Object.keys(cfg).map(k => `<option value="${k}">${esc(cfg[k].label || k)}</option>`).join('');
+    const list = Array.isArray(ADM_DATA.notifications) ? ADM_DATA.notifications : [];
+    const rows = list.slice(0, 20).map(n =>
+      `<tr><td><b>${esc(n.Title)}</b><br><small>${esc(n.Body)}</small></td><td>${esc(n.PostFolder === 'ALL' ? n.Bharti : n.PostFolder)}</td><td><small>${esc(n.CreatedAt || '')}</small></td><td><button type="button" class="btn btn-red btn-sm" onclick="v164AdmDelNotif('${escJs(n.NotifId)}')">🗑️</button></td></tr>`
+    );
+
+    card.innerHTML =
+      '<div class="between mb">' +
+        '<h3>🔔 ऑटोमैटिक मॉक नोटिफिकेशन (100% Auto)</h3>' +
+        '<span class="badge b-on">✅ ऑटो चालू है</span>' +
+      '</div>' +
+      '<div class="alert a-ok" style="margin-top:0;">' +
+        '<b>आपको शीर्षक या संदेश लिखने की ज़रूरत नहीं है!</b> जैसे ही किसी भर्ती के किसी भी विषय (गणित, रीजनिंग, GK, हिंदी, घटना चक्र आदि) का <b>मिनी मॉक</b> या <b>फुल CBT मॉक</b> तैयार होता है, <b>भर्ती + विषय + तारीख (DD-MM-YYYY)</b> के साथ नोटिफिकेशन उस भर्ती के छात्रों को अपने-आप चला जाता है और देखने के <b>24 घंटे बाद स्वतः हट जाता है</b>।' +
+      '</div>' +
+      '<div class="flex mb">' +
+        '<button type="button" class="btn btn-green" onclick="v165SyncAutoNotifs()">🔄 पहले से सेव्ड सभी मॉक के नोटिफिकेशन सिंक करें</button>' +
+      '</div>' +
+      tbl(['ऑटो जारी नोटिफिकेशन (भर्ती + विषय + तारीख)', 'लक्ष्य भर्ती / पोस्ट', 'समय', 'हटाएँ'], rows, 'अभी कोई नोटिफिकेशन नहीं है — ऊपर सिंक बटन दबाएँ या कोई नया मॉक बनाएँ।') +
+      '<details class="ps-folder mt"><summary><span>📢 वैकल्पिक: अलग से कस्टम सूचना भेजें (Optional)</span><span class="badge b-off">Manual</span></summary><div class="ps-folder-body">' +
+        '<div class="grid g2">' +
+          '<div><label>भर्ती चुनें</label><select id="v164_nb" onchange="v164FillNotifPosts()">' + bOpts + '</select></div>' +
+          '<div><label>पोस्ट चुनें</label><select id="v164_np"><option value="ALL">सभी पोस्ट (ALL)</option></select></div>' +
+          '<div><label>शीर्षक (वैकल्पिक)</label><input id="v164_nt" placeholder="जैसे: कल सुबह 8 बजे विशेष टेस्ट"></div>' +
+          '<div><label>संदेश (वैकल्पिक)</label><input id="v164_nm" placeholder="अपनी कस्टम सूचना लिखें..."></div>' +
+        '</div>' +
+        '<button type="button" class="btn btn-blue btn-sm mt" onclick="v164AdmSendNotif()">📢 कस्टम सूचना भेजें</button>' +
+      '</div></details>' +
+      '<details class="ps-folder mt"><summary><span>🚀 वैकल्पिक: ऐप बंद होने पर भी फ्री Background Push (OneSignal)</span><span class="badge b-info">Optional</span></summary><div class="ps-folder-body">' +
+        '<div class="grid g2"><div><label>OneSignal App ID</label><input id="v164_os_id" value="' + esc(s.oneSignalAppId || '') + '" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></div><div><label>OneSignal REST API Key</label><input id="v164_os_key" type="password" value="' + esc(s.oneSignalApiKey || '') + '" placeholder="os_v2_app_..."></div></div>' +
+        '<button type="button" class="btn btn-green btn-sm mt" onclick="v164SaveOneSignal()">💾 OneSignal सेव करें</button>' +
+      '</div></details>';
+  }
+
+  const _v165OrigAdm = window.renderAdminDashboard;
+  if (typeof _v165OrigAdm === 'function') {
+    window.renderAdminDashboard = function() {
+      _v165OrigAdm();
+      upgradeAdminNotifUi_();
+    };
+  }
+  setTimeout(upgradeAdminNotifUi_, 600);
+})();
+// === END OF v16.5 AUTO NOTIFICATIONS FRONTEND ===
