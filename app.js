@@ -3387,3 +3387,86 @@ setInterval(() => autoBgCheck_(false), 90000);
   wrapAdmConfirm_('v16RunCleanAndSchedule', () => 'पुराने अधूरे/गलत मॉक हटाकर, घटना चक्र फ़ोल्डर सिंक करें और रात का ऑटो शेड्यूल चालू करें?', false);
 })();
 // === END OF v16.7 BRANDED DIALOGS ===
+// =========================================================================
+// v16.8 FIX: CLEAR FULL-PDF UPLOAD LOADER (NO CONFUSING "1/1")
+// + RESTORE PER-SAMPLE-PAPER EASY / MODERATE / HARD % & RECURRING TOPICS BADGES
+// Paste at the VERY BOTTOM of app.js -> Commit changes
+// =========================================================================
+
+(function() {
+  // 1. Clean PDF Upload Loader (shows "सभी पेज एक साथ" instead of misleading "(1/1)")
+  window.admUploadPdf = async function() {
+    const fEl = $('adm_pdf_file'), files = fEl && fEl.files ? Array.from(fEl.files) : [];
+    if (!files.length) return alert('कृपया PDF फाइल चुनें।');
+    for (let i = 0; i < files.length; i++) {
+      if (files[i].size > 15 * 1024 * 1024) return alert(`"${files[i].name}" का साइज 15 MB से बड़ा है। कृपया 15 MB से कम की PDF चुनें।`);
+    }
+    const b = $('adm_pdf_b').value, p = $('adm_pdf_p').value;
+    const isSyl = $('adm_pdf_type').value === 'SYLLABUS';
+    const fn = isSyl ? 'adminUploadSyllabusPdf' : 'adminUploadSamplePdf';
+    const logs = [];
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      const fileTag = files.length > 1 ? ` (फाइल ${i + 1}/${files.length})` : ' (सभी पेज एक साथ)';
+      showLoader(true, `[${p}] ${isSyl ? 'पूरा सिलेबस' : 'पूरा सैंपल पेपर'}${fileTag} "${f.name}" पढ़ा व विश्लेषित किया जा रहा है...`);
+      try {
+        const b64 = await readDataUrl_(f);
+        const r = await rpc(fn, ADM_PASS, b, p, f.name, b64);
+        logs.push(r && r.ok ? r.message : `❌ ${f.name}: ${(r && r.error) || 'अपलोड असफल'}`);
+      } catch (e) {
+        logs.push(`❌ ${f.name}: ${e.message || 'त्रुटि'}`);
+      }
+      if (i < files.length - 1) await sleep(1200);
+    }
+    showLoader(false);
+    fEl.value = '';
+    alert(logs.join('\n\n'));
+    refreshAdminData();
+  };
+
+  // 2. Restore full Per-Paper Easy / Moderate / Hard % badges & recurringTopics in Blueprints table
+  function renderRichBlueprints_() {
+    const box = $('admBlueprintsTable');
+    if (!box || !ADM_DATA) return;
+    const bps = ADM_DATA.blueprints || [];
+    if (!bps.length) return;
+    const rows = bps.map(bp => {
+      const papers = Array.isArray(bp.samplePapers) ? bp.samplePapers : [];
+      const df = bp.combinedDifficulty || { easy: 35, moderate: 45, hard: 20 };
+      const stB = bp.isReady ? `<span class="badge b-on">✅ LIVE (${papers.length} सैंपल)</span>` : `<span class="badge b-warn">⏳ DRAFT</span>`;
+      const caB = bp.hasCurrentAffairs ? `<span class="badge b-info" style="margin-left:4px;">📰 घटना चक्र</span>` : '';
+      const syl = bp.syllabusUploaded
+        ? `<div style="font-size:12px;color:#166534;"><b>सिलेबस:</b> ${esc(bp.syllabusFile || 'OK')} (<b>${bp.totalQuestions}Q / ${bp.durationMinutes}m</b>)</div>`
+        : `<div style="font-size:12px;color:#b91c1c;"><b>सिलेबस:</b> ❌ अपलोड बाकी</div>`;
+      const tr = papers.length
+        ? `<div style="font-size:12px;background:#eff6ff;padding:6px 8px;border-radius:6px;margin:6px 0;color:#1e3a8a;"><b>📊 संयुक्त ट्रेंड (${papers.length} पेपर):</b> सरल ${df.easy}% • मध्यम ${df.moderate}% • कठिन ${df.hard}%<br><small>${esc(bp.combinedTrendSummary || '')}</small></div>`
+        : `<div style="font-size:12px;color:#b91c1c;margin:4px 0;"><b>सैंपल पेपर:</b> ❌ कम से कम 1 अपलोड करें</div>`;
+      const listHtml = papers.map((sp, i) => {
+        const sd = sp.difficulty || { easy: 35, moderate: 45, hard: 20 };
+        const nm = sp.driveUrl
+          ? `<a href="${esc(sp.driveUrl)}" target="_blank" style="color:var(--blue);font-weight:700;text-decoration:none;">📄 ${i + 1}. ${esc(sp.fileName)}</a>`
+          : `<b>📄 ${i + 1}. ${esc(sp.fileName)}</b>`;
+        return `<div class="between" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:5px 8px;margin-top:4px;font-size:12px;">
+          <div>${nm} <span class="badge b-info">सरल:${sd.easy}% मध्यम:${sd.moderate}% कठिन:${sd.hard}%</span>${sp.recurringTopics ? `<div style="color:#475569;font-size:11px;margin-top:2px;"><b>टॉपिक:</b> ${esc(sp.recurringTopics)}</div>` : ''}</div>
+          <button type="button" class="btn btn-red btn-sm" onclick="admDelSingleSample('${escJs(bp.Bharti)}','${escJs(bp.PostFolder)}','${escJs(sp.id)}','${escJs(sp.fileName)}')">🗑️</button>
+        </div>`;
+      }).join('');
+      return `<tr>
+        <td><b>${esc(bp.PostFolder)}</b><br><small>${esc(bp.Bharti)}</small><div style="margin-top:4px;">${stB}${caB}</div></td>
+        <td>${syl}${tr}${listHtml}</td>
+        <td><div class="flex"><button type="button" class="btn btn-blue btn-sm" onclick="v14OpenEditBharti('${escJs(bp.Bharti)}','${escJs(bp.PostFolder)}')">✏️ एडिट</button><button type="button" class="btn btn-red btn-sm" onclick="admDelBp('${escJs(bp.BlueprintKey)}','${escJs(bp.Bharti)}','${escJs(bp.PostFolder)}')">सब हटाएँ</button></div></td>
+      </tr>`;
+    });
+    box.innerHTML = tbl(['भर्ती / पोस्ट', 'सिलेबस, E/M/H% ट्रेंड व अलग-अलग सैंपल पेपर्स', 'कार्रवाई'], rows, 'कोई रिकॉर्ड नहीं है।');
+  }
+
+  const _v168OrigAdm = window.renderAdminDashboard;
+  if (typeof _v168OrigAdm === 'function') {
+    window.renderAdminDashboard = function() {
+      _v168OrigAdm();
+      renderRichBlueprints_();
+    };
+  }
+  if (typeof ADM_DATA !== 'undefined' && ADM_DATA) renderRichBlueprints_();
+})();
+// === END OF v16.8 PDF & SAMPLE UI FIX ===
