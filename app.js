@@ -3974,3 +3974,286 @@ async function confirmResetPassword() {
     checkSecretHash_();
   }
 })();
+// =========================================================================
+// v14.0 ADMIN EDIT BUTTON FOR ALL BHARTIS (PERMANENT + CUSTOM) & SYLLABUS EDITOR
+// + CURRENT AFFAIRS (समसामयिकी घटना चक्र) FOLDER & 10-Q MINI / 8-Q FULL MOCK SUPPORT
+// Paste at the VERY BOTTOM of app.js -> Commit changes (No index.html edit needed)
+// =========================================================================
+
+(function() {
+  const escJs = s => esc(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+  // 1. Inject "✏️ एडिट करें" button on EVERY Bharti/Post card & table row in Admin Panel
+  function injectAdminEditButtons_() {
+    const admRoot = $('adminPortalView') || $('adminView') || $('adminDashboard') || document.body;
+    if (!admRoot) return;
+
+    // A) Inject Edit button next to every Bharti/Post selector in Syllabus / AI tabs
+    ['adm_doc_p', 'adm_ai_p'].forEach(selId => {
+      const pSel = $(selId);
+      const bSel = $(selId.replace('_p', '_b'));
+      if (!pSel || !bSel) return;
+      const btnId = 'v14_btn_' + selId;
+      let btn = $(btnId);
+      if (!btn) {
+        btn = document.createElement('button');
+        btn.id = btnId;
+        btn.type = 'button';
+        btn.className = 'btn btn-amber btn-sm';
+        btn.style.marginLeft = '6px';
+        btn.textContent = '✏️ भर्ती / सिलेबस एडिट';
+        btn.onclick = () => window.v14OpenEditBharti(bSel.value, pSel.value);
+        pSel.parentNode.insertBefore(btn, pSel.nextSibling);
+      }
+    });
+
+    // B) Inject Edit button on every row of Syllabus / Bharti list table (for both Permanent & Custom Bhartis)
+    admRoot.querySelectorAll('tr').forEach(tr => {
+      if (tr.dataset.v14RowDone) return;
+      const actBtn = tr.querySelector('button[onclick*="admDelBp"], button[onclick*="admDelCustom"], button[onclick*="adminDeleteBlueprint"], button[onclick*="adminDeleteCustomBhartiOrPost"]');
+      if (!actBtn) return;
+      const oc = actBtn.getAttribute('onclick') || '';
+      const m = oc.match(/\(\s*'([^']+)'\s*,\s*'([^']*)'/);
+      if (!m) return;
+      tr.dataset.v14RowDone = '1';
+
+      const bKey = m[1], pName = m[2];
+      const edBtn = document.createElement('button');
+      edBtn.type = 'button';
+      edBtn.className = 'btn btn-blue btn-sm';
+      edBtn.style.marginRight = '5px';
+      edBtn.textContent = '✏️ एडिट';
+      edBtn.onclick = () => window.v14OpenEditBharti(bKey, pName);
+      actBtn.parentNode.insertBefore(edBtn, actBtn);
+    });
+  }
+
+  // 2. Open Full Edit Modal (Bharti Name, Post Name, Syllabus Summary, Subjects & Current Affairs Toggle)
+  window.v14OpenEditBharti = async function(bKey, pName) {
+    if (!bKey) return alert('❌ कृपया पहले भर्ती चुनें।');
+    showLoader(true, 'भर्ती और सिलेबस विवरण लोड हो रहा है...');
+    try {
+      const r = await rpc('adminGetBhartiEditDetails', ADM_PASS, bKey, pName || '');
+      showLoader(false);
+      if (!r || !r.ok) return alert('❌ ' + ((r && r.error) || 'विवरण लोड नहीं हो सका।'));
+
+      const subs = Array.isArray(r.subjects) ? r.subjects : [];
+      const hasCA = subs.some(s => String(s.key || '').toLowerCase() === 'current_affairs' || /(समसामयिक|समसामियिक|घटना\s*चक्र|current\s*affairs)/i.test(String(s.name || '')));
+
+      const subRowsHtml = subs.map((s, idx) => v14BuildSubRowHtml_(s, idx)).join('');
+
+      openModal(
+        '<div class="between mb">' +
+          '<h3 style="color:var(--navy);">✏️ भर्ती व सिलेबस एडिट करें (' + esc(r.bhartiKey) + ')</h3>' +
+          '<button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button>' +
+        '</div>' +
+        '<div style="max-height:76vh;overflow-y:auto;padding-right:4px;">' +
+          '<div class="grid2" style="gap:10px;margin-bottom:10px;">' +
+            '<div>' +
+              '<label style="font-weight:700;font-size:12px;">भर्ती का नाम (Bharti Name)</label>' +
+              '<input id="v14_ed_blabel" type="text" value="' + esc(r.bhartiLabel) + '" placeholder="जैसे: UP Police / Railway ALP">' +
+            '</div>' +
+            '<div>' +
+              '<label style="font-weight:700;font-size:12px;">पोस्ट / पद का नाम (Post Name)</label>' +
+              '<input id="v14_ed_post" type="text" value="' + esc(r.postFolder) + '" placeholder="जैसे: Constable / Technician">' +
+            '</div>' +
+          '</div>' +
+          '<div style="margin-bottom:10px;">' +
+            '<label style="font-weight:700;font-size:12px;">सिलेबस व परीक्षा स्तर विवरण (Syllabus Summary — समसामयिकी घटना चक्र लिखने पर फ़ोल्डर स्वतः जुड़ेगा)</label>' +
+            '<textarea id="v14_ed_lvl" rows="3" style="width:100%;font-size:13px;" placeholder="सिलेबस के मुख्य बिंदु लिखें...">' + esc(r.levelSummary) + '</textarea>' +
+          '</div>' +
+          '<div style="margin-bottom:10px;">' +
+            '<label style="font-weight:700;font-size:12px;">सैंपल पेपर पैटर्न सारांश (Sample Paper Summary)</label>' +
+            '<textarea id="v14_ed_smp" rows="2" style="width:100%;font-size:13px;" placeholder="सैंपल पेपर का पैटर्न...">' + esc(r.sampleSummary) + '</textarea>' +
+          '</div>' +
+          '<div class="between" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 10px;margin-bottom:10px;">' +
+            '<div>' +
+              '<b style="font-size:13px;color:#1e3a8a;">📰 समसामयिकी / घटना चक्र (Current Affairs) फ़ोल्डर</b>' +
+              '<div style="font-size:11.5px;color:#475569;">मिनी मॉक में 10 प्रश्न और फुल मॉक में 8 प्रश्न (7–10) स्वतः जुड़ेंगे</div>' +
+            '</div>' +
+            '<button type="button" class="btn btn-blue btn-sm" onclick="v14AddCurrentAffairsRow()">' + (hasCA ? '✅ जुड़ा हुआ है' : '➕ घटना चक्र जोड़ें') + '</button>' +
+          '</div>' +
+          '<div class="between mb">' +
+            '<b style="font-size:13px;color:var(--navy);">📚 विषय सूची (Subjects, Mini Qs, Full Qs & Topics)</b>' +
+            '<button type="button" class="btn btn-green btn-sm" onclick="v14AddSubjectRow()">➕ नया विषय जोड़ें</button>' +
+          '</div>' +
+          '<div id="v14_sub_list">' + (subRowsHtml || '<div class="alert a-info">अभी इस पोस्ट का सिलेबस अपलोड नहीं है। ऊपर "➕ नया विषय जोड़ें" से विषय जोड़ सकते हैं।</div>') + '</div>' +
+        '</div>' +
+        '<div class="flex" style="justify-content:flex-end;gap:8px;margin-top:12px;border-top:1px solid #e2e8f0;padding-top:10px;">' +
+          '<button type="button" class="btn btn-out" onclick="closeModal()">रद्द करें</button>' +
+          '<button type="button" id="v14_save_btn" class="btn btn-green" onclick="v14SaveEditedBharti(\'' + escJs(r.bhartiKey) + '\',\'' + escJs(r.postFolder) + '\')">💾 सभी बदलाव सेव करें</button>' +
+        '</div>'
+      );
+    } catch (e) {
+      showLoader(false);
+      alert('❌ त्रुटि: ' + (e.message || e));
+    }
+  };
+
+  function v14BuildSubRowHtml_(s, idx) {
+    const nm = s && s.name ? s.name : '';
+    const ky = s && s.key ? s.key : '';
+    const mc = s && s.miniCount ? s.miniCount : 20;
+    const fc = s && s.fullCount ? s.fullCount : 25;
+    const tp = s && s.topics ? s.topics : '';
+    return '<div class="v14-sub-item" data-key="' + esc(ky) + '" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:8px;margin-bottom:8px;">' +
+      '<div style="display:grid;grid-template-columns:2fr 72px 72px auto;gap:6px;align-items:center;">' +
+        '<input type="text" class="v14-s-name" value="' + esc(nm) + '" placeholder="विषय का नाम">' +
+        '<input type="number" class="v14-s-mini" value="' + esc(String(mc)) + '" min="5" max="100" title="मिनी मॉक प्रश्न">' +
+        '<input type="number" class="v14-s-full" value="' + esc(String(fc)) + '" min="5" max="150" title="फुल मॉक प्रश्न">' +
+        '<button type="button" class="btn btn-red btn-sm" onclick="this.closest(\'.v14-sub-item\').remove()" title="विषय हटाएँ">🗑️</button>' +
+      '</div>' +
+      '<input type="text" class="v14-s-topics" value="' + esc(tp) + '" placeholder="इस विषय के मुख्य टॉपिक..." style="margin-top:5px;font-size:12px;">' +
+    '</div>';
+  }
+
+  window.v14AddSubjectRow = function() {
+    const box = $('v14_sub_list');
+    if (!box) return;
+    const emptyAlert = box.querySelector('.alert');
+    if (emptyAlert) emptyAlert.remove();
+    box.insertAdjacentHTML('beforeend', v14BuildSubRowHtml_({ key: '', name: '', miniCount: 20, fullCount: 25, topics: '' }, box.children.length));
+  };
+
+  window.v14AddCurrentAffairsRow = function() {
+    const box = $('v14_sub_list');
+    if (!box) return;
+    const exists = Array.from(box.querySelectorAll('.v14-sub-item')).some(el =>
+      String(el.dataset.key || '').toLowerCase() === 'current_affairs' ||
+      /(समसामयिक|समसामियिक|घटना\s*चक्र|current\s*affairs)/i.test((el.querySelector('.v14-s-name') || {}).value || '')
+    );
+    if (exists) return alert('✅ इस भर्ती में समसामयिकी / घटना चक्र का फ़ोल्डर पहले से जुड़ा हुआ है!');
+    const emptyAlert = box.querySelector('.alert');
+    if (emptyAlert) emptyAlert.remove();
+    box.insertAdjacentHTML('beforeend', v14BuildSubRowHtml_({
+      key: 'current_affairs',
+      name: 'समसामयिकी / घटना चक्र (Current Affairs)',
+      miniCount: 10,
+      fullCount: 8,
+      topics: 'राष्ट्रीय व अंतरराष्ट्रीय समसामयिकी घटना चक्र, सरकारी योजनाएँ, पुरस्कार, खेलकूद, प्रमुख नियुक्तियाँ, बजट व सूचकांक'
+    }, box.children.length));
+  };
+
+  window.v14SaveEditedBharti = async function(bKey, oldPost) {
+    const newLabel = ($('v14_ed_blabel') && $('v14_ed_blabel').value.trim()) || '';
+    const newPost = ($('v14_ed_post') && $('v14_ed_post').value.trim()) || oldPost;
+    const levelSummary = $('v14_ed_lvl') ? $('v14_ed_lvl').value.trim() : '';
+    const sampleSummary = $('v14_ed_smp') ? $('v14_ed_smp').value.trim() : '';
+
+    const subjects = [];
+    document.querySelectorAll('#v14_sub_list .v14-sub-item').forEach(el => {
+      const name = (el.querySelector('.v14-s-name') || {}).value.trim();
+      if (!name) return;
+      subjects.push({
+        key: el.dataset.key || '',
+        name,
+        miniCount: Number((el.querySelector('.v14-s-mini') || {}).value) || 20,
+        fullCount: Number((el.querySelector('.v14-s-full') || {}).value) || 25,
+        topics: (el.querySelector('.v14-s-topics') || {}).value.trim()
+      });
+    });
+
+    const btn = $('v14_save_btn');
+    if (btn) { btn.disabled = true; btn.textContent = 'सेव हो रहा है...'; }
+    try {
+      const r = await rpc('adminUpdateBhartiAndSyllabus', ADM_PASS, {
+        bhartiKey: bKey,
+        bhartiLabel: newLabel,
+        oldPostFolder: oldPost,
+        newPostFolder: newPost,
+        levelSummary,
+        sampleSummary,
+        subjects
+      });
+      if (!r || !r.ok) {
+        if (btn) { btn.disabled = false; btn.textContent = '💾 सभी बदलाव सेव करें'; }
+        return alert('❌ ' + ((r && r.error) || 'सेव नहीं हो सका।'));
+      }
+      closeModal();
+      alert(r.message);
+      if (typeof refreshAdminData === 'function') refreshAdminData();
+      if (typeof loadPublicState === 'function') loadPublicState();
+    } catch (e) {
+      if (btn) { btn.disabled = false; btn.textContent = '💾 सभी बदलाव सेव करें'; }
+      alert('❌ त्रुटि: ' + (e.message || e));
+    }
+  };
+
+  // Hook Admin Dashboard renders so Edit buttons always appear
+  const _v14OrigAdm = window.renderAdminDashboard;
+  window.renderAdminDashboard = function() {
+    if (typeof _v14OrigAdm === 'function') _v14OrigAdm();
+    setTimeout(injectAdminEditButtons_, 60);
+  };
+  if (typeof ADM_DATA !== 'undefined' && ADM_DATA) setTimeout(injectAdminEditButtons_, 60);
+})();
+// =========================================================================
+// v15.0 STRICT QUESTION-COUNT GUARD + CLEANUP & STAGGERED SCHEDULE BUTTON
+// Never shows incomplete/corrupted mock sets to students; lets admin clean & schedule
+// Paste at the VERY BOTTOM of app.js -> Commit changes (No index.html edit needed)
+// =========================================================================
+
+(function() {
+  function v15HasBadSvgOrSpoiler_(q) {
+    if (!q || !q.q || !Array.isArray(q.o) || q.o.length !== 4) return true;
+    const txt = String(q.q || '') + ' ' + String(q.q_en || '');
+    if (/\bSVG\b|viewBox|xmlns|o_svg|क्वाड्रेंट|पॉइंटर्स|फ्लोचार्ट|लॉजिक गेट/i.test(txt)) return true;
+    if (q.svg) {
+      const s = String(q.svg);
+      const polyPts = (s.match(/<polyline\b[^>]*points\s*=\s*["'][^"']+["']/gi) || []).join(' ');
+      const ptsCount = (polyPts.match(/-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?/g) || []).length;
+      if (/(दिशा|मीटर|दूरी|सिपाही|व्यक्ति|north|south|east|west|meter|distance)/i.test(txt) && ptsCount >= 4) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  const _v15_origStartDaily = window.startDailyMini;
+  if (typeof _v15_origStartDaily === 'function') {
+    window.startDailyMini = async function(subKey, dtKey) {
+      await _v15_origStartDaily(subKey, dtKey);
+      if (window.DAILY && Array.isArray(window.DAILY.questions)) {
+        const expected = Number(window.DAILY.expectedCount || window.DAILY.questions.length || 0);
+        const badCount = window.DAILY.questions.some(v15HasBadSvgOrSpoiler_);
+        if (badCount || (expected > 0 && window.DAILY.questions.length < expected)) {
+          window.DAILY = null;
+          if ($('dailyHallCard')) $('dailyHallCard').classList.add('hidden');
+          alert('⚠️ यह मिनी मॉक अभी पूरा या त्रुटि-रहित तैयार नहीं है। कृपया एडमिन पैनल से इसे दोबारा जनरेट करें।');
+        }
+      }
+    };
+  }
+
+  function v15InjectAdminTools_() {
+    const admRoot = $('adminPortalView') || $('adminView') || $('adminDashboard') || document.body;
+    if (!admRoot || $('v15CleanSchedBtn')) return;
+    const targetBar = admRoot.querySelector('.flex') || admRoot;
+    const btn = document.createElement('button');
+    btn.id = 'v15CleanSchedBtn';
+    btn.type = 'button';
+    btn.className = 'btn btn-amber btn-sm';
+    btn.textContent = '🧹 अधूरे मॉक हटाएँ + रात शेड्यूल चालू करें';
+    btn.onclick = async () => {
+      if (!confirm('क्या आप पुराने अधूरे/गलत मॉक हटाकर रात 12–सुबह 7 (मिनी) व रविवार रात 12–सुबह 8 (फुल मॉक) शेड्यूल चालू करना चाहते हैं?')) return;
+      showLoader(true, 'अधूरे मॉक साफ़ किए जा रहे हैं और शेड्यूल सेट हो रहा है...');
+      try {
+        const r = await rpc('v15_adminCleanAndSchedule', ADM_PASS);
+        showLoader(false);
+        alert((r && r.message) || 'पूरा हुआ।');
+        if (typeof refreshAdminData === 'function') refreshAdminData();
+      } catch (e) {
+        showLoader(false);
+        alert('❌ त्रुटि: ' + ((e && e.message) || e));
+      }
+    };
+    targetBar.appendChild(btn);
+  }
+
+  const _v15OrigAdm = window.renderAdminDashboard;
+  window.renderAdminDashboard = function() {
+    if (typeof _v15OrigAdm === 'function') _v15OrigAdm();
+    setTimeout(v15InjectAdminTools_, 80);
+  };
+  if (typeof ADM_DATA !== 'undefined' && ADM_DATA) setTimeout(v15InjectAdminTools_, 80);
+})();
