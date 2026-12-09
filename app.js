@@ -3096,3 +3096,280 @@ setInterval(() => autoBgCheck_(false), 90000);
   setTimeout(upgradeAdminNotifUi_, 600);
 })();
 // === END OF v16.5 AUTO NOTIFICATIONS FRONTEND ===
+// =========================================================================
+// v16.6 BRANDED "परीक्षा सेतु" ALERT & CONFIRM DIALOGS (NO "rahul7830-stack.github.io says")
+// Replaces ALL native browser alert() & confirm() popups across Student, Exam & Admin
+// Paste at the VERY BOTTOM of app.js -> Commit changes (No Code.gs edit needed)
+// =========================================================================
+
+(function() {
+  let queue = [];
+  let activeDlg = null;
+
+  function injectV166Css_() {
+    if ($('v166BrandDlgCss')) return;
+    const st = document.createElement('style');
+    st.id = 'v166BrandDlgCss';
+    st.textContent =
+      '#ps166Dlg{border:none;border-radius:16px;padding:0;width:min(400px,calc(100vw - 28px));max-width:94vw;box-shadow:0 20px 50px rgba(15,23,42,.35);background:#fff;overflow:hidden;margin:auto;}' +
+      '#ps166Dlg::backdrop{background:rgba(15,23,42,.58);backdrop-filter:blur(2px);}' +
+      '.ps166-fallback-bg{position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.58);display:flex;align-items:center;justify-content:center;padding:14px;}' +
+      '.ps166-fallback-bg.hidden{display:none !important;}' +
+      '.ps166-card{background:#fff;border-radius:16px;width:min(400px,100%);overflow:hidden;box-shadow:0 20px 50px rgba(15,23,42,.35);}' +
+      '.ps166-hdr{background:linear-gradient(135deg,#1565c0,#1e3a8a);color:#fff;padding:12px 15px;display:flex;align-items:center;gap:10px;}' +
+      '.ps166-hdr img{width:28px;height:28px;border-radius:7px;object-fit:cover;border:1px solid rgba(255,255,255,.4);background:#1e3a8a;}' +
+      '.ps166-hdr-t{font-size:15px;font-weight:800;letter-spacing:.2px;}' +
+      '.ps166-body{padding:16px 16px 12px;font-size:14px;color:#0f172a;line-height:1.55;white-space:pre-line;word-break:break-word;max-height:60vh;overflow-y:auto;}' +
+      '.ps166-foot{padding:10px 15px 14px;display:flex;justify-content:flex-end;gap:8px;background:#f8fafc;border-top:1px solid #e2e8f0;}';
+    document.head.appendChild(st);
+  }
+
+  function ensureDlgNode_() {
+    injectV166Css_();
+    let dlg = $('ps166Dlg');
+    if (dlg) return dlg;
+    const useNative = typeof HTMLDialogElement === 'function' && typeof document.createElement('dialog').showModal === 'function';
+    if (useNative) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'ps166Dlg';
+      dlg.setAttribute('role', 'alertdialog');
+      dlg.setAttribute('aria-labelledby', 'ps166Title');
+      dlg.setAttribute('aria-describedby', 'ps166Msg');
+      dlg.innerHTML =
+        '<div class="ps166-hdr">' +
+          '<img src="./icon-192.png" alt="परीक्षा सेतु" onerror="this.style.display=\'none\'">' +
+          '<span id="ps166Title" class="ps166-hdr-t">परीक्षा सेतु</span>' +
+        '</div>' +
+        '<div id="ps166Msg" class="ps166-body"></div>' +
+        '<div id="ps166Foot" class="ps166-foot"></div>';
+      dlg.addEventListener('cancel', ev => {
+        ev.preventDefault();
+        closeCurrent_(false);
+      });
+      document.body.appendChild(dlg);
+      return dlg;
+    }
+
+    const bg = document.createElement('div');
+    bg.id = 'ps166Dlg';
+    bg.className = 'ps166-fallback-bg hidden';
+    bg.setAttribute('role', 'alertdialog');
+    bg.innerHTML =
+      '<div class="ps166-card">' +
+        '<div class="ps166-hdr">' +
+          '<img src="./icon-192.png" alt="परीक्षा सेतु" onerror="this.style.display=\'none\'">' +
+          '<span id="ps166Title" class="ps166-hdr-t">परीक्षा सेतु</span>' +
+        '</div>' +
+        '<div id="ps166Msg" class="ps166-body"></div>' +
+        '<div id="ps166Foot" class="ps166-foot"></div>' +
+      '</div>';
+    document.body.appendChild(bg);
+    return bg;
+  }
+
+  function closeCurrent_(val) {
+    const dlg = $('ps166Dlg');
+    if (dlg) {
+      if (dlg.tagName === 'DIALOG') { if (dlg.open) dlg.close(); }
+      else dlg.classList.add('hidden');
+    }
+    const cur = activeDlg;
+    activeDlg = null;
+    if (cur && typeof cur.resolve === 'function') cur.resolve(!!val);
+    setTimeout(pumpQueue_, 15);
+  }
+
+  function pumpQueue_() {
+    if (activeDlg || !queue.length) return;
+    const item = queue.shift();
+    activeDlg = item;
+    const dlg = ensureDlgNode_();
+    $('ps166Title').textContent = item.title || 'परीक्षा सेतु';
+    $('ps166Msg').textContent = String(item.msg == null ? '' : item.msg);
+    const foot = $('ps166Foot');
+    foot.innerHTML = '';
+
+    if (item.mode === 'confirm') {
+      const noBtn = document.createElement('button');
+      noBtn.type = 'button';
+      noBtn.className = 'btn btn-out';
+      noBtn.textContent = item.cancelText || 'रद्द करें';
+      noBtn.onclick = () => closeCurrent_(false);
+
+      const yesBtn = document.createElement('button');
+      yesBtn.type = 'button';
+      yesBtn.className = item.danger ? 'btn btn-red' : 'btn btn-green';
+      yesBtn.textContent = item.okText || 'हाँ, ठीक है';
+      yesBtn.onclick = () => closeCurrent_(true);
+
+      foot.appendChild(noBtn);
+      foot.appendChild(yesBtn);
+      if (dlg.tagName === 'DIALOG') { if (!dlg.open) dlg.showModal(); }
+      else dlg.classList.remove('hidden');
+      yesBtn.focus();
+    } else {
+      const okBtn = document.createElement('button');
+      okBtn.type = 'button';
+      okBtn.className = 'btn btn-blue';
+      okBtn.textContent = item.okText || 'ठीक है (OK)';
+      okBtn.onclick = () => closeCurrent_(true);
+      foot.appendChild(okBtn);
+      if (dlg.tagName === 'DIALOG') { if (!dlg.open) dlg.showModal(); }
+      else dlg.classList.remove('hidden');
+      okBtn.focus();
+    }
+  }
+
+  window.psAlert = function(msg, title) {
+    return new Promise(resolve => {
+      queue.push({ mode: 'alert', msg, title: title || 'परीक्षा सेतु', resolve });
+      pumpQueue_();
+    });
+  };
+
+  window.psConfirm = function(msg, opts) {
+    opts = opts || {};
+    return new Promise(resolve => {
+      queue.push({
+        mode: 'confirm',
+        msg,
+        title: opts.title || 'परीक्षा सेतु',
+        okText: opts.okText || 'हाँ, आगे बढ़ें',
+        cancelText: opts.cancelText || 'रद्द करें',
+        danger: !!opts.danger,
+        resolve
+      });
+      pumpQueue_();
+    });
+  };
+
+  // 1. Override ALL alert() calls globally so "rahul7830-stack.github.io says" NEVER appears
+  window.alert = function(msg) {
+    window.psAlert(msg, 'परीक्षा सेतु');
+  };
+
+  // 2. Replace ALL confirm()-based actions with branded "परीक्षा सेतु" dialogs
+
+  window.confirmSubmitDaily = async function() {
+    if (!DAILY) return;
+    const total = DAILY.questions.length;
+    const done = Object.keys(DAILY.responses || {}).length;
+    const ok = await window.psConfirm(
+      `आपने ${total} में से ${done} प्रश्न हल किए हैं।\nक्या आप मिनी मॉक टेस्ट सबमिट करना चाहते हैं?`,
+      { okText: '✅ हाँ, सबमिट करें', cancelText: 'वापस जाएँ' }
+    );
+    if (ok) submitDaily();
+  };
+
+  window.confirmSubmitCBT = async function() {
+    if (!CBT) return;
+    const done = Object.keys(CBT.responses || {}).length;
+    const ok = await window.psConfirm(
+      `आपने कुल ${done} प्रश्न हल किए हैं।\nक्या आप फुल CBT परीक्षा सबमिट करना चाहते हैं?`,
+      { okText: '✅ हाँ, सबमिट करें', cancelText: 'वापस जाएँ' }
+    );
+    if (ok) submitCBT();
+  };
+
+  const _v166OrigLogout = window.studentLogout;
+  window.studentLogout = async function() {
+    const ok = await window.psConfirm('क्या आप अपने खाते से लॉगआउट करना चाहते हैं?', {
+      okText: '🚪 लॉगआउट करें', cancelText: 'रद्द करें', danger: true
+    });
+    if (!ok) return;
+    const realConfirm = window.confirm;
+    window.confirm = () => true;
+    try { if (typeof _v166OrigLogout === 'function') _v166OrigLogout(); }
+    finally { window.confirm = realConfirm; }
+  };
+
+  window.reattemptDaily = async function(subKey, dtOpt) {
+    const dt = String(dtOpt || (DAILY && DAILY.dateKey) || (PUB && PUB.today) || '').slice(0, 10);
+    const dtLbl = typeof fmtDateIN_ === 'function' ? fmtDateIN_(dt) : dt;
+    const ok = await window.psConfirm(`क्या आप ${dtLbl} का यह मिनी मॉक दोबारा (Re-attempt) देना चाहते हैं?`, {
+      okText: '🔁 हाँ, दोबारा दें', cancelText: 'रद्द करें'
+    });
+    if (ok) startDaily(subKey, dt);
+  };
+
+  window.reattemptFull = async function(mid) {
+    const ok = await window.psConfirm(`क्या आप फुल मॉक (${mid}) दोबारा देना चाहते हैं?`, {
+      okText: '🔁 हाँ, दोबारा दें', cancelText: 'रद्द करें'
+    });
+    if (ok) {
+      psAppTab = 'tests';
+      if (typeof syncAppUi_ === 'function') syncAppUi_();
+      showStudentTab('full');
+      startFullMock(mid, true);
+    }
+  };
+
+  // Admin delete & schedule confirms
+  function wrapConfirmFn_(fnName, msgFn, danger) {
+    const orig = window[fnName];
+    if (typeof orig !== 'function') return;
+    window[fnName] = async function(...args) {
+      const ok = await window.psConfirm(msgFn(...args), {
+        okText: danger ? '🗑️ हाँ, हटाएँ' : '✅ हाँ, आगे बढ़ें',
+        cancelText: 'रद्द करें',
+        danger: !!danger
+      });
+      if (!ok) return;
+      const realConfirm = window.confirm;
+      window.confirm = () => true;
+      try { return await orig.apply(this, args); }
+      finally { window.confirm = realConfirm; }
+    };
+  }
+
+  wrapConfirmFn_('v11AdmDelDailyExact', dt => `${typeof fmtDateIN_ === 'function' ? fmtDateIN_(dt) : dt} का यह मिनी मॉक डिलीट करें?`, true);
+  wrapConfirmFn_('admDelCustom', () => 'क्या आप इस कस्टम भर्ती / पोस्ट को हटाना चाहते हैं?', true);
+  wrapConfirmFn_('admDelSingleSample', (_, __, ___, fn) => `क्या आप सैंपल पेपर "${fn || ''}" को हटाना चाहते हैं?`, true);
+  wrapConfirmFn_('admDelBp', () => 'क्या आप इस पोस्ट का पूरा सिलेबस और सभी सैंपल पेपर्स हटाना चाहते हैं?', true);
+  wrapConfirmFn_('admDelStu', reg => `क्या आप छात्र (${reg || ''}) को हटाना चाहते हैं?`, true);
+  wrapConfirmFn_('admDelFull', mid => `क्या आप फुल मॉक (${mid || ''}) को हटाना चाहते हैं?`, true);
+  wrapConfirmFn_('v164AdmDelNotif', () => 'क्या आप यह नोटिफिकेशन हटाना चाहते हैं?', true);
+  wrapConfirmFn_('v16RunCleanAndSchedule', () => 'पुराने अधूरे/गलत मॉक हटाकर, घटना चक्र फ़ोल्डर सिंक करें और रात का ऑटो शेड्यूल चालू करें?', false);
+
+  // 3. Capture-phase Back button guard for Active Exam & Open Branded Dialog
+  window.addEventListener('popstate', function(ev) {
+    if (activeDlg) {
+      ev.stopImmediatePropagation();
+      closeCurrent_(false);
+      return;
+    }
+    const isDailyHall = !!($('dailyHallCard') && !$('dailyHallCard').classList.contains('hidden') && DAILY);
+    const isCbtHall = !!($('cbtHallCard') && !$('cbtHallCard').classList.contains('hidden') && CBT);
+    if (!isDailyHall && !isCbtHall) return;
+
+    ev.stopImmediatePropagation();
+    const keepUrl = location.pathname + location.search;
+    try { history.pushState({ psNav: 1, ov: isDailyHall ? 'daily_hall' : 'cbt_hall' }, '', keepUrl); } catch (e) {}
+
+    const exitMsg = isDailyHall
+      ? 'क्या आप चल रहे मिनी मॉक से बाहर निकलना चाहते हैं?\n(अभी टेस्ट सबमिट नहीं हुआ है)'
+      : 'क्या आप चल रहे फुल CBT मॉक से बाहर निकलना चाहते हैं?\n(अभी टेस्ट सबमिट नहीं हुआ है)';
+
+    window.psConfirm(exitMsg, { okText: 'हाँ, बाहर निकलें', cancelText: 'टेस्ट जारी रखें', danger: true }).then(ok => {
+      if (!ok) return;
+      if (isDailyHall) {
+        clearInterval(DL_TMR);
+        DAILY = null;
+        $('dailyHallCard').classList.add('hidden');
+        $('dailyMenuCard').classList.remove('hidden');
+        $('studentTabsBar').classList.remove('hidden');
+        if (typeof syncAppUi_ === 'function') syncAppUi_();
+        if (typeof renderDailyCards === 'function') renderDailyCards();
+      } else if (isCbtHall) {
+        clearInterval(CBT_TMR);
+        CBT = null;
+        $('cbtHallCard').classList.add('hidden');
+        $('fullMenuCard').classList.remove('hidden');
+        $('studentTabsBar').classList.remove('hidden');
+        if (typeof syncAppUi_ === 'function') syncAppUi_();
+        if (typeof renderFullMocksList === 'function') renderFullMocksList();
+      }
+    });
+  }, true);
+})();
+// === END OF v16.6 BRANDED DIALOGS ===
