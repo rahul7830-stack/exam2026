@@ -2560,3 +2560,456 @@ setInterval(() => autoBgCheck_(false), 90000);
   }
 })();
 // === END OF v16.3 EXAM HALL UI UPGRADE ===
+// =========================================================================
+// v16.4 FREE BHARTI-WISE NOTIFICATIONS + BELL BADGE + 24-HR AUTO-REMOVE AFTER SEEN
+// + DEVICE ALERT + OPTIONAL ONESIGNAL WEB PUSH + ADMIN BROADCAST CARD
+// Paste at the VERY BOTTOM of app.js -> Commit changes
+// =========================================================================
+
+(function() {
+  const EXPIRE_MS = 24 * 60 * 60 * 1000; // 24 hours after student sees a notification
+  let NOTIFS = [];
+  let OS_READY = false;
+  let OS_LOADING = false;
+  let LAST_FETCH_KEY = '';
+
+  const seenKey_ = () => 'ps164_seen_' + ownTag();
+  const alertedKey_ = () => 'ps164_alerted_' + ownTag();
+
+  function loadMap_(k) {
+    try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function saveMap_(k, obj) {
+    try {
+      const now = Date.now(), clean = {};
+      Object.keys(obj || {}).forEach(id => {
+        if ((now - Number(obj[id] || 0)) < 30 * 24 * 60 * 60 * 1000) clean[id] = obj[id];
+      });
+      localStorage.setItem(k, JSON.stringify(clean));
+    } catch (e) {}
+  }
+
+  function injectV164Css_() {
+    if ($('v164NotifCss')) return;
+    const st = document.createElement('style');
+    st.id = 'v164NotifCss';
+    st.textContent =
+      '.ps164-bell-btn{position:relative !important;}' +
+      '.ps164-badge{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#ef4444;color:#fff;font-size:10.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;border:2px solid #1d4ed8;line-height:1;box-shadow:0 2px 5px rgba(0,0,0,.25);}' +
+      '.ps164-badge.zero{display:none !important;}' +
+      '.ps164-item{background:#fff;border:1.5px solid #e2e8f0;border-radius:11px;padding:11px 12px;margin-bottom:9px;}' +
+      '.ps164-item.unread{background:#eff6ff;border-color:#60a5fa;border-left:4px solid #1d4ed8;}' +
+      '.ps164-item.seen{background:#f8fafc;border-color:#e2e8f0;opacity:.92;}' +
+      '.ps164-meta{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:#64748b;margin-top:6px;}' +
+      '.ps164-perm-box{background:linear-gradient(135deg,#ecfdf5,#eff6ff);border:1px solid #93c5fd;border-radius:10px;padding:10px 12px;margin-bottom:11px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;}';
+    document.head.appendChild(st);
+  }
+
+  // Filter out any notification that was seen >= 24 hours ago
+  function getActiveNotifs_() {
+    const seen = loadMap_(seenKey_()), now = Date.now(), active = [];
+    (NOTIFS || []).forEach(n => {
+      if (!n || !n.NotifId) return;
+      const seenAt = Number(seen[n.NotifId] || 0);
+      if (seenAt > 0 && (now - seenAt) >= EXPIRE_MS) return; // Auto-removed after 24 hr of seen
+      active.push(Object.assign({}, n, {
+        _seenAt: seenAt,
+        _isUnread: !seenAt,
+        _remMs: seenAt ? Math.max(0, EXPIRE_MS - (now - seenAt)) : EXPIRE_MS
+      }));
+    });
+    return active;
+  }
+
+  function fmtRemHours_(ms) {
+    const mins = Math.max(1, Math.ceil(ms / 60000));
+    const h = Math.floor(mins / 60), m = mins % 60;
+    return h > 0 ? `${h} घंटे ${m ? m + ' मि.' : ''}` : `${m} मिनट`;
+  }
+
+  // Update Bell Button & Red Unread Count Badge in App Bar, Drawer & Student Bar
+  function updateBellBadge_() {
+    injectV164Css_();
+    const active = getActiveNotifs_();
+    const unreadCnt = active.filter(x => x._isUnread).length;
+
+    const barR = $('ps16BarRight');
+    if (barR) {
+      let bell = $('ps164BellBtn');
+      if (!bell) {
+        const oldBell = Array.from(barR.querySelectorAll('button')).find(b => (b.textContent || '').indexOf('🔔') !== -1);
+        bell = oldBell || document.createElement('button');
+        bell.id = 'ps164BellBtn';
+        bell.type = 'button';
+        bell.className = 'ps16-iconbtn ps164-bell-btn';
+        bell.title = 'नोटिफिकेशन';
+        bell.setAttribute('aria-label', 'Notifications');
+        bell.onclick = () => window.v164OpenNotifCenter();
+        if (!oldBell) barR.insertBefore(bell, barR.firstChild);
+      }
+      bell.innerHTML = '🔔<span class="ps164-badge ' + (unreadCnt ? '' : 'zero') + '">' + (unreadCnt > 9 ? '9+' : unreadCnt) + '</span>';
+    }
+
+    const dr = $('ps16Drawer');
+    if (dr) {
+      let drBtn = $('ps164DrNotif');
+      if (!drBtn) {
+        drBtn = document.createElement('button');
+        drBtn.id = 'ps164DrNotif';
+        drBtn.type = 'button';
+        drBtn.className = 'ps16-dr-item';
+        drBtn.onclick = () => { if (typeof ps16DrawerToggle === 'function') ps16DrawerToggle(false); window.v164OpenNotifCenter(); };
+        const firstItem = dr.querySelector('.ps16-dr-item');
+        if (firstItem) dr.insertBefore(drBtn, firstItem.nextSibling);
+        else dr.appendChild(drBtn);
+      }
+      drBtn.innerHTML = '🔔 नोटिफिकेशन ' + (unreadCnt ? `<span class="badge b-red" style="margin-left:auto;">${unreadCnt} नए</span>` : '<span class="badge b-off" style="margin-left:auto;">0</span>');
+    }
+
+    const stuBar = document.querySelector('#studentPortalView button[onclick*="studentLogout"]');
+    if (stuBar && stuBar.parentElement && !$('ps164StuBarBell')) {
+      const sb = document.createElement('button');
+      sb.id = 'ps164StuBarBell';
+      sb.type = 'button';
+      sb.className = 'btn btn-blue btn-sm ps164-bell-btn';
+      sb.onclick = () => window.v164OpenNotifCenter();
+      stuBar.parentElement.insertBefore(sb, stuBar);
+    }
+    const sb = $('ps164StuBarBell');
+    if (sb) sb.innerHTML = '🔔 अलर्ट ' + (unreadCnt ? `<span class="badge b-red">${unreadCnt}</span>` : '');
+  }
+
+  // Show native Phone/Desktop system notification (100% Free Browser/PWA API)
+  async function fireDeviceAlerts_(activeList) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const alerted = loadMap_(alertedKey_());
+    const fresh = activeList.filter(n => n._isUnread && !alerted[n.NotifId]).slice(0, 2);
+    if (!fresh.length) return;
+
+    let swReg = null;
+    if ('serviceWorker' in navigator) {
+      try { swReg = await navigator.serviceWorker.ready; } catch (e) {}
+    }
+
+    fresh.forEach(n => {
+      alerted[n.NotifId] = Date.now();
+      const opts = {
+        body: n.Body || 'नया मॉक टेस्ट उपलब्ध है।',
+        icon: './icon-192.png',
+        badge: './icon-192.png',
+        tag: n.NotifId,
+        data: { url: location.href }
+      };
+      try {
+        if (swReg && typeof swReg.showNotification === 'function') {
+          swReg.showNotification(n.Title, opts);
+        } else {
+          new Notification(n.Title, opts);
+        }
+      } catch (e) {}
+    });
+    saveMap_(alertedKey_(), alerted);
+  }
+
+  // Optional Free OneSignal Web Push SDK v16 (loads ONLY if Admin sets OneSignal App ID)
+  function syncOneSignalTags_() {
+    if (!OS_READY || !window.OneSignalDeferred || !isStuIn()) return;
+    window.OneSignalDeferred.push(async function(OneSignal) {
+      try {
+        if (PROF.RegNo) await OneSignal.login(String(PROF.RegNo));
+        await OneSignal.User.addTags({
+          bharti: String(PROF.Bharti || 'OTHER'),
+          post: String(PROF.PostFolder || '')
+        });
+      } catch (e) {}
+    });
+  }
+
+  function initOneSignalIfConfigured_(appId) {
+    const id = String(appId || (PUB && PUB.oneSignalAppId) || '').trim();
+    if (!id || OS_READY || OS_LOADING) { if (OS_READY) syncOneSignalTags_(); return; }
+    OS_LOADING = true;
+    const baseDir = location.pathname.replace(/[^/]*$/, '');
+    const swPath = (baseDir.replace(/^\//, '')) + 'push/onesignal/OneSignalSDKWorker.js';
+    const swScope = baseDir + 'push/onesignal/';
+
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    window.OneSignalDeferred.push(async function(OneSignal) {
+      try {
+        await OneSignal.init({
+          appId: id,
+          serviceWorkerPath: swPath,
+          serviceWorkerParam: { scope: swScope }
+        });
+        OS_READY = true;
+        syncOneSignalTags_();
+      } catch (e) {} finally { OS_LOADING = false; }
+    });
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';
+    sc.defer = true;
+    document.head.appendChild(sc);
+  }
+
+  window.v164EnablePhoneAlerts = async function() {
+    if (!('Notification' in window)) {
+      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+      return alert(isIOS
+        ? 'iPhone पर नोटिफिकेशन के लिए पहले Safari में Share → Add to Home Screen से ऐप इंस्टॉल करें, फिर होम स्क्रीन आइकन से खोलकर चालू करें।'
+        : 'आपका ब्राउज़र सिस्टम नोटिफिकेशन सपोर्ट नहीं करता, लेकिन ऐप के अंदर 🔔 बेल पर सभी अलर्ट मिलते रहेंगे।');
+    }
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm === 'granted') {
+        if (OS_READY && window.OneSignalDeferred) {
+          window.OneSignalDeferred.push(async OneSignal => {
+            try { await OneSignal.User.PushSubscription.optIn(); syncOneSignalTags_(); } catch (e) {}
+          });
+        }
+        try {
+          const swReg = ('serviceWorker' in navigator) ? await navigator.serviceWorker.ready : null;
+          const opts = { body: 'अब आपकी चुनी हुई भर्ती के नए मिनी मॉक व फुल मॉक तैयार होते ही अलर्ट मिलेगा!', icon: './icon-192.png' };
+          if (swReg && swReg.showNotification) swReg.showNotification('🔔 परीक्षा सेतु अलर्ट चालू!', opts);
+          else new Notification('🔔 परीक्षा सेतु अलर्ट चालू!', opts);
+        } catch (e) {}
+        window.v164OpenNotifCenter(true);
+      } else {
+        alert('नोटिफिकेशन की अनुमति बंद है। चालू करने के लिए फोन/ब्राउज़र की Site Settings → Notifications में Allow करें।');
+      }
+    } catch (e) { alert('नोटिफिकेशन अनुमति नहीं मिल सकी।'); }
+  };
+
+  window.v164NotifAction = function(type, targetKey) {
+    closeModal();
+    if (!isStuIn()) { openUnifiedLogin('student'); return; }
+    if (type === 'FULL') {
+      ps16TileClick('full');
+    } else if (type === 'DAILY') {
+      psAppTab = 'tests';
+      if (typeof syncAppUi_ === 'function') syncAppUi_();
+      showStudentTab('daily');
+      if (targetKey) v11OpenDailyFolder(targetKey);
+      else renderDailyCards();
+    } else {
+      ps16SwitchNav('tests');
+    }
+  };
+
+  // Open Notification Center Modal & Mark All Active Items as SEEN (Starts 24-hr Auto-Remove Clock)
+  window.v164OpenNotifCenter = function(skipMark) {
+    injectV164Css_();
+    if (!isStuIn()) {
+      openUnifiedLogin('student');
+      return;
+    }
+
+    const active = getActiveNotifs_();
+    const seenMap = loadMap_(seenKey_());
+    const now = Date.now();
+    let changed = false;
+
+    if (!skipMark) {
+      active.forEach(n => {
+        if (!seenMap[n.NotifId]) {
+          seenMap[n.NotifId] = now;
+          changed = true;
+        }
+      });
+      if (changed) saveMap_(seenKey_(), seenMap);
+    }
+
+    const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+    const permHtml = perm === 'granted'
+      ? '<span class="badge b-on">✅ फोन अलर्ट चालू है</span>'
+      : '<button type="button" class="btn btn-green btn-sm" onclick="v164EnablePhoneAlerts()">🔔 फोन अलर्ट चालू करें</button>';
+
+    const listHtml = active.length
+      ? active.map(n => {
+          const wasUnread = n._isUnread;
+          const seenTs = Number(seenMap[n.NotifId] || now);
+          const remMs = Math.max(0, EXPIRE_MS - (now - seenTs));
+          const typeIc = n.Type === 'FULL' ? '💻' : (n.Type === 'DAILY' ? '⚡' : '📢');
+          const actBtn = (n.Type === 'DAILY' || n.Type === 'FULL')
+            ? `<button type="button" class="btn btn-blue btn-sm" onclick="v164NotifAction('${escJs(n.Type)}','${escJs(n.TargetKey || '')}')">🚀 टेस्ट खोलें →</button>`
+            : '';
+          return `<div class="ps164-item ${wasUnread ? 'unread' : 'seen'}">
+            <div class="between" style="align-items:flex-start;">
+              <b style="font-size:13.5px;color:#0f172a;">${typeIc} ${esc(n.Title)}</b>
+              ${wasUnread ? '<span class="badge b-info">नया</span>' : '<span class="badge b-off">देखा गया</span>'}
+            </div>
+            <div style="font-size:12.5px;color:#334155;margin-top:4px;line-height:1.45;">${esc(n.Body)}</div>
+            <div class="ps164-meta">
+              <span>🕒 ${esc(n.CreatedAt || '')} • ⏳ ${esc(fmtRemHours_(remMs))} में स्वतः हटेगा</span>
+              ${actBtn}
+            </div>
+          </div>`;
+        }).join('')
+      : `<div class="alert a-info" style="text-align:center;">🎉 अभी <b>${esc(PROF.PostFolder || '')}</b> के लिए कोई नया नोटिफिकेशन नहीं है।<br><small style="color:#475569;">जैसे ही इस भर्ती का नया मिनी मॉक या फुल मॉक तैयार होगा, यहीं दिखेगा।</small></div>`;
+
+    openModal(
+      '<div class="between mb">' +
+        '<h3 style="color:var(--navy);">🔔 नोटिफिकेशन सेंटर</h3>' +
+        '<button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button>' +
+      '</div>' +
+      '<div class="ps164-perm-box">' +
+        '<div style="font-size:12px;color:#1e3a8a;"><b>🎯 सक्रिय भर्ती:</b> ' + esc(PROF.PostFolder || PROF.Bharti || '') + '<div style="font-size:11px;color:#475569;">देखे गए नोटिफिकेशन 24 घंटे बाद अपने-आप हट जाएँगे</div></div>' +
+        permHtml +
+      '</div>' +
+      '<div style="max-height:60vh;overflow-y:auto;">' + listHtml + '</div>'
+    );
+
+    updateBellBadge_();
+  };
+
+  async function refreshStudentNotifs_(force) {
+    if (!isStuIn()) { NOTIFS = []; updateBellBadge_(); return; }
+    const fk = `${PROF.Bharti}||${PROF.PostFolder}`;
+    if (!force && fk === LAST_FETCH_KEY && NOTIFS.length) { updateBellBadge_(); return; }
+    LAST_FETCH_KEY = fk;
+    try {
+      const r = await rpc('getStudentNotifications', PROF.Bharti, PROF.PostFolder);
+      if (r && r.ok) {
+        NOTIFS = Array.isArray(r.notifications) ? r.notifications : [];
+        if (r.oneSignalAppId) initOneSignalIfConfigured_(r.oneSignalAppId);
+        updateBellBadge_();
+        fireDeviceAlerts_(getActiveNotifs_());
+      }
+    } catch (e) {}
+  }
+
+  // --- ADMIN NOTIFICATION BROADCAST & ONESIGNAL SETTINGS CARD ---
+  window.v164FillNotifPosts = function() {
+    const b = $('v164_nb') ? $('v164_nb').value : 'ALL';
+    const pSel = $('v164_np');
+    if (!pSel) return;
+    if (b === 'ALL') { pSel.innerHTML = '<option value="ALL">सभी पोस्ट (ALL)</option>'; return; }
+    const cfg = (ADM_DATA && ADM_DATA.bhartiConfig) || {};
+    const ps = (cfg[b] && cfg[b].posts) || [];
+    pSel.innerHTML = '<option value="ALL">इस भर्ती की सभी पोस्ट</option>' + ps.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+  };
+
+  window.v164AdmSendNotif = async function() {
+    const b = $('v164_nb').value, p = $('v164_np').value;
+    const t = ($('v164_nt').value || '').trim(), m = ($('v164_nm').value || '').trim();
+    if (!t || !m) return alert('❌ कृपया शीर्षक और संदेश लिखें।');
+    const r = await admCall('नोटिफिकेशन भेजा जा रहा है...', 'adminSendNotification', ADM_PASS, b, p, t, m, 'ADMIN');
+    if (r && r.ok) {
+      $('v164_nt').value = ''; $('v164_nm').value = '';
+      alert(r.message);
+      refreshAdminData();
+    }
+  };
+
+  window.v164AdmDelNotif = async function(nid) {
+    if (!confirm('यह नोटिफिकेशन हटाएँ?')) return;
+    const r = await admCall('हटाया जा रहा है...', 'adminDeleteNotification', ADM_PASS, nid);
+    if (r && r.ok) refreshAdminData();
+  };
+
+  window.v164SaveOneSignal = async function() {
+    const appId = ($('v164_os_id').value || '').trim(), apiKey = ($('v164_os_key').value || '').trim();
+    const r = await admCall('OneSignal सेटिंग सेव हो रही है...', 'adminSaveSettings', ADM_PASS, {
+      oneSignalAppId: appId, oneSignalApiKey: apiKey
+    });
+    if (r && r.ok) alert('✅ OneSignal Web Push सेटिंग सेव हो गई!');
+  };
+
+  function renderAdminNotifCard_() {
+    const tab = $('atab-email');
+    if (!tab || !ADM_DATA) return;
+    let card = $('v164AdmNotifCard');
+    if (!card) {
+      card = document.createElement('div');
+      card.id = 'v164AdmNotifCard';
+      card.className = 'card';
+      card.style.borderColor = '#93c5fd';
+      tab.insertBefore(card, tab.firstChild);
+    }
+    const cfg = ADM_DATA.bhartiConfig || {}, s = ADM_DATA.settings || {};
+    const bOpts = '<option value="ALL">सभी भर्तियाँ (ALL Students)</option>' + Object.keys(cfg).map(k => `<option value="${k}">${esc(cfg[k].label || k)}</option>`).join('');
+    const list = Array.isArray(ADM_DATA.notifications) ? ADM_DATA.notifications : [];
+    const rows = list.slice(0, 15).map(n =>
+      `<tr><td><b>${esc(n.Title)}</b><br><small>${esc(n.Body)}</small></td><td>${esc(n.PostFolder === 'ALL' ? n.Bharti : n.PostFolder)}</td><td><small>${esc(n.CreatedAt || '')}</small></td><td><button type="button" class="btn btn-red btn-sm" onclick="v164AdmDelNotif('${escJs(n.NotifId)}')">🗑️</button></td></tr>`
+    );
+
+    card.innerHTML =
+      '<h3 class="mb">🔔 फ्री नोटिफिकेशन सेंटर (ऑटो + कस्टम भेजें)</h3>' +
+      '<div class="alert a-ok" style="margin-top:0;">जैसे ही कोई मिनी मॉक या फुल मॉक तैयार होता है, उस भर्ती के छात्रों के ऐप 🔔 बेल पर नोटिफिकेशन अपने-आप पहुँचता है और देखने के 24 घंटे बाद स्वतः हट जाता है।</div>' +
+      '<div class="grid g2">' +
+        '<div><label>भर्ती चुनें</label><select id="v164_nb" onchange="v164FillNotifPosts()">' + bOpts + '</select></div>' +
+        '<div><label>पोस्ट चुनें</label><select id="v164_np"><option value="ALL">सभी पोस्ट (ALL)</option></select></div>' +
+        '<div><label>नोटिफिकेशन शीर्षक</label><input id="v164_nt" placeholder="जैसे: नया मिनी मॉक लाइव है!"></div>' +
+        '<div><label>संदेश</label><input id="v164_nm" placeholder="जैसे: आज का सामान्य ज्ञान मिनी मॉक अभी दें।"></div>' +
+      '</div>' +
+      '<button type="button" class="btn btn-blue mt mb" onclick="v164AdmSendNotif()">📢 नोटिफिकेशन भेजें</button>' +
+      tbl(['शीर्षक / संदेश','लक्ष्य भर्ती','समय','हटाएँ'], rows, 'अभी कोई नोटिफिकेशन नहीं है।') +
+      '<details class="ps-folder mt"><summary><span>🚀 वैकल्पिक: ऐप बंद होने पर भी फ्री Background Push (OneSignal Web Push)</span><span class="badge b-info">Optional</span></summary><div class="ps-folder-body">' +
+        '<div class="grid g2"><div><label>OneSignal App ID</label><input id="v164_os_id" value="' + esc(s.oneSignalAppId || '') + '" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></div><div><label>OneSignal REST API Key</label><input id="v164_os_key" type="password" value="' + esc(s.oneSignalApiKey || '') + '" placeholder="os_v2_app_..."></div></div>' +
+        '<button type="button" class="btn btn-green btn-sm mt" onclick="v164SaveOneSignal()">💾 OneSignal सेव करें</button>' +
+      '</div></details>';
+  }
+
+  // --- HOOK EXISTING LIFECYCLE FUNCTIONS CLEANLY ---
+  const _v164OrigApplySync = window.applySync;
+  if (typeof _v164OrigApplySync === 'function') {
+    window.applySync = function(res, pw) {
+      _v164OrigApplySync(res, pw);
+      if (res && Array.isArray(res.notifications)) {
+        NOTIFS = res.notifications;
+        LAST_FETCH_KEY = `${PROF.Bharti}||${PROF.PostFolder}`;
+      }
+      if (res && res.oneSignalAppId) initOneSignalIfConfigured_(res.oneSignalAppId);
+      syncOneSignalTags_();
+      updateBellBadge_();
+      fireDeviceAlerts_(getActiveNotifs_());
+    };
+  }
+
+  const _v164OrigGrid = window.renderAppHomeGrid_;
+  if (typeof _v164OrigGrid === 'function') {
+    window.renderAppHomeGrid_ = function() {
+      _v164OrigGrid();
+      updateBellBadge_();
+    };
+  }
+
+  const _v164OrigSyncUi = window.syncAppUi_;
+  if (typeof _v164OrigSyncUi === 'function') {
+    window.syncAppUi_ = function() {
+      _v164OrigSyncUi();
+      updateBellBadge_();
+    };
+  }
+
+  const _v164OrigAdm = window.renderAdminDashboard;
+  if (typeof _v164OrigAdm === 'function') {
+    window.renderAdminDashboard = function() {
+      _v164OrigAdm();
+      renderAdminNotifCard_();
+    };
+  }
+
+  const _v164OrigLogout = window.studentLogout;
+  if (typeof _v164OrigLogout === 'function') {
+    window.studentLogout = function() {
+      _v164OrigLogout();
+      if (!isStuIn()) { NOTIFS = []; LAST_FETCH_KEY = ''; updateBellBadge_(); }
+    };
+  }
+
+  // Periodic 60s expiry sweep + silent notification refresh on visibility/focus
+  setInterval(() => {
+    updateBellBadge_();
+  }, 60000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && isStuIn()) refreshStudentNotifs_(true);
+  });
+
+  setTimeout(() => {
+    if (PUB && PUB.oneSignalAppId) initOneSignalIfConfigured_(PUB.oneSignalAppId);
+    if (isStuIn()) refreshStudentNotifs_(true);
+    else updateBellBadge_();
+    if (ADM_DATA) renderAdminNotifCard_();
+  }, 500);
+})();
+// === END OF v16.4 NOTIFICATIONS FRONTEND ===
