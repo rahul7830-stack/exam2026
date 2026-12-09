@@ -3097,51 +3097,53 @@ setInterval(() => autoBgCheck_(false), 90000);
 })();
 // === END OF v16.5 AUTO NOTIFICATIONS FRONTEND ===
 // =========================================================================
-// v16.6 BRANDED "परीक्षा सेतु" ALERT & CONFIRM DIALOGS (NO "rahul7830-stack.github.io says")
-// Replaces ALL native browser alert() & confirm() popups across Student, Exam & Admin
-// Paste at the VERY BOTTOM of app.js -> Commit changes (No Code.gs edit needed)
+// v16.7 100% BRANDED "परीक्षा सेतु" DIALOGS (PERMANENT FIX FOR "rahul7830-stack.github.io says")
+// Overrides BOTH window.alert AND window.confirm (including active-exam Back button confirm!)
+// Replace old v16.6 block (or paste at the VERY BOTTOM of app.js) -> Commit changes
 // =========================================================================
 
 (function() {
   let queue = [];
   let activeDlg = null;
+  let bypassConfirm = false;
+  let lastExamExitTs = 0;
 
-  function injectV166Css_() {
-    if ($('v166BrandDlgCss')) return;
+  function injectV167Css_() {
+    if ($('v167BrandDlgCss')) return;
     const st = document.createElement('style');
-    st.id = 'v166BrandDlgCss';
+    st.id = 'v167BrandDlgCss';
     st.textContent =
-      '#ps166Dlg{border:none;border-radius:16px;padding:0;width:min(400px,calc(100vw - 28px));max-width:94vw;box-shadow:0 20px 50px rgba(15,23,42,.35);background:#fff;overflow:hidden;margin:auto;}' +
-      '#ps166Dlg::backdrop{background:rgba(15,23,42,.58);backdrop-filter:blur(2px);}' +
-      '.ps166-fallback-bg{position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.58);display:flex;align-items:center;justify-content:center;padding:14px;}' +
-      '.ps166-fallback-bg.hidden{display:none !important;}' +
-      '.ps166-card{background:#fff;border-radius:16px;width:min(400px,100%);overflow:hidden;box-shadow:0 20px 50px rgba(15,23,42,.35);}' +
-      '.ps166-hdr{background:linear-gradient(135deg,#1565c0,#1e3a8a);color:#fff;padding:12px 15px;display:flex;align-items:center;gap:10px;}' +
-      '.ps166-hdr img{width:28px;height:28px;border-radius:7px;object-fit:cover;border:1px solid rgba(255,255,255,.4);background:#1e3a8a;}' +
-      '.ps166-hdr-t{font-size:15px;font-weight:800;letter-spacing:.2px;}' +
-      '.ps166-body{padding:16px 16px 12px;font-size:14px;color:#0f172a;line-height:1.55;white-space:pre-line;word-break:break-word;max-height:60vh;overflow-y:auto;}' +
-      '.ps166-foot{padding:10px 15px 14px;display:flex;justify-content:flex-end;gap:8px;background:#f8fafc;border-top:1px solid #e2e8f0;}';
+      '#ps167Dlg{border:none;border-radius:16px;padding:0;width:min(400px,calc(100vw - 28px));max-width:94vw;box-shadow:0 20px 50px rgba(15,23,42,.35);background:#fff;overflow:hidden;margin:auto;}' +
+      '#ps167Dlg::backdrop{background:rgba(15,23,42,.58);backdrop-filter:blur(2px);}' +
+      '.ps167-fallback-bg{position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.58);display:flex;align-items:center;justify-content:center;padding:14px;}' +
+      '.ps167-fallback-bg.hidden{display:none !important;}' +
+      '.ps167-card{background:#fff;border-radius:16px;width:min(400px,100%);overflow:hidden;box-shadow:0 20px 50px rgba(15,23,42,.35);}' +
+      '.ps167-hdr{background:linear-gradient(135deg,#1565c0,#1e3a8a);color:#fff;padding:12px 15px;display:flex;align-items:center;gap:10px;}' +
+      '.ps167-hdr img{width:28px;height:28px;border-radius:7px;object-fit:cover;border:1px solid rgba(255,255,255,.4);background:#1e3a8a;}' +
+      '.ps167-hdr-t{font-size:15px;font-weight:800;letter-spacing:.2px;}' +
+      '.ps167-body{padding:16px 16px 12px;font-size:14px;color:#0f172a;line-height:1.55;white-space:pre-line;word-break:break-word;max-height:60vh;overflow-y:auto;}' +
+      '.ps167-foot{padding:10px 15px 14px;display:flex;justify-content:flex-end;gap:8px;background:#f8fafc;border-top:1px solid #e2e8f0;}';
     document.head.appendChild(st);
   }
 
   function ensureDlgNode_() {
-    injectV166Css_();
-    let dlg = $('ps166Dlg');
+    injectV167Css_();
+    let dlg = $('ps167Dlg');
     if (dlg) return dlg;
     const useNative = typeof HTMLDialogElement === 'function' && typeof document.createElement('dialog').showModal === 'function';
     if (useNative) {
       dlg = document.createElement('dialog');
-      dlg.id = 'ps166Dlg';
+      dlg.id = 'ps167Dlg';
       dlg.setAttribute('role', 'alertdialog');
-      dlg.setAttribute('aria-labelledby', 'ps166Title');
-      dlg.setAttribute('aria-describedby', 'ps166Msg');
+      dlg.setAttribute('aria-labelledby', 'ps167Title');
+      dlg.setAttribute('aria-describedby', 'ps167Msg');
       dlg.innerHTML =
-        '<div class="ps166-hdr">' +
+        '<div class="ps167-hdr">' +
           '<img src="./icon-192.png" alt="परीक्षा सेतु" onerror="this.style.display=\'none\'">' +
-          '<span id="ps166Title" class="ps166-hdr-t">परीक्षा सेतु</span>' +
+          '<span id="ps167Title" class="ps167-hdr-t">परीक्षा सेतु</span>' +
         '</div>' +
-        '<div id="ps166Msg" class="ps166-body"></div>' +
-        '<div id="ps166Foot" class="ps166-foot"></div>';
+        '<div id="ps167Msg" class="ps167-body"></div>' +
+        '<div id="ps167Foot" class="ps167-foot"></div>';
       dlg.addEventListener('cancel', ev => {
         ev.preventDefault();
         closeCurrent_(false);
@@ -3151,24 +3153,24 @@ setInterval(() => autoBgCheck_(false), 90000);
     }
 
     const bg = document.createElement('div');
-    bg.id = 'ps166Dlg';
-    bg.className = 'ps166-fallback-bg hidden';
+    bg.id = 'ps167Dlg';
+    bg.className = 'ps167-fallback-bg hidden';
     bg.setAttribute('role', 'alertdialog');
     bg.innerHTML =
-      '<div class="ps166-card">' +
-        '<div class="ps166-hdr">' +
+      '<div class="ps167-card">' +
+        '<div class="ps167-hdr">' +
           '<img src="./icon-192.png" alt="परीक्षा सेतु" onerror="this.style.display=\'none\'">' +
-          '<span id="ps166Title" class="ps166-hdr-t">परीक्षा सेतु</span>' +
+          '<span id="ps167Title" class="ps167-hdr-t">परीक्षा सेतु</span>' +
         '</div>' +
-        '<div id="ps166Msg" class="ps166-body"></div>' +
-        '<div id="ps166Foot" class="ps166-foot"></div>' +
+        '<div id="ps167Msg" class="ps167-body"></div>' +
+        '<div id="ps167Foot" class="ps167-foot"></div>' +
       '</div>';
     document.body.appendChild(bg);
     return bg;
   }
 
   function closeCurrent_(val) {
-    const dlg = $('ps166Dlg');
+    const dlg = $('ps167Dlg');
     if (dlg) {
       if (dlg.tagName === 'DIALOG') { if (dlg.open) dlg.close(); }
       else dlg.classList.add('hidden');
@@ -3184,9 +3186,9 @@ setInterval(() => autoBgCheck_(false), 90000);
     const item = queue.shift();
     activeDlg = item;
     const dlg = ensureDlgNode_();
-    $('ps166Title').textContent = item.title || 'परीक्षा सेतु';
-    $('ps166Msg').textContent = String(item.msg == null ? '' : item.msg);
-    const foot = $('ps166Foot');
+    $('ps167Title').textContent = item.title || 'परीक्षा सेतु';
+    $('ps167Msg').textContent = String(item.msg == null ? '' : item.msg);
+    const foot = $('ps167Foot');
     foot.innerHTML = '';
 
     if (item.mode === 'confirm') {
@@ -3229,6 +3231,9 @@ setInterval(() => autoBgCheck_(false), 90000);
 
   window.psConfirm = function(msg, opts) {
     opts = opts || {};
+    if (opts._fromExamBack !== true && /बाहर निकलना चाहते हैं/.test(String(msg || '')) && (Date.now() - lastExamExitTs) < 500) {
+      return Promise.resolve(false);
+    }
     return new Promise(resolve => {
       queue.push({
         mode: 'confirm',
@@ -3243,13 +3248,60 @@ setInterval(() => autoBgCheck_(false), 90000);
     });
   };
 
-  // 1. Override ALL alert() calls globally so "rahul7830-stack.github.io says" NEVER appears
+  function exitActiveExam_(isDailyHall, isCbtHall) {
+    if (isDailyHall) {
+      clearInterval(DL_TMR);
+      DAILY = null;
+      if ($('dailyHallCard')) $('dailyHallCard').classList.add('hidden');
+      if ($('dailyMenuCard')) $('dailyMenuCard').classList.remove('hidden');
+      if ($('studentTabsBar')) $('studentTabsBar').classList.remove('hidden');
+      if (typeof syncAppUi_ === 'function') syncAppUi_();
+      if (typeof renderDailyCards === 'function') renderDailyCards();
+    } else if (isCbtHall) {
+      clearInterval(CBT_TMR);
+      CBT = null;
+      if ($('cbtHallCard')) $('cbtHallCard').classList.add('hidden');
+      if ($('fullMenuCard')) $('fullMenuCard').classList.remove('hidden');
+      if ($('studentTabsBar')) $('studentTabsBar').classList.remove('hidden');
+      if (typeof syncAppUi_ === 'function') syncAppUi_();
+      if (typeof renderFullMocksList === 'function') renderFullMocksList();
+    }
+  }
+
+  // 1. Override BOTH window.alert AND window.confirm globally (ZERO native domain popups possible!)
   window.alert = function(msg) {
     window.psAlert(msg, 'परीक्षा सेतु');
   };
 
-  // 2. Replace ALL confirm()-based actions with branded "परीक्षा सेतु" dialogs
+  window.confirm = function(msg) {
+    if (bypassConfirm) return true;
+    const isDailyHall = !!($('dailyHallCard') && !$('dailyHallCard').classList.contains('hidden') && DAILY);
+    const isCbtHall = !!($('cbtHallCard') && !$('cbtHallCard').classList.contains('hidden') && CBT);
 
+    // Intercept v16.2 active-exam Back button confirm() cleanly!
+    if ((isDailyHall || isCbtHall) && /बाहर निकलना चाहते हैं/.test(String(msg || ''))) {
+      if ((Date.now() - lastExamExitTs) > 500) {
+        lastExamExitTs = Date.now();
+        setTimeout(() => {
+          window.psConfirm(String(msg || ''), {
+            title: 'परीक्षा सेतु',
+            okText: 'हाँ, बाहर निकलें',
+            cancelText: 'टेस्ट जारी रखें',
+            danger: true,
+            _fromExamBack: true
+          }).then(ok => {
+            if (ok) exitActiveExam_(isDailyHall, isCbtHall);
+          });
+        }, 40);
+      }
+      return false;
+    }
+
+    window.psAlert(msg, 'परीक्षा सेतु');
+    return false;
+  };
+
+  // 2. Branded async wrappers for all Student & Admin confirmation actions
   window.confirmSubmitDaily = async function() {
     if (!DAILY) return;
     const total = DAILY.questions.length;
@@ -3271,16 +3323,21 @@ setInterval(() => autoBgCheck_(false), 90000);
     if (ok) submitCBT();
   };
 
-  const _v166OrigLogout = window.studentLogout;
   window.studentLogout = async function() {
     const ok = await window.psConfirm('क्या आप अपने खाते से लॉगआउट करना चाहते हैं?', {
       okText: '🚪 लॉगआउट करें', cancelText: 'रद्द करें', danger: true
     });
     if (!ok) return;
-    const realConfirm = window.confirm;
-    window.confirm = () => true;
-    try { if (typeof _v166OrigLogout === 'function') _v166OrigLogout(); }
-    finally { window.confirm = realConfirm; }
+    bypassConfirm = true;
+    try {
+      PROF = null;
+      psAppTab = 'home';
+      try { localStorage.removeItem(K_PROF); } catch (e) {}
+      if (typeof setView === 'function') setView('public');
+      if (typeof renderPublicHome === 'function') renderPublicHome();
+    } finally {
+      bypassConfirm = false;
+    }
   };
 
   window.reattemptDaily = async function(subKey, dtOpt) {
@@ -3304,8 +3361,7 @@ setInterval(() => autoBgCheck_(false), 90000);
     }
   };
 
-  // Admin delete & schedule confirms
-  function wrapConfirmFn_(fnName, msgFn, danger) {
+  function wrapAdmConfirm_(fnName, msgFn, danger) {
     const orig = window[fnName];
     if (typeof orig !== 'function') return;
     window[fnName] = async function(...args) {
@@ -3315,61 +3371,19 @@ setInterval(() => autoBgCheck_(false), 90000);
         danger: !!danger
       });
       if (!ok) return;
-      const realConfirm = window.confirm;
-      window.confirm = () => true;
+      bypassConfirm = true;
       try { return await orig.apply(this, args); }
-      finally { window.confirm = realConfirm; }
+      finally { bypassConfirm = false; }
     };
   }
 
-  wrapConfirmFn_('v11AdmDelDailyExact', dt => `${typeof fmtDateIN_ === 'function' ? fmtDateIN_(dt) : dt} का यह मिनी मॉक डिलीट करें?`, true);
-  wrapConfirmFn_('admDelCustom', () => 'क्या आप इस कस्टम भर्ती / पोस्ट को हटाना चाहते हैं?', true);
-  wrapConfirmFn_('admDelSingleSample', (_, __, ___, fn) => `क्या आप सैंपल पेपर "${fn || ''}" को हटाना चाहते हैं?`, true);
-  wrapConfirmFn_('admDelBp', () => 'क्या आप इस पोस्ट का पूरा सिलेबस और सभी सैंपल पेपर्स हटाना चाहते हैं?', true);
-  wrapConfirmFn_('admDelStu', reg => `क्या आप छात्र (${reg || ''}) को हटाना चाहते हैं?`, true);
-  wrapConfirmFn_('admDelFull', mid => `क्या आप फुल मॉक (${mid || ''}) को हटाना चाहते हैं?`, true);
-  wrapConfirmFn_('v164AdmDelNotif', () => 'क्या आप यह नोटिफिकेशन हटाना चाहते हैं?', true);
-  wrapConfirmFn_('v16RunCleanAndSchedule', () => 'पुराने अधूरे/गलत मॉक हटाकर, घटना चक्र फ़ोल्डर सिंक करें और रात का ऑटो शेड्यूल चालू करें?', false);
-
-  // 3. Capture-phase Back button guard for Active Exam & Open Branded Dialog
-  window.addEventListener('popstate', function(ev) {
-    if (activeDlg) {
-      ev.stopImmediatePropagation();
-      closeCurrent_(false);
-      return;
-    }
-    const isDailyHall = !!($('dailyHallCard') && !$('dailyHallCard').classList.contains('hidden') && DAILY);
-    const isCbtHall = !!($('cbtHallCard') && !$('cbtHallCard').classList.contains('hidden') && CBT);
-    if (!isDailyHall && !isCbtHall) return;
-
-    ev.stopImmediatePropagation();
-    const keepUrl = location.pathname + location.search;
-    try { history.pushState({ psNav: 1, ov: isDailyHall ? 'daily_hall' : 'cbt_hall' }, '', keepUrl); } catch (e) {}
-
-    const exitMsg = isDailyHall
-      ? 'क्या आप चल रहे मिनी मॉक से बाहर निकलना चाहते हैं?\n(अभी टेस्ट सबमिट नहीं हुआ है)'
-      : 'क्या आप चल रहे फुल CBT मॉक से बाहर निकलना चाहते हैं?\n(अभी टेस्ट सबमिट नहीं हुआ है)';
-
-    window.psConfirm(exitMsg, { okText: 'हाँ, बाहर निकलें', cancelText: 'टेस्ट जारी रखें', danger: true }).then(ok => {
-      if (!ok) return;
-      if (isDailyHall) {
-        clearInterval(DL_TMR);
-        DAILY = null;
-        $('dailyHallCard').classList.add('hidden');
-        $('dailyMenuCard').classList.remove('hidden');
-        $('studentTabsBar').classList.remove('hidden');
-        if (typeof syncAppUi_ === 'function') syncAppUi_();
-        if (typeof renderDailyCards === 'function') renderDailyCards();
-      } else if (isCbtHall) {
-        clearInterval(CBT_TMR);
-        CBT = null;
-        $('cbtHallCard').classList.add('hidden');
-        $('fullMenuCard').classList.remove('hidden');
-        $('studentTabsBar').classList.remove('hidden');
-        if (typeof syncAppUi_ === 'function') syncAppUi_();
-        if (typeof renderFullMocksList === 'function') renderFullMocksList();
-      }
-    });
-  }, true);
+  wrapAdmConfirm_('v11AdmDelDailyExact', dt => `${typeof fmtDateIN_ === 'function' ? fmtDateIN_(dt) : dt} का यह मिनी मॉक डिलीट करें?`, true);
+  wrapAdmConfirm_('admDelCustom', () => 'क्या आप इस कस्टम भर्ती / पोस्ट को हटाना चाहते हैं?', true);
+  wrapAdmConfirm_('admDelSingleSample', (_, __, ___, fn) => `क्या आप सैंपल पेपर "${fn || ''}" को हटाना चाहते हैं?`, true);
+  wrapAdmConfirm_('admDelBp', () => 'क्या आप इस पोस्ट का पूरा सिलेबस और सभी सैंपल पेपर्स हटाना चाहते हैं?', true);
+  wrapAdmConfirm_('admDelStu', reg => `क्या आप छात्र (${reg || ''}) को हटाना चाहते हैं?`, true);
+  wrapAdmConfirm_('admDelFull', mid => `क्या आप फुल मॉक (${mid || ''}) को हटाना चाहते हैं?`, true);
+  wrapAdmConfirm_('v164AdmDelNotif', () => 'क्या आप यह नोटिफिकेशन हटाना चाहते हैं?', true);
+  wrapAdmConfirm_('v16RunCleanAndSchedule', () => 'पुराने अधूरे/गलत मॉक हटाकर, घटना चक्र फ़ोल्डर सिंक करें और रात का ऑटो शेड्यूल चालू करें?', false);
 })();
-// === END OF v16.6 BRANDED DIALOGS ===
+// === END OF v16.7 BRANDED DIALOGS ===
