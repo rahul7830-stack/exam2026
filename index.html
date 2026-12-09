@@ -1,22 +1,23 @@
 <!DOCTYPE html>
 <html lang="hi">
-<link rel="manifest" href="./manifest.json">
-<meta name="theme-color" content="#1e3a8a">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="परीक्षा सेतु">
-<link rel="apple-touch-icon" href="./icon-192.png">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>परीक्षा सेतु (Pariksha Setu)</title>
+<meta name="theme-color" content="#1e3a8a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="परीक्षा सेतु">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
 <style>
 :root{--navy:#0f172a;--blue:#1d4ed8;--green:#15803d;--amber:#b45309;--red:#b91c1c;--purp:#6d28d9;--gray:#475569;--bg:#f1f5f9;--line:#cbd5e1}
 *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 body{background:var(--bg);color:#0f172a;line-height:1.5}.hidden{display:none!important}
 .hdr{background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;padding:12px 16px;position:sticky;top:0;z-index:40;box-shadow:0 2px 10px rgba(0,0,0,.15)}
 .hdr-in{max-width:1100px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:10px}.brand h1{font-size:19px;font-weight:800}.brand small{display:block;font-size:11px;color:#cbd5e1}
+.brand{display:flex;align-items:center;gap:10px;cursor:pointer}.brand-logo{width:38px;height:38px;border-radius:10px;object-fit:cover;border:1.5px solid rgba(255,255,255,.45);background:#1e3a8a;box-shadow:0 2px 6px rgba(0,0,0,.2)}.brand h1{font-size:19px;font-weight:800}.brand small{display:block;font-size:11px;color:#cbd5e1}
 .wrap{max-width:1100px;margin:14px auto;padding:0 12px 40px}
 .card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:15px;margin-bottom:14px;box-shadow:0 1px 4px rgba(15,23,42,.05)}
 .hero{background:linear-gradient(135deg,#1e3a8a,#1d4ed8);color:#fff;border:none;padding:20px 18px}
@@ -62,12 +63,12 @@ th,td{padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-
 
 <header class="hdr no-print">
   <div class="hdr-in">
-    <div class="brand">
-      <div style="font-size:24px;">🎯</div>
+    <div class="brand" id="psBrandTap">
+      <img src="./icon-192.png" alt="परीक्षा सेतु" class="brand-logo" onerror="this.style.display='none'">
       <div><h1>परीक्षा सेतु (Pariksha Setu)</h1><small>ऑनलाइन दैनिक मिनी मॉक एवं फुल CBT मॉक टेस्ट पोर्टल</small></div>
     </div>
     <div id="hdrActions">
-      <button type="button" class="btn btn-white" onclick="openUnifiedLogin('student')">🔐 लॉगिन (छात्र / एडमिन)</button>
+      <button type="button" id="hdrLoginBtn" class="btn btn-white" onclick="openUnifiedLogin('student')">🔐 छात्र लॉगिन</button>
     </div>
   </div>
 </header>
@@ -79,10 +80,12 @@ th,td{padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-
       <h2>One-Time Registration करें — सभी सरकारी भर्तियों के मॉक टेस्ट दें</h2>
       <p>केवल नाम, मोबाइल नंबर, वर्ग, राज्य और Gmail ID से एक बार पंजीकरण करें। लॉगिन के बाद आप किसी भी भर्ती में स्विच करके सिलेबस आधारित दैनिक मिनी मॉक व फुल CBT मॉक टेस्ट दे सकते हैं।</p>
       <div class="flex">
-        <button type="button" class="btn btn-white" onclick="openUnifiedLogin('student')">🔐 लॉगिन (छात्र / एडमिन)</button>
         <button type="button" class="btn btn-green" onclick="openUnifiedLogin('signup')">✨ One-Time Registration</button>
+        <button type="button" id="v107HeroAppBtn" class="btn btn-white hidden" onclick="v132InstallPwa()">📲 फ्री ऐप इंस्टॉल करें</button>
       </div>
     </div>
+
+    <div id="v107HomeAppCard" class="card hidden"></div>
 
     <div class="card">
       <h3 class="mb" style="color:var(--navy);">📚 उपलब्ध भर्तियाँ — किन परीक्षाओं के मिनी मॉक व फुल मॉक दे सकते हैं</h3>
@@ -97,7 +100,7 @@ th,td{padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-
         <div class="stat"><b>💻 ऑनलाइन फुल CBT मॉक</b><span>परीक्षा हॉल जैसा सेक्शन टैब, प्रश्न पैलेट, नेगेटिव मार्किंग व ऑटो-सबमिट।</span></div>
         <div class="stat"><b>📊 रिजल्ट, हल व री-अटेम्प्ट</b><span>सबमिट करते ही स्कोर कार्ड, हिंदी हल, आपत्ति सुविधा और री-अटेम्प्ट विकल्प।</span></div>
       </div>
-      <div class="alert a-info mt"><b>सैंपल प्रीव्यू:</b> मॉक टेस्ट, उत्तर कुंजी और भर्ती स्विच की सभी सुविधाएँ लॉगिन के बाद खुलेंगी। शुरू करने के लिए ऊपर <b>लॉगिन</b> बटन पर क्लिक करें।</div>
+      <div class="alert a-info mt"><b>सैंपल प्रीव्यू:</b> मॉक टेस्ट, उत्तर कुंजी और भर्ती स्विच की सभी सुविधाएँ लॉगिन के बाद खुलेंगी। शुरू करने के लिए ऊपर <b>छात्र लॉगिन</b> बटन पर क्लिक करें।</div>
     </div>
   </section>
 
@@ -106,7 +109,7 @@ th,td{padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-
     <div class="card no-print" style="background:linear-gradient(135deg,#eff6ff,#f0fdf4);border-color:#93c5fd;">
       <div class="between mb">
         <div><b id="stBarName" style="font-size:16px;color:var(--navy);"></b> <span id="stBarId" class="badge b-info"></span> <span id="stBarMeta" class="badge b-on"></span></div>
-        <div class="flex"><button type="button" class="btn btn-out btn-sm" onclick="refreshStudentPortal()">🔄 रिफ्रेश</button><button type="button" class="btn btn-red btn-sm" onclick="studentLogout()">लॉगआउट</button></div>
+        <div class="flex"><button type="button" id="v108StuAppBtn" class="btn btn-green btn-sm hidden" onclick="v132InstallPwa()">📲 ऐप इंस्टॉल करें</button><button type="button" class="btn btn-out btn-sm" onclick="refreshStudentPortal()">🔄 रिफ्रेश</button><button type="button" class="btn btn-red btn-sm" onclick="studentLogout()">लॉगआउट</button></div>
       </div>
       <div class="grid g3" style="align-items:end;">
         <div><label>🔄 भर्ती बदलें (Switch Bharti)</label><select id="sw_bharti" onchange="onSwitchBhartiChange()"></select></div>
@@ -175,7 +178,7 @@ th,td{padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-
     </div>
   </section>
 
-  <!-- 3. ADMIN PORTAL (VISIBLE ONLY AFTER ADMIN LOGIN) -->
+  <!-- 3. ADMIN PORTAL (VISIBLE ONLY AFTER SECRET ADMIN LOGIN) -->
   <section id="adminPortalView" class="hidden">
     <div class="card between" style="background:#0f172a;color:#fff;">
       <div><b>🛡️ परीक्षा सेतु — एडमिन पैनल</b><div id="admTopStats" style="font-size:12px;color:#cbd5e1;margin-top:2px;"></div></div>
@@ -186,7 +189,7 @@ th,td{padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-
       <button type="button" class="tab-btn" data-atab="ai" onclick="showAdminTab('ai')">🤖 AI मॉक जनरेटर</button>
       <button type="button" class="tab-btn" data-atab="records" onclick="showAdminTab('records')">📋 छात्र व मॉक</button>
       <button type="button" class="tab-btn" data-atab="objs" onclick="showAdminTab('objs')">⚠️ आपत्तियाँ</button>
-      <button type="button" class="tab-btn" data-atab="email" onclick="showAdminTab('email')">📧 ईमेल व सेटिंग्स</button>
+      <button type="button" class="tab-btn" data-atab="email" onclick="showAdminTab('email')">⚙️ सेटिंग्स व शेड्यूल</button>
     </div>
 
     <div id="atab-syllabus">
@@ -203,7 +206,10 @@ th,td{padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-
         <div id="admCustomBhartiList" class="mt"></div>
       </div>
       <div class="card">
-        <h3 class="mb">📄 सिलेबस / सैंपल पेपर PDF अपलोड करें</h3>
+        <div class="between mb">
+          <h3>📄 सिलेबस / सैंपल पेपर PDF अपलोड व एडिट</h3>
+          <button type="button" class="btn btn-amber btn-sm" onclick="v14OpenEditBharti(document.getElementById('adm_pdf_b').value,document.getElementById('adm_pdf_p').value)">✏️ भर्ती / सिलेबस एडिट</button>
+        </div>
         <div class="grid g3">
           <div><label>भर्ती</label><select id="adm_pdf_b" onchange="admFillPosts('adm_pdf_b','adm_pdf_p')"></select></div>
           <div><label>पोस्ट</label><select id="adm_pdf_p"></select></div>
@@ -222,12 +228,22 @@ th,td{padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-
         <h3 class="mb">🔑 Gemini API सेटिंग्स</h3>
         <div class="grid g3">
           <div><label>Gemini API Key</label><input id="adm_api_key" type="password" placeholder="AIza..."></div>
-          <div><label>मॉडल</label><select id="adm_api_model"><option value="gemini-2.5-flash">gemini-2.5-flash</option><option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option></select></div>
+          <div><label>मॉडल (6-मॉडल ऑटो बैकअप)</label><select id="adm_api_model">
+            <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (Free Tier — Recommended)</option>
+            <option value="gemini-4-neon">Gemini 4 Neon (Paid API — Auto Free Backup)</option>
+            <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Free Tier — Fast)</option>
+            <option value="gemini-3.6-flash">Gemini 3.6 Flash (Free Tier — Balanced)</option>
+            <option value="gemini-3.8-flash">Gemini 3.8 Flash (Free Tier — High Accuracy)</option>
+            <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite (Free Tier — Backup)</option>
+          </select></div>
           <div style="display:flex;align-items:end;"><button type="button" class="btn btn-green w100" onclick="admSaveApiKey()">💾 सेव करें</button></div>
         </div>
       </div>
       <div class="card">
-        <h3 class="mb">⚡ मॉक जनरेट करें (केवल अपलोड PDF वाली पोस्ट)</h3>
+        <div class="between mb">
+          <h3>⚡ मॉक जनरेट करें (केवल अपलोड PDF वाली पोस्ट)</h3>
+          <button type="button" class="btn btn-amber btn-sm" onclick="v14OpenEditBharti(document.getElementById('adm_ai_b').value,document.getElementById('adm_ai_p').value)">✏️ सिलेबस एडिट</button>
+        </div>
         <div class="grid g3">
           <div><label>भर्ती</label><select id="adm_ai_b" onchange="admFillPosts('adm_ai_b','adm_ai_p')"></select></div>
           <div><label>पोस्ट</label><select id="adm_ai_p"></select></div>
@@ -268,11 +284,10 @@ th,td{padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-
         <button type="button" class="btn btn-green mt" onclick="admSaveAllSettings()">💾 सेटिंग्स सेव करें</button>
       </div>
       <div class="card">
-        <h3 class="mb">📧 ऑटो-ईमेल ट्रिगर (Pariksha Setu)</h3>
+        <h3 class="mb">⏰ ऑटो-जनरेशन शेड्यूल व सफ़ाई</h3>
         <div class="flex mb">
-          <button type="button" class="btn btn-purp" onclick="admSetupTriggers()">⏰ 4 ऑटो ट्रिगर चालू करें</button>
-          <button type="button" class="btn btn-blue" onclick="admRunManualEmail('daily')">📨 मिनी मॉक ईमेल</button>
-          <button type="button" class="btn btn-green" onclick="admRunManualEmail('sat')">📨 फुल मॉक ईमेल</button>
+          <button type="button" class="btn btn-purp" onclick="admSetupTriggers()">⏰ रात शेड्यूल चालू करें</button>
+          <button type="button" id="v16CleanSchedBtn" class="btn btn-amber" onclick="v16RunCleanAndSchedule()">🧹 अधूरे मॉक हटाएँ + घटना चक्र सिंक</button>
         </div>
         <div class="flex" style="max-width:440px;">
           <input id="adm_test_em" type="email" placeholder="टेस्ट ईमेल लिखें">
@@ -288,9 +303,8 @@ th,td{padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-
 <div id="loaderBg" class="loader-bg hidden"><div class="spin"></div><div id="loaderTxt" style="font-weight:700;font-size:15px;">Please wait...</div></div>
 
 <script>
-// ⚠️ अपने पुराने index.html से अपना Google Apps Script Web App (/exec) URL यहाँ पेस्ट करें:
 const API_URL = 'https://script.google.com/macros/s/AKfycbzPfRf3BxOOo399K_g68kC3YM1NI1YQ58zd7U-Q1CkT5YtlkpkkBm3X_9912W3Kv6wW8w/exec';
 </script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>
