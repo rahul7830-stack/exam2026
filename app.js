@@ -1755,3 +1755,437 @@ setInterval(() => autoBgCheck_(false), 90000);
   }).catch(() => {});
 })();
 // === END OF PARIKSHA SETU MASTER app.js (v16.1 Clean) ===
+// =========================================================================
+// v16.2 PHONE / ANDROID BACK BUTTON FIX (FOLDER -> LIST -> HOME -> EXIT)
+// Paste at the VERY BOTTOM of app.js -> Commit changes (No Code.gs edit)
+// =========================================================================
+
+(function() {
+  let navIdx = 0;
+  let navStack = [];
+  let inPop = false;
+  let skipPop = false;
+  let modalSeq = 0;
+  let drawerSeq = 0;
+
+  const basePath_ = () => location.pathname + location.search;
+  const isVis_ = id => { const el = $(id); return !!(el && !el.classList.contains('hidden')); };
+  const isDrawerOpen_ = () => !!($('ps16Drawer') && $('ps16Drawer').classList.contains('open'));
+
+  function activeStuTab_() {
+    const list = ['daily', 'full', 'key', 'result'];
+    for (let i = 0; i < list.length; i++) if (isVis_('stab-' + list[i])) return list[i];
+    return 'daily';
+  }
+
+  function activeAdmTab_() {
+    const list = ['syllabus', 'ai', 'records', 'objs', 'email'];
+    for (let i = 0; i < list.length; i++) if (isVis_('atab-' + list[i])) return list[i];
+    return 'syllabus';
+  }
+
+  function getSnap_(ovOverride) {
+    let ov = ovOverride !== undefined ? ovOverride : '';
+    if (!ov) {
+      if (isVis_('modalBg')) ov = 'modal';
+      else if (isDrawerOpen_()) ov = 'drawer';
+      else if (isVis_('dailyHallCard')) ov = 'daily_hall';
+      else if (isVis_('cbtHallCard')) ov = 'cbt_hall';
+    }
+    return {
+      psNav: 1,
+      idx: navIdx,
+      view: isAdmOpen() ? 'admin' : (isStuIn() ? 'student' : 'public'),
+      appTab: (typeof psAppTab !== 'undefined') ? psAppTab : 'home',
+      stuTab: activeStuTab_(),
+      dailySub: (typeof stuDailySub !== 'undefined') ? String(stuDailySub || '') : '',
+      dailyRes: isVis_('dailyResultCard'),
+      fullOpen: (typeof stuFullOpen !== 'undefined') ? !!stuFullOpen : false,
+      fullDone: isVis_('fullDoneCard'),
+      admTab: activeAdmTab_(),
+      admDP: (typeof admDailyPostKey !== 'undefined') ? String(admDailyPostKey || '') : '',
+      admDS: (typeof admDailySubKey !== 'undefined') ? String(admDailySubKey || '') : '',
+      admFP: (typeof admFullPostKey !== 'undefined') ? String(admFullPostKey || '') : '',
+      ov: ov
+    };
+  }
+
+  function sameSnap_(a, b) {
+    if (!a || !b) return false;
+    return a.view === b.view && a.appTab === b.appTab && a.stuTab === b.stuTab &&
+      a.dailySub === b.dailySub && a.dailyRes === b.dailyRes &&
+      a.fullOpen === b.fullOpen && a.fullDone === b.fullDone &&
+      a.admTab === b.admTab && a.admDP === b.admDP && a.admDS === b.admDS &&
+      a.admFP === b.admFP && a.ov === b.ov;
+  }
+
+  function replaceSnap_(ovOverride) {
+    const snap = getSnap_(ovOverride);
+    snap.idx = navIdx;
+    navStack[navIdx] = snap;
+    try { history.replaceState(snap, '', basePath_()); } catch (e) {}
+  }
+
+  function pushSnap_(ovOverride) {
+    if (inPop) return;
+    const snap = getSnap_(ovOverride);
+    const cur = navStack[navIdx];
+    if (cur && cur.ov === 'drawer' && snap.ov === '') {
+      replaceSnap_('');
+      return;
+    }
+    if (sameSnap_(cur, snap)) return;
+    navIdx++;
+    snap.idx = navIdx;
+    navStack = navStack.slice(0, navIdx);
+    navStack.push(snap);
+    try { history.pushState(snap, '', basePath_()); } catch (e) {}
+  }
+
+  function initRoot_() {
+    const s = getSnap_('');
+    s.idx = 0;
+    navIdx = 0;
+    navStack = [s];
+    try {
+      if (!location.hash) history.replaceState(s, '', basePath_());
+    } catch (e) {}
+  }
+  initRoot_();
+
+  const _origSetView = window.setView;
+  if (typeof _origSetView === 'function') {
+    window.setView = function(mode) {
+      _origSetView(mode);
+      if (!inPop && navIdx === 0) replaceSnap_('');
+    };
+  }
+
+  const _origOpenModal = window.openModal;
+  const _origCloseModal = window.closeModal;
+  window.openModal = function(html) {
+    const wasOpen = isVis_('modalBg');
+    modalSeq++;
+    if (typeof _origOpenModal === 'function') _origOpenModal(html);
+    if (!wasOpen && !inPop) pushSnap_('modal');
+  };
+  window.closeModal = function() {
+    const wasOpen = isVis_('modalBg');
+    if (typeof _origCloseModal === 'function') _origCloseModal();
+    if (wasOpen && !inPop) {
+      const seq = modalSeq;
+      setTimeout(() => {
+        if (modalSeq === seq && !isVis_('modalBg') && history.state && history.state.ov === 'modal' && history.state.idx > 0) {
+          skipPop = true;
+          navIdx = Math.max(0, navIdx - 1);
+          navStack = navStack.slice(0, navIdx + 1);
+          history.back();
+        }
+      }, 0);
+    }
+  };
+
+  const _origDrawer = window.ps16DrawerToggle;
+  if (typeof _origDrawer === 'function') {
+    window.ps16DrawerToggle = function(show) {
+      const wasOpen = isDrawerOpen_();
+      drawerSeq++;
+      _origDrawer(show);
+      if (show && !wasOpen && !inPop) {
+        pushSnap_('drawer');
+      } else if (!show && wasOpen && !inPop) {
+        const seq = drawerSeq;
+        setTimeout(() => {
+          if (drawerSeq === seq && !isDrawerOpen_() && history.state && history.state.ov === 'drawer' && history.state.idx > 0) {
+            skipPop = true;
+            navIdx = Math.max(0, navIdx - 1);
+            navStack = navStack.slice(0, navIdx + 1);
+            history.back();
+          }
+        }, 0);
+      }
+    };
+  }
+
+  const _origSwitchNav = window.ps16SwitchNav;
+  if (typeof _origSwitchNav === 'function') {
+    window.ps16SwitchNav = function(tab) {
+      _origSwitchNav(tab);
+      if (inPop || tab === 'profile') return;
+      if (tab === 'home') {
+        if (navIdx > 0) {
+          const steps = navIdx;
+          skipPop = true;
+          navIdx = 0;
+          navStack = [getSnap_('')];
+          navStack[0].idx = 0;
+          try { history.go(-steps); } catch (e) {}
+        } else {
+          replaceSnap_('');
+        }
+      } else {
+        pushSnap_('');
+      }
+    };
+  }
+
+  const _origTileClick = window.ps16TileClick;
+  if (typeof _origTileClick === 'function') {
+    window.ps16TileClick = function(act) {
+      _origTileClick(act);
+      if (!inPop && act !== 'install' && act !== 'signup' && act !== 'switch' && act !== 'profile' && act !== 'syllabus') {
+        pushSnap_('');
+      }
+    };
+  }
+
+  const _origShowStuTab = window.showStudentTab;
+  if (typeof _origShowStuTab === 'function') {
+    window.showStudentTab = function(tab) {
+      _origShowStuTab(tab);
+      if (!inPop && isStuIn() && psAppTab !== 'home') pushSnap_('');
+    };
+  }
+
+  const _origOpenDF = window.v11OpenDailyFolder;
+  if (typeof _origOpenDF === 'function') {
+    window.v11OpenDailyFolder = function(sk) {
+      _origOpenDF(sk);
+      if (!inPop) pushSnap_('');
+    };
+  }
+
+  const _origCloseDF = window.v11CloseDailyFolder;
+  if (typeof _origCloseDF === 'function') {
+    window.v11CloseDailyFolder = function() {
+      const prev = navIdx > 0 ? navStack[navIdx - 1] : null;
+      if (!inPop && prev && prev.appTab === 'tests' && prev.stuTab === 'daily' && !prev.dailySub && !prev.dailyRes) {
+        history.back();
+        return;
+      }
+      _origCloseDF();
+      if (!inPop) replaceSnap_('');
+    };
+  }
+
+  const _origOpenFF = window.v11OpenFullFolder;
+  if (typeof _origOpenFF === 'function') {
+    window.v11OpenFullFolder = function() {
+      _origOpenFF();
+      if (!inPop) pushSnap_('');
+    };
+  }
+
+  const _origCloseFF = window.v11CloseFullFolder;
+  if (typeof _origCloseFF === 'function') {
+    window.v11CloseFullFolder = function() {
+      const prev = navIdx > 0 ? navStack[navIdx - 1] : null;
+      if (!inPop && prev && prev.appTab === 'tests' && prev.stuTab === 'full' && !prev.fullOpen && !prev.fullDone) {
+        history.back();
+        return;
+      }
+      _origCloseFF();
+      if (!inPop) replaceSnap_('');
+    };
+  }
+
+  const _origOpenDH = window.openDailyHall;
+  if (typeof _origOpenDH === 'function') {
+    window.openDailyHall = function(res, subKey) {
+      _origOpenDH(res, subKey);
+      if (!inPop && isVis_('dailyHallCard')) pushSnap_('daily_hall');
+    };
+  }
+
+  const _origSubmitDaily = window.submitDaily;
+  if (typeof _origSubmitDaily === 'function') {
+    window.submitDaily = function() {
+      _origSubmitDaily();
+      if (!inPop) replaceSnap_('');
+    };
+  }
+
+  const _origViewDR = window.viewDailyResult;
+  if (typeof _origViewDR === 'function') {
+    window.viewDailyResult = async function(subKey, dtOpt) {
+      await _origViewDR(subKey, dtOpt);
+      if (!inPop && isVis_('dailyResultCard')) pushSnap_('');
+    };
+  }
+
+  const _origBackToDaily = window.backToDaily;
+  if (typeof _origBackToDaily === 'function') {
+    window.backToDaily = function() {
+      const prev = navIdx > 0 ? navStack[navIdx - 1] : null;
+      if (!inPop && prev && prev.stuTab === 'daily' && !prev.dailyRes && prev.ov === '') {
+        history.back();
+        return;
+      }
+      _origBackToDaily();
+      if (!inPop) replaceSnap_('');
+    };
+  }
+
+  const _origStartFM = window.startFullMock;
+  if (typeof _origStartFM === 'function') {
+    window.startFullMock = async function(mid, allowRe) {
+      await _origStartFM(mid, allowRe);
+      if (!inPop && isVis_('cbtHallCard')) pushSnap_('cbt_hall');
+    };
+  }
+
+  const _origSubmitCBT = window.submitCBT;
+  if (typeof _origSubmitCBT === 'function') {
+    window.submitCBT = async function() {
+      await _origSubmitCBT();
+      if (!inPop) replaceSnap_('');
+    };
+  }
+
+  const _origViewFR = window.viewFullResult;
+  if (typeof _origViewFR === 'function') {
+    window.viewFullResult = async function(mid) {
+      await _origViewFR(mid);
+      if (!inPop && isVis_('stab-key')) pushSnap_('');
+    };
+  }
+
+  const _origAdmTab = window.showAdminTab;
+  if (typeof _origAdmTab === 'function') {
+    window.showAdminTab = function(tab) {
+      _origAdmTab(tab);
+      if (!inPop && isAdmOpen()) pushSnap_('');
+    };
+  }
+
+  const _origAdmDGo = window.v11AdmDailyGo;
+  if (typeof _origAdmDGo === 'function') {
+    window.v11AdmDailyGo = function(pk, sk) {
+      const prev = navIdx > 0 ? navStack[navIdx - 1] : null;
+      if (!inPop && prev && prev.view === 'admin' && prev.admDP === (pk || '') && prev.admDS === (sk || '')) {
+        history.back();
+        return;
+      }
+      _origAdmDGo(pk, sk);
+      if (!inPop) pushSnap_('');
+    };
+  }
+
+  const _origAdmFGo = window.v11AdmFullGo;
+  if (typeof _origAdmFGo === 'function') {
+    window.v11AdmFullGo = function(pk) {
+      const prev = navIdx > 0 ? navStack[navIdx - 1] : null;
+      if (!inPop && prev && prev.view === 'admin' && prev.admFP === (pk || '')) {
+        history.back();
+        return;
+      }
+      _origAdmFGo(pk);
+      if (!inPop) pushSnap_('');
+    };
+  }
+
+  window.addEventListener('popstate', function(ev) {
+    if (skipPop) { skipPop = false; return; }
+
+    // 1. Modal open hai toh sirf Modal band ho
+    if (isVis_('modalBg')) {
+      inPop = true;
+      if (typeof _origCloseModal === 'function') _origCloseModal();
+      navIdx = (ev.state && typeof ev.state.idx === 'number') ? ev.state.idx : Math.max(0, navIdx - 1);
+      navStack = navStack.slice(0, navIdx + 1);
+      inPop = false;
+      return;
+    }
+
+    // 2. Side Drawer open hai toh sirf Drawer band ho
+    if (isDrawerOpen_()) {
+      inPop = true;
+      if (typeof _origDrawer === 'function') _origDrawer(false);
+      navIdx = (ev.state && typeof ev.state.idx === 'number') ? ev.state.idx : Math.max(0, navIdx - 1);
+      navStack = navStack.slice(0, navIdx + 1);
+      inPop = false;
+      return;
+    }
+
+    // 3. Chalte hue Daily Mini Mock se galti se bahar na nikle
+    if (isVis_('dailyHallCard') && DAILY) {
+      if (!confirm('क्या आप चल रहे मिनी मॉक से बाहर निकलना चाहते हैं? (अभी टेस्ट सबमिट नहीं हुआ है)')) {
+        const keep = getSnap_('daily_hall');
+        keep.idx = navIdx;
+        setTimeout(() => { try { history.pushState(keep, '', basePath_()); } catch (e) {} }, 0);
+        return;
+      }
+      clearInterval(DL_TMR);
+      DAILY = null;
+      $('dailyHallCard').classList.add('hidden');
+      $('dailyMenuCard').classList.remove('hidden');
+      $('studentTabsBar').classList.remove('hidden');
+    }
+
+    // 4. Chalte hue Full CBT Exam se galti se bahar na nikle
+    if (isVis_('cbtHallCard') && CBT) {
+      if (!confirm('क्या आप चल रहे फुल CBT मॉक से बाहर निकलना चाहते हैं? (अभी टेस्ट सबमिट नहीं हुआ है)')) {
+        const keep = getSnap_('cbt_hall');
+        keep.idx = navIdx;
+        setTimeout(() => { try { history.pushState(keep, '', basePath_()); } catch (e) {} }, 0);
+        return;
+      }
+      clearInterval(CBT_TMR);
+      CBT = null;
+      $('cbtHallCard').classList.add('hidden');
+      $('fullMenuCard').classList.remove('hidden');
+      $('studentTabsBar').classList.remove('hidden');
+    }
+
+    // 5. Pichhle folder / tab / home screen par step-by-step wapas aayein
+    const st = (ev.state && ev.state.psNav === 1) ? ev.state : (navStack[Math.max(0, navIdx - 1)] || null);
+    inPop = true;
+    navIdx = (st && typeof st.idx === 'number') ? st.idx : Math.max(0, navIdx - 1);
+    navStack = navStack.slice(0, navIdx + 1);
+
+    try {
+      if (st && st.view === 'admin' && isAdmOpen()) {
+        if (typeof _origAdmTab === 'function') _origAdmTab(st.admTab || 'syllabus');
+        admDailyPostKey = st.admDP || '';
+        admDailySubKey = st.admDS || '';
+        admFullPostKey = st.admFP || '';
+        if (typeof renderAdminFolders_ === 'function') renderAdminFolders_();
+      } else if (isStuIn() && st) {
+        if (st.appTab === 'home') {
+          if ($('dailyResultCard')) $('dailyResultCard').classList.add('hidden');
+          if ($('dailyMenuCard')) $('dailyMenuCard').classList.remove('hidden');
+          if ($('fullDoneCard')) $('fullDoneCard').classList.add('hidden');
+          if ($('fullMenuCard')) $('fullMenuCard').classList.remove('hidden');
+          psAppTab = 'home';
+          if (typeof syncAppUi_ === 'function') syncAppUi_();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+          psAppTab = st.appTab || 'tests';
+          if (typeof syncAppUi_ === 'function') syncAppUi_();
+          if (typeof _origShowStuTab === 'function') _origShowStuTab(st.stuTab || 'daily');
+          if (st.stuTab === 'daily') {
+            stuDailySub = st.dailySub || '';
+            if (!st.dailyRes) {
+              if ($('dailyResultCard')) $('dailyResultCard').classList.add('hidden');
+              if ($('dailyMenuCard')) $('dailyMenuCard').classList.remove('hidden');
+              if (typeof renderDailyCards === 'function') renderDailyCards();
+            }
+          } else if (st.stuTab === 'full') {
+            stuFullOpen = !!st.fullOpen;
+            if (!st.fullDone) {
+              if ($('fullDoneCard')) $('fullDoneCard').classList.add('hidden');
+              if ($('fullMenuCard')) $('fullMenuCard').classList.remove('hidden');
+              if (typeof renderFullMocksList === 'function') renderFullMocksList();
+            }
+          }
+        }
+      } else {
+        psAppTab = 'home';
+        if (typeof syncAppUi_ === 'function') syncAppUi_();
+      }
+    } finally {
+      inPop = false;
+    }
+  });
+})();
+// === END OF v16.2 BACK BUTTON FIX ===
