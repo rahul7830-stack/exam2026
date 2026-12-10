@@ -5361,3 +5361,217 @@ setInterval(() => autoBgCheck_(false), 90000);
   }
 })();
 // === END OF v16.16 ZERO-SVG-LEAK & ENGLISH RC RENDERER ===
+// =========================================================================
+// v16.18 ADMIN EDITABLE MIXED-SUBJECT SPLIT & PASSAGE CONTROL UI
+// Adds "⚖️ स्प्लिट" button to EVERY Blueprint row -> Choose AUTO (Sample + Shift Rotation)
+// or FIXED (e.g. 2 Passages = 10Q, or Physics 12Q + Maths 18Q) for ANY future exam!
+// Paste at the VERY BOTTOM of app.js -> Commit changes
+// =========================================================================
+
+(function() {
+  let SPLIT_CTX = null;
+
+  const KIND_OPTS = [
+    ['reasoning', 'Reasoning (तर्कशक्ति)'],
+    ['english_rc', 'English Reading Comprehension'],
+    ['math', 'Mathematics (गणित)'],
+    ['science', 'Basic Science / Physics'],
+    ['di', 'Data Analysis & DI'],
+    ['gk_gs', 'GK / GS'],
+    ['hindi', 'Hindi (हिंदी)'],
+    ['english', 'English'],
+    ['computer', 'Computer'],
+    ['other', 'Other (अन्य)']
+  ];
+
+  function defaultSubPartsFor_(s) {
+    const nm = `${s.key || ''} ${s.name || ''} ${s.topics || ''}`.toLowerCase();
+    const fc = Number(s.fullCount || s.miniCount || 20);
+    if (/(basic\s*science|physics|भौतिक|बुनियादी\s*विज्ञान)/.test(nm) && /(math|गणित)/.test(nm)) {
+      const mCnt = Math.round(fc * 0.65);
+      return [
+        { name: 'गणित (Mathematics)', kind: 'math', lang: 'BILINGUAL', format: 'TEXT_MCQ', count: mCnt, minCount: Math.max(5, Math.round(fc * 0.53)), maxCount: Math.round(fc * 0.73), topics: '' },
+        { name: 'बुनियादी विज्ञान (Basic Science)', kind: 'science', lang: 'BILINGUAL', format: 'TEXT_MCQ', count: fc - mCnt, minCount: Math.max(4, Math.round(fc * 0.27)), maxCount: Math.round(fc * 0.47), topics: '' }
+      ];
+    }
+    if (/(logical|तार्किक)/.test(nm) && /(reading\s*comprehension|comprehension|गद्यांश|पठन)/.test(nm)) {
+      const rcC = Math.min(10, Math.max(5, fc - 5));
+      return [
+        { name: 'तार्किक तर्कशक्ति (Logical Reasoning)', kind: 'reasoning', lang: 'BILINGUAL', format: 'TEXT_MCQ', count: Math.max(5, fc - rcC), minCount: 5, maxCount: Math.max(5, fc - 5), topics: '' },
+        { name: 'Reading Comprehension (English Only)', kind: 'english_rc', lang: 'EN_ONLY', format: 'PASSAGE_5Q', count: rcC, minCount: 5, maxCount: Math.min(15, Math.max(5, fc - 5)), topics: '' }
+      ];
+    }
+    return [];
+  }
+
+  function updateSumBadge_(si) {
+    if (!SPLIT_CTX || !SPLIT_CTX.subjects[si]) return;
+    const s = SPLIT_CTX.subjects[si], el = $('v1618_sum_' + si);
+    if (!el) return;
+    const sum = (s._parts || []).reduce((a, x) => a + (Number(x.count) || 0), 0);
+    el.className = 'badge ' + (sum === Number(s.fullCount) ? 'b-on' : 'b-red');
+    el.textContent = `योग: ${sum}/${s.fullCount}Q`;
+  }
+
+  function renderSplitModal_() {
+    if (!SPLIT_CTX) return;
+    const { p, subjects, learnedSplits } = SPLIT_CTX;
+    const cardsHtml = subjects.map((s, si) => {
+      const mode = s._mode || 'AUTO';
+      const parts = Array.isArray(s._parts) ? s._parts : [];
+      const learned = learnedSplits && learnedSplits[s.key];
+      const learnedHtml = learned && Array.isArray(learned.subParts)
+        ? `<div style="font-size:11.5px;color:#1e40af;background:#eff6ff;padding:5px 8px;border-radius:6px;margin:6px 0;">📊 <b>सैंपल पेपर (${learned.papersCount}) से सीखा औसत:</b> ${learned.subParts.map(x => `${esc(x.name)}: ~${x.count}Q`).join(' + ')}</div>`
+        : '';
+      const sumFixed = parts.reduce((a, x) => a + (Number(x.count) || 0), 0);
+      const sumBadge = mode === 'FIXED' && parts.length
+        ? `<span id="v1618_sum_${si}" class="badge ${sumFixed === Number(s.fullCount) ? 'b-on' : 'b-red'}">योग: ${sumFixed}/${s.fullCount}Q</span>`
+        : '';
+
+      const partRows = mode === 'NONE' ? '' : parts.map((sp, pi) => {
+        const kOpts = KIND_OPTS.map(([val, lbl]) => `<option value="${val}" ${sp.kind===val?'selected':''}>${lbl}</option>`).join('');
+        const isFixed = mode === 'FIXED';
+        return `<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:8px;margin-top:6px;">
+          <div class="grid g3">
+            <div><label style="font-size:11px;">उप-भाग का नाम</label><input value="${esc(sp.name)}" oninput="v1618SetField(${si},${pi},'name',this.value)"></div>
+            <div><label style="font-size:11px;">विषय प्रकार (Kind)</label><select onchange="v1618SetField(${si},${pi},'kind',this.value)">${kOpts}</select></div>
+            <div><label style="font-size:11px;">भाषा (Language)</label><select onchange="v1618SetField(${si},${pi},'lang',this.value)">
+              <option value="BILINGUAL" ${sp.lang==='BILINGUAL'?'selected':''}>🌐 द्विभाषी (HI + EN)</option>
+              <option value="EN_ONLY" ${sp.lang==='EN_ONLY'?'selected':''}>🇬🇧 केवल English</option>
+              <option value="HI_ONLY" ${sp.lang==='HI_ONLY'?'selected':''}>🇮🇳 केवल हिंदी</option>
+            </select></div>
+          </div>
+          <div class="grid g3 mt">
+            <div><label style="font-size:11px;">फॉर्मेट (Format)</label><select onchange="v1618SetField(${si},${pi},'format',this.value)">
+              <option value="TEXT_MCQ" ${sp.format==='TEXT_MCQ'?'selected':''}>📝 सामान्य MCQ</option>
+              <option value="PASSAGE_5Q" ${sp.format==='PASSAGE_5Q'?'selected':''}>📖 1 पैसेज = 5 प्रश्न</option>
+              <option value="DI_TABLE" ${sp.format==='DI_TABLE'?'selected':''}>📊 DI तालिका/चार्ट</option>
+              <option value="SVG_FIGURE" ${sp.format==='SVG_FIGURE'?'selected':''}>📐 आकृति (SVG)</option>
+            </select></div>
+            ${isFixed
+              ? `<div><label style="font-size:11px;">फिक्स प्रश्न संख्या</label><input type="number" min="1" max="${s.fullCount}" value="${sp.count || 5}" oninput="v1618SetNum(${si},${pi},'count',this.value)"></div>`
+              : `<div class="grid g2"><div><label style="font-size:11px;">न्यूनतम Q</label><input type="number" min="1" max="${s.fullCount}" value="${sp.minCount || 5}" oninput="v1618SetNum(${si},${pi},'minCount',this.value)"></div><div><label style="font-size:11px;">अधिकतम Q</label><input type="number" min="1" max="${s.fullCount}" value="${sp.maxCount || 15}" oninput="v1618SetNum(${si},${pi},'maxCount',this.value)"></div></div>`}
+            <div style="display:flex;align-items:flex-end;justify-content:flex-end;">
+              <button type="button" class="btn btn-red btn-sm" onclick="v1618DelPart(${si},${pi})">🗑️ हटाएँ</button>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+
+      return `<div style="border:1.5px solid #cbd5e1;border-radius:10px;padding:10px;margin-bottom:10px;background:#fff;">
+        <div class="between">
+          <div><b>${esc(s.name)}</b> <span class="badge b-info">${s.fullCount}Q</span> ${sumBadge}</div>
+          <select style="max-width:240px;font-size:12px;" onchange="v1618SetMode(${si},this.value)">
+            <option value="AUTO" ${mode==='AUTO'?'selected':''}>🔄 ऑटो (सैंपल + शिफ्ट रोटेशन)</option>
+            <option value="FIXED" ${mode==='FIXED'?'selected':''}>📌 फिक्स (अपनी तय गिनती)</option>
+            <option value="NONE" ${mode==='NONE'?'selected':''}>➖ सामान्य एकल विषय (कोई स्प्लिट नहीं)</option>
+          </select>
+        </div>
+        ${learnedHtml}
+        ${partRows}
+        ${mode !== 'NONE' ? `<button type="button" class="btn btn-out btn-sm mt" onclick="v1618AddPart(${si})">➕ उप-भाग (Sub-Part) जोड़ें</button>` : ''}
+      </div>`;
+    }).join('');
+
+    openModal(
+      `<div class="between mb"><h3 style="color:var(--navy);">⚖️ मिक्स्ड विषय स्प्लिट व पैसेज कंट्रोल — ${esc(p)}</h3><button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button></div>` +
+      `<div class="alert a-info" style="margin-top:0;">• <b>ऑटो मोड (डिफ़ॉल्ट):</b> सैंपल पेपर/PYQ से सीखा अनुपात या अलग-अलग शिफ्ट के अनुसार ऑटो-रोटेशन (जैसे 1, 2 या 3 पैसेज)।<br>• <b>फिक्स मोड:</b> परीक्षा की असली शिफ्ट देखकर आप यहाँ से ठीक 2 पैसेज (10Q) या अपनी मर्ज़ी की सटीक गिनती फिक्स कर सकते हैं।</div>` +
+      `<div style="max-height:58vh;overflow-y:auto;">${cardsHtml}</div>` +
+      `<div class="between mt"><button type="button" class="btn btn-out" onclick="closeModal()">रद्द करें</button><button type="button" class="btn btn-green" onclick="v1618SaveSplits()">💾 स्प्लिट नियम सेव करें</button></div>`
+    );
+    if ($('modalBox')) $('modalBox').classList.add('ps1613-wide');
+  }
+
+  window.v1618OpenSplitModal = function(b, p) {
+    const bpAdm = (ADM_DATA && Array.isArray(ADM_DATA.blueprints)) ? ADM_DATA.blueprints.find(x => x.Bharti === b && x.PostFolder === p) : null;
+    const bpPub = (PUB && PUB.blueprintPatterns) ? PUB.blueprintPatterns[b + '__' + p] : null;
+    const bp = (bpAdm && Array.isArray(bpAdm.subjects) && bpAdm.subjects.length) ? bpAdm : (bpPub || bpAdm);
+    if (!bp || !Array.isArray(bp.subjects)) return alert('इस पोस्ट का ब्लूप्रिंट नहीं मिला।');
+
+    const subs = bp.subjects.filter(s => Number(s.fullCount || 0) > 0).map(s => {
+      const hasExisting = Array.isArray(s.subParts) && s.subParts.length >= 2;
+      const autoDef = hasExisting ? s.subParts.map(x => Object.assign({}, x)) : defaultSubPartsFor_(s);
+      const md = s.splitMode || (autoDef.length >= 2 ? 'AUTO' : 'NONE');
+      return Object.assign({}, s, { _mode: md, _parts: autoDef });
+    });
+    SPLIT_CTX = { b, p, subjects: subs, learnedSplits: bp.learnedSplits || {} };
+    renderSplitModal_();
+  };
+
+  window.v1618SetMode = function(si, val) {
+    if (!SPLIT_CTX || !SPLIT_CTX.subjects[si]) return;
+    const s = SPLIT_CTX.subjects[si];
+    s._mode = val;
+    if (val !== 'NONE' && (!s._parts || s._parts.length < 2)) {
+      const def = defaultSubPartsFor_(s);
+      s._parts = def.length >= 2 ? def : [
+        { name: s.name + ' (भाग 1)', kind: 'other', lang: 'BILINGUAL', format: 'TEXT_MCQ', count: Math.ceil(s.fullCount / 2), minCount: 4, maxCount: Math.max(5, s.fullCount - 4), topics: '' },
+        { name: s.name + ' (भाग 2)', kind: 'other', lang: 'BILINGUAL', format: 'TEXT_MCQ', count: Math.floor(s.fullCount / 2), minCount: 4, maxCount: Math.max(5, s.fullCount - 4), topics: '' }
+      ];
+    }
+    renderSplitModal_();
+  };
+
+  window.v1618SetField = function(si, pi, k, v) {
+    if (SPLIT_CTX && SPLIT_CTX.subjects[si] && SPLIT_CTX.subjects[si]._parts[pi]) SPLIT_CTX.subjects[si]._parts[pi][k] = v;
+  };
+  window.v1618SetNum = function(si, pi, k, v) {
+    if (SPLIT_CTX && SPLIT_CTX.subjects[si] && SPLIT_CTX.subjects[si]._parts[pi]) {
+      SPLIT_CTX.subjects[si]._parts[pi][k] = Math.max(0, Number(v) || 0);
+      if (k === 'count') updateSumBadge_(si);
+    }
+  };
+  window.v1618AddPart = function(si) {
+    if (!SPLIT_CTX || !SPLIT_CTX.subjects[si]) return;
+    SPLIT_CTX.subjects[si]._parts.push({ name: 'नया उप-भाग', kind: 'other', lang: 'BILINGUAL', format: 'TEXT_MCQ', count: 5, minCount: 5, maxCount: 10, topics: '' });
+    renderSplitModal_();
+  };
+  window.v1618DelPart = function(si, pi) {
+    if (!SPLIT_CTX || !SPLIT_CTX.subjects[si]) return;
+    SPLIT_CTX.subjects[si]._parts.splice(pi, 1);
+    renderSplitModal_();
+  };
+
+  window.v1618SaveSplits = async function() {
+    if (!SPLIT_CTX) return;
+    const map = {};
+    for (let i = 0; i < SPLIT_CTX.subjects.length; i++) {
+      const s = SPLIT_CTX.subjects[i];
+      if (s._mode === 'FIXED') {
+        if (!s._parts || s._parts.length < 2) return alert(`"${s.name}" के फिक्स मोड में कम से कम 2 उप-भाग होने चाहिए।`);
+        const sum = s._parts.reduce((a, x) => a + (Number(x.count) || 0), 0);
+        if (sum !== Number(s.fullCount)) return alert(`"${s.name}" में उप-भागों का योग (${sum}) कुल प्रश्नों (${s.fullCount}) के बराबर होना चाहिए।`);
+      }
+      map[s.key] = { splitMode: s._mode, subParts: s._mode === 'NONE' ? [] : s._parts };
+    }
+    const r = await admCall('मिक्स्ड विषय स्प्लिट नियम सेव हो रहे हैं...', 'adminSaveSubjectSplits', ADM_PASS, SPLIT_CTX.b, SPLIT_CTX.p, map);
+    if (r && r.ok) {
+      closeModal();
+      alert(r.message);
+      refreshAdminData();
+    }
+  };
+
+  function attachSplitButtons_() {
+    const box = $('admBlueprintsTable');
+    if (!box || !ADM_DATA || !Array.isArray(ADM_DATA.blueprints)) return;
+    box.querySelectorAll('button[onclick*="v14OpenEditBharti"]').forEach(btn => {
+      if (btn.parentNode && btn.parentNode.querySelector('.ps1618-split-btn')) return;
+      const m = (btn.getAttribute('onclick') || '').match(/v14OpenEditBharti\('([^']*)','([^']*)'\)/);
+      if (!m) return;
+      const sb = document.createElement('button');
+      sb.type = 'button';
+      sb.className = 'btn btn-purp btn-sm ps1618-split-btn';
+      sb.textContent = '⚖️ स्प्लिट';
+      sb.onclick = () => window.v1618OpenSplitModal(m[1], m[2]);
+      btn.parentNode.insertBefore(sb, btn.nextSibling);
+    });
+  }
+
+  const _v1618OrigAdm = window.renderAdminDashboard;
+  if (typeof _v1618OrigAdm === 'function') {
+    window.renderAdminDashboard = function() { _v1618OrigAdm(); setTimeout(attachSplitButtons_, 60); };
+  }
+  setTimeout(attachSplitButtons_, 450);
+})();
+// === END OF v16.18 ADMIN SPLIT CONTROL UI ===
