@@ -3877,3 +3877,131 @@ setInterval(() => autoBgCheck_(false), 90000);
   setTimeout(() => { applyExamFocusAndHomeSwitch_(); patchAdminV1610_(); }, 250);
 })();
 // === END OF v16.10 EXAM FOCUS + HOME SWITCHER + REPAIR ===
+// =========================================================================
+// v16.11 INSTANT FRONTEND HINT/FORMULA SHIELD (HIDES ALL HINTS IMMEDIATELY!)
+// Strips bogus formula/hint boxes even on already-cached tests before server repair
+// Paste at the VERY BOTTOM of app.js -> Commit changes
+// =========================================================================
+
+(function() {
+  function isBogusHint_(txt, title) {
+    const s = String(txt || '').trim(), t = String(title || '').trim();
+    const both = (t + ' ' + s).toLowerCase();
+    if (!s) return true;
+    if (/(सूत्र|formula|hint|संकेत|ट्रिक|trick|नोट\s*:|याद\s*रखें|remember|व्याख्या|गणना|परिभाषा|definition|पूर्ण\s*वृत्त|360\s*°|180\s*°|होता\s*है[।.]?$|होती\s*है[।.]?$|कहते\s*हैं|दर्शाता\s*है|के\s*बीच\s*सहसंबंध|माध्यिका|बहुलक\s*=|माध्य\s*=|लाभ\s*=|ब्याज\s*=|क्षेत्रफल\s*=|परिमाप\s*=|[=×÷])/.test(both)) {
+      return true;
+    }
+    return s.length < 200;
+  }
+
+  function hasRealTable_(q) {
+    return !!(q && q.di_table && Array.isArray(q.di_table.rows) && q.di_table.rows.length >= 2);
+  }
+
+  function safeSvgUri_(q) {
+    if (!q || !q.svg) return '';
+    const c = (typeof window.cleanSvg_ === 'function') ? window.cleanSvg_(q.svg) : '';
+    return c ? ('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(c)) : '';
+  }
+
+  function buildStrictDiBox_(q) {
+    if (!q) return '';
+    const hasTbl = hasRealTable_(q);
+    const svgUri = safeSvgUri_(q);
+    const rawTxt = String(q.di_text || '').trim();
+    const validPassage = rawTxt && !isBogusHint_(rawTxt, q.di_title);
+
+    if (!hasTbl && !svgUri && !validPassage) return '';
+
+    let inner = '';
+    const rawTitle = String(q.di_title || '').trim();
+    const safeTitle = (rawTitle && !/(गणना|व्याख्या|सूत्र|formula|hint|संकेत|ट्रिक)/i.test(rawTitle))
+      ? rawTitle
+      : (hasTbl ? 'दिया गया डेटा (तालिका)' : (svgUri ? 'दिया गया आरेख / आकृति' : 'गद्यांश (Passage)'));
+
+    if (hasTbl || validPassage) inner += `<div class="ps169-di-title">📊 ${esc(safeTitle)}</div>`;
+    if (validPassage) inner += `<div class="ps169-di-text">${esc(rawTxt)}</div>`;
+    if (hasTbl) {
+      const ths = Array.isArray(q.di_table.headers) && q.di_table.headers.length
+        ? `<thead><tr>${q.di_table.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>` : '';
+      const trs = `<tbody>${q.di_table.rows.map(r => `<tr>${(Array.isArray(r) ? r : [r]).map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+      inner += `<div class="ps169-di-tbl-wrap"><table class="ps169-di-tbl">${ths}${trs}</table></div>`;
+    }
+    if (svgUri) inner += `<div class="ps13-fig-wrap" style="margin:6px 0 0;"><img class="ps13-fig-img" src="${svgUri}" alt="प्रश्न आकृति / ग्राफ" loading="eager"></div>`;
+    return `<div class="ps169-di-box">${inner}</div>`;
+  }
+
+  window.figBoxHtml_ = function(q) {
+    return buildStrictDiBox_(q);
+  };
+
+  function stripHintBoxesFromDom_(rootEl, list, idx) {
+    if (!rootEl) return;
+    rootEl.querySelectorAll('.ps169-di-box').forEach(box => {
+      const hasTbl = !!box.querySelector('table.ps169-di-tbl');
+      const hasImg = !!box.querySelector('img.ps13-fig-img');
+      const txtEl = box.querySelector('.ps169-di-text');
+      const titleEl = box.querySelector('.ps169-di-title');
+      const txtVal = txtEl ? txtEl.textContent : '';
+      const titleVal = titleEl ? titleEl.textContent : '';
+      if (!hasTbl && !hasImg && isBogusHint_(txtVal, titleVal)) {
+        box.remove();
+      } else if (txtEl && isBogusHint_(txtVal, titleVal)) {
+        txtEl.remove();
+      }
+    });
+
+    if (Array.isArray(list) && idx > 0 && !rootEl.querySelector('.ps169-di-box')) {
+      const cur = list[idx];
+      const qt = (String((cur && cur.q) || '') + ' ' + String((cur && cur.q_en) || '')).toLowerCase();
+      const asksForData = /(दी गई तालिका|दिए गए डेटा|दी गई सारणी|उपरोक्त तालिका|उपरोक्त ग्राफ|उपरोक्त चार्ट|दिए गए ग्राफ|दिए गए पाई|दिए गए बार|given\s*(table|graph|chart|bar|pie|data)|above\s*(table|graph|chart|data)|from\s*the\s*(table|graph|chart|data))/i.test(qt);
+      const isVenn = /(वेन\s*आरेख|venn\s*diagram|समुच्चय|सेट\s*x|x∩y)/i.test(qt);
+      if (asksForData && !isVenn) {
+        for (let k = idx - 1; k >= Math.max(0, idx - 4); k--) {
+          const prev = list[k];
+          if (prev && (hasRealTable_(prev) || safeSvgUri_(prev))) {
+            const boxHtml = buildStrictDiBox_({ di_title: prev.di_title, di_table: prev.di_table, svg: prev.svg });
+            if (boxHtml) {
+              const firstOpt = rootEl.querySelector('.opt, .ps13-opt-grid');
+              if (firstOpt) firstOpt.insertAdjacentHTML('beforebegin', boxHtml);
+            }
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  const _v1611OrigDQ = window.renderDailyQ;
+  if (typeof _v1611OrigDQ === 'function') {
+    window.renderDailyQ = function() {
+      _v1611OrigDQ();
+      if (DAILY && Array.isArray(DAILY.questions)) stripHintBoxesFromDom_($('dlQBody'), DAILY.questions, DAILY.qIdx);
+    };
+  }
+
+  const _v1611OrigCBT = window.renderCBT;
+  if (typeof _v1611OrigCBT === 'function') {
+    window.renderCBT = function() {
+      _v1611OrigCBT();
+      if (CBT && CBT.secs && CBT.secs[CBT.secIdx]) stripHintBoxesFromDom_($('cbtQBody'), CBT.questions[CBT.secs[CBT.secIdx].key] || [], CBT.qIdx);
+    };
+  }
+
+  const _v1611OrigDR = window.renderDailyResult;
+  if (typeof _v1611OrigDR === 'function') {
+    window.renderDailyResult = function() {
+      _v1611OrigDR();
+      stripHintBoxesFromDom_($('dailyResultCard'), null, -1);
+    };
+  }
+
+  const _v1611OrigAK = window.renderAnswerKey;
+  if (typeof _v1611OrigAK === 'function') {
+    window.renderAnswerKey = function(d) {
+      _v1611OrigAK(d);
+      stripHintBoxesFromDom_($('keyContent'), null, -1);
+    };
+  }
+})();
+// === END OF v16.11 ZERO-HINT SHIELD ===
