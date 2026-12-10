@@ -5905,3 +5905,87 @@ setInterval(() => autoBgCheck_(false), 90000);
   }
 })();
 // === END OF v16.19 JSON CHARTS + ZERO DUPLICATE + DIFFICULTY REVIEW ===
+// =========================================================================
+// v16.21 ADMIN OBJECTION DESK (24H SLA COUNTDOWN + AI PROOF REPORT + 1-CLICK DECIDE)
+// Paste at the VERY BOTTOM of app.js -> Commit changes
+// =========================================================================
+
+(function() {
+  function fmtRem24h_(isoStr) {
+    if (!isoStr) return '';
+    const t = Date.parse(String(isoStr).replace(' ', 'T'));
+    if (isNaN(t)) return '';
+    const remMs = (t + 24 * 60 * 60 * 1000) - Date.now();
+    if (remMs <= 0) return '⏰ 24 घंटे पूरे — AI स्वतः निर्णय प्रक्रिया में';
+    const hrs = Math.floor(remMs / 3600000);
+    const mins = Math.floor((remMs % 3600000) / 60000);
+    return `⏳ एडमिन निर्णय हेतु ${hrs} घंटे ${mins} मिनट शेष (फिर AI स्वतः निर्णय लेगा)`;
+  }
+
+  window.v1621AdminDecide = async function(oid, decision, clmAns) {
+    const lblMap = { APPROVED: '✅ दावा स्वीकार (Approve)', BONUS: '🎁 बोनस अंक दें (Bonus)', REJECTED: '❌ अस्वीकृत करें (Reject)' };
+    const note = prompt(`${lblMap[decision] || decision} — छात्र को भेजने हेतु संक्षिप्त कारण लिखें (वैकल्पिक):`, '');
+    if (note === null) return;
+    const r = await admCall('निर्णय सेव हो रहा है व छात्र को नोटिफिकेशन जा रहा है...', 'adminDecideObjectionV21', ADM_PASS, oid, decision, clmAns, note);
+    if (r && r.ok) { alert(r.message); refreshAdminData(); }
+  };
+
+  window.v1621AdminReverify = async function(oid) {
+    const r = await admCall('AI प्रश्न, चारों विकल्प व अपलोड फ़ाइल की पुनः जाँच कर रहा है...', 'adminReverifyObjectionV21', ADM_PASS, oid);
+    if (r && r.ok) { alert(r.message); refreshAdminData(); }
+  };
+
+  function upgradeAdminObjectionRows21_() {
+    const tab = $('atab-objections');
+    if (!tab || !ADM_DATA || !Array.isArray(ADM_DATA.objections)) return;
+    const byId = {};
+    ADM_DATA.objections.forEach(o => { if (o && o.ObjId) byId[String(o.ObjId).trim()] = o; });
+
+    tab.querySelectorAll('tbody tr').forEach(tr => {
+      if (tr.querySelector('.ps1621-actbar')) return;
+      const tds = tr.querySelectorAll('td');
+      if (tds.length < 6) return;
+      const oid = String(tds[0].textContent || '').trim();
+      const o = byId[oid];
+      if (!o) return;
+
+      const st = String(o.Status || '').toUpperCase();
+      if (st === 'PENDING_ADMIN') {
+        tds[4].innerHTML = '<span class="badge b-warn">⏳ एडमिन निर्णय लंबित (24h)</span>';
+      } else if (st === 'BONUS') {
+        tds[4].innerHTML = '<span class="badge b-info">🎁 BONUS</span>';
+      }
+
+      const proofHtml = o.AiProofReport
+        ? `<div style="background:#eff6ff;border:1px solid #93c5fd;border-radius:6px;padding:5px 7px;margin:5px 0;font-size:11.5px;color:#1e3a8a;"><b>📎 AI फ़ाइल जाँच:</b> ${esc(o.AiProofReport)}</div>`
+        : '';
+      const slaHtml = st === 'PENDING_ADMIN'
+        ? `<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:6px;padding:4px 7px;margin:5px 0;font-size:11px;font-weight:700;color:#92400e;">${esc(fmtRem24h_(o.PendingSince || o.CreatedAt))}</div>`
+        : '';
+
+      const clmA = (o.ClaimedAns !== undefined && o.ClaimedAns !== '') ? Number(o.ClaimedAns) : 0;
+      const bar = document.createElement('div');
+      bar.className = 'ps1621-actbar';
+      bar.style.cssText = 'margin-top:6px;';
+      bar.innerHTML =
+        proofHtml + slaHtml +
+        `<div class="flex" style="gap:4px;flex-wrap:wrap;margin-top:6px;">` +
+          `<button type="button" class="btn btn-green btn-sm" onclick="v1621AdminDecide('${escJs(oid)}','APPROVED',${clmA})">✅ Approve</button>` +
+          `<button type="button" class="btn btn-blue btn-sm" onclick="v1621AdminDecide('${escJs(oid)}','BONUS',-1)">🎁 बोनस</button>` +
+          `<button type="button" class="btn btn-red btn-sm" onclick="v1621AdminDecide('${escJs(oid)}','REJECTED',-1)">❌ Reject</button>` +
+          `<button type="button" class="btn btn-purp btn-sm" onclick="v1621AdminReverify('${escJs(oid)}')">🤖 AI + फ़ाइल जाँच</button>` +
+        `</div>`;
+      tds[5].appendChild(bar);
+    });
+  }
+
+  const _v1621OrigAdm = window.renderAdminDashboard;
+  if (typeof _v1621OrigAdm === 'function') {
+    window.renderAdminDashboard = function() {
+      _v1621OrigAdm();
+      setTimeout(upgradeAdminObjectionRows21_, 90);
+    };
+  }
+  setTimeout(upgradeAdminObjectionRows21_, 500);
+})();
+// === END OF v16.21 ADMIN OBJECTION DESK + 24H SLA UI ===
