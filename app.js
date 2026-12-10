@@ -5245,3 +5245,119 @@ setInterval(() => autoBgCheck_(false), 90000);
   }, 550);
 })();
 // === END OF v16.15 SAMPLE PDF + 3-PDF DATE FOLDERS + STRICT CA ===
+// =========================================================================
+// v16.16 FRONTEND FIX:
+// 1. ZERO blind SVG cross-copy onto Seating Arrangements / Mental Reasoning!
+// 2. Clean 100% English Reading Comprehension Passage Card on all 5 linked questions
+// Paste at the VERY BOTTOM of app.js -> Commit changes
+// =========================================================================
+
+(function() {
+  function hasRealTbl16_(q) {
+    return !!(q && q.di_table && Array.isArray(q.di_table.rows) && q.di_table.rows.length >= 2);
+  }
+  function safeSvg16_(q) {
+    if (!q || !q.svg) return '';
+    const c = (typeof window.cleanSvg_ === 'function') ? window.cleanSvg_(q.svg) : '';
+    return c ? ('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(c)) : '';
+  }
+  function isValidPassageOrCtx16_(q) {
+    if (!q || !q.di_text) return false;
+    const s = String(q.di_text).trim();
+    if (!s || s.length < 110) return false;
+    if (/(सूत्र|formula|hint|संकेत|ट्रिक|पूर्ण\s*वृत्त|360\s*°|उत्तर\s*:|answer\s*:)/i.test(s)) return false;
+    if (q.lang_lock === 'EN') return s.length >= 120;
+    return s.length >= 120 && !/[=×÷]/.test(s);
+  }
+
+  function buildCleanContextBox16_(q) {
+    if (!q) return '';
+    const hasTbl = hasRealTbl16_(q);
+    const svgUri = safeSvg16_(q);
+    const hasCtx = isValidPassageOrCtx16_(q);
+    if (!hasTbl && !svgUri && !hasCtx) return '';
+
+    const isEnRc = q.lang_lock === 'EN';
+    const rawTitle = String(q.di_title || '').trim();
+    const safeTitle = (rawTitle && !/(गणना|व्याख्या|सूत्र|formula|hint|संकेत|ट्रिक)/i.test(rawTitle))
+      ? rawTitle
+      : (isEnRc ? 'Reading Comprehension Passage (English Only)' : (hasTbl ? 'दिया गया डेटा (तालिका)' : (svgUri ? 'दिया गया आरेख / आकृति' : 'गद्यांश / निर्देश')));
+    const icon = isEnRc ? '📖' : (hasTbl ? '📊' : (hasCtx ? '📖' : '📐'));
+
+    let inner = '';
+    if (hasTbl || hasCtx || isEnRc) {
+      inner += `<div class="ps169-di-title">${icon} ${esc(safeTitle)}${isEnRc ? ' <span class="badge b-warn" style="margin-left:auto;font-size:10px;">English Only</span>' : ''}</div>`;
+    }
+    if (hasCtx) {
+      inner += `<div class="ps169-di-text" style="${isEnRc ? 'font-size:13.5px;line-height:1.65;color:#0f172a;text-align:justify;' : ''}">${esc(String(q.di_text).trim())}</div>`;
+    }
+    if (hasTbl) {
+      const ths = Array.isArray(q.di_table.headers) && q.di_table.headers.length
+        ? `<thead><tr>${q.di_table.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>` : '';
+      const trs = `<tbody>${q.di_table.rows.map(r => `<tr>${(Array.isArray(r) ? r : [r]).map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+      inner += `<div class="ps169-di-tbl-wrap"><table class="ps169-di-tbl">${ths}${trs}</table></div>`;
+    }
+    if (svgUri) {
+      inner += `<div class="ps13-fig-wrap" style="margin:6px 0 0;"><img class="ps13-fig-img" src="${svgUri}" alt="प्रश्न आकृति / ग्राफ" loading="eager"></div>`;
+    }
+    return `<div class="ps169-di-box" data-ps1616="1" style="${isEnRc ? 'background:#fffbeb;border-color:#f59e0b;' : ''}">${inner}</div>`;
+  }
+
+  window.figBoxHtml_ = function(q) {
+    return buildCleanContextBox16_(q);
+  };
+
+  function fixQuestionDom16_(rootEl, list, idx) {
+    if (!rootEl || !Array.isArray(list) || !list[idx]) return;
+    const cur = list[idx];
+
+    rootEl.querySelectorAll('.ps169-di-box').forEach(b => b.remove());
+
+    let targetQ = cur;
+    if (!hasRealTbl16_(cur) && !safeSvg16_(cur) && !isValidPassageOrCtx16_(cur)) {
+      const g = String(cur.di_group || '').trim();
+      if (g) {
+        const donor = list.find(x => x && String(x.di_group || '').trim() === g && (hasRealTbl16_(x) || safeSvg16_(x) || isValidPassageOrCtx16_(x)));
+        if (donor) {
+          targetQ = Object.assign({}, cur, {
+            di_title: donor.di_title || '',
+            di_text: donor.di_text || '',
+            di_table: donor.di_table || null,
+            svg: donor.svg || '',
+            lang_lock: cur.lang_lock || donor.lang_lock || ''
+          });
+        }
+      }
+    }
+
+    const qTxt = (String(cur.q || '') + ' ' + String(cur.q_en || '')).toLowerCase();
+    const isVerbalReas = /(विषम\s*को\s*चुन|असंगत\s*(चुन|ज्ञात)|बैठक\s*व्यवस्था|पंक्ति\s*में\s*बैठे|वृत्ताकार\s*मेज|रैंकिंग|कोड\s*भाषा|कूट\s*भाषा|रक्त\s*संबंध|sitting\s*arrangement|seating\s*arrangement|odd\s*one\s*out|coding[\s-]*decoding)/i.test(qTxt);
+    if (isVerbalReas && targetQ.svg && !hasRealTbl16_(targetQ)) {
+      targetQ = Object.assign({}, targetQ, { svg: '' });
+    }
+
+    const html = buildCleanContextBox16_(targetQ);
+    if (html) {
+      const firstOpt = rootEl.querySelector('.opt, .ps13-opt-grid');
+      if (firstOpt) firstOpt.insertAdjacentHTML('beforebegin', html);
+      else rootEl.insertAdjacentHTML('beforeend', html);
+    }
+  }
+
+  const _v1616OrigDQ = window.renderDailyQ;
+  if (typeof _v1616OrigDQ === 'function') {
+    window.renderDailyQ = function() {
+      _v1616OrigDQ();
+      if (DAILY && Array.isArray(DAILY.questions)) fixQuestionDom16_($('dlQBody'), DAILY.questions, DAILY.qIdx);
+    };
+  }
+
+  const _v1616OrigCBT = window.renderCBT;
+  if (typeof _v1616OrigCBT === 'function') {
+    window.renderCBT = function() {
+      _v1616OrigCBT();
+      if (CBT && CBT.secs && CBT.secs[CBT.secIdx]) fixQuestionDom16_($('cbtQBody'), CBT.questions[CBT.secs[CBT.secIdx].key] || [], CBT.qIdx);
+    };
+  }
+})();
+// === END OF v16.16 ZERO-SVG-LEAK & ENGLISH RC RENDERER ===
