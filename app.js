@@ -3694,3 +3694,186 @@ setInterval(() => autoBgCheck_(false), 90000);
   if (typeof ADM_DATA !== 'undefined' && ADM_DATA) renderV169AutoCard_();
 })();
 // === END OF v16.9 DI DATA/FIGURES & SAME-DAY AUTO-PUBLISH ===
+// =========================================================================
+// v16.10 DISTRACTION-FREE FULL-SCREEN EXAM MODE + HOME-ONLY BHARTI SWITCHER
+// + ADMIN 1-CLICK OLD MOCK REPAIR & TOMORROW PRE-READY STATUS
+// Paste at the VERY BOTTOM of app.js -> Commit changes
+// =========================================================================
+
+(function() {
+  function injectV1610Css_() {
+    if ($('v1610ExamFocusCss')) return;
+    const st = document.createElement('style');
+    st.id = 'v1610ExamFocusCss';
+    st.textContent =
+      /* 1. DISTRACTION-FREE EXAM FOCUS MODE: ONLY question, DI data/figure, options, timer, palette & submit! */
+      'body.ps1610-exam-focus{padding:0 !important;margin:0 !important;background:#f1f5f9 !important;}' +
+      'body.ps1610-exam-focus header.hdr,' +
+      'body.ps1610-exam-focus #ps16AppBar,' +
+      'body.ps1610-exam-focus #ps16AppHome,' +
+      'body.ps1610-exam-focus #ps16PillNav,' +
+      'body.ps1610-exam-focus #ps16Drawer,' +
+      'body.ps1610-exam-focus #ps16DrawerBg,' +
+      'body.ps1610-exam-focus #studentTabsBar,' +
+      'body.ps1610-exam-focus #studentPortalView > .card:first-child{display:none !important;}' +
+      'body.ps1610-exam-focus .wrap{max-width:860px !important;margin:0 auto !important;padding:8px 8px 20px !important;}' +
+      'body.ps1610-exam-focus #dailyHallCard, body.ps1610-exam-focus #cbtHallCard{margin:0 !important;border-radius:12px !important;min-height:calc(100dvh - 16px);}' +
+      /* 2. Hide Switch Bharti card on Tests/Results tabs (Switch Bharti stays ONLY on Home tab!) */
+      '#studentPortalView > .card:first-child.ps1610-home-only-hide{display:none !important;}' +
+      /* 3. Clean Switch Bharti card inside Home tab */
+      '#ps1610HomeSwitch{background:#fff;border:1.5px solid #bfdbfe;border-radius:14px;padding:11px 12px;margin-bottom:12px;box-shadow:0 4px 12px rgba(15,23,42,.05);}' +
+      '.ps1610-sw-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}' +
+      '@media(max-width:460px){.ps1610-sw-grid{grid-template-columns:1fr;}}';
+    document.head.appendChild(st);
+  }
+
+  function isExamRunningNow_() {
+    const dh = $('dailyHallCard'), ch = $('cbtHallCard');
+    return !!(
+      (dh && !dh.classList.contains('hidden')) ||
+      (ch && !ch.classList.contains('hidden'))
+    );
+  }
+
+  function syncHomeSwitchBox_() {
+    const home = $('ps16AppHome');
+    if (!home) return;
+    let box = $('ps1610HomeSwitch');
+    if (!isStuIn()) {
+      if (box) box.remove();
+      return;
+    }
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'ps1610HomeSwitch';
+    }
+    const cfg = (PUB && PUB.bhartiConfig) || {}, bKeys = Object.keys(cfg);
+    if (!bKeys.length) return;
+    const curB = cfg[PROF.Bharti] ? PROF.Bharti : bKeys[0];
+    const ps = (cfg[curB] && cfg[curB].posts) || [PROF.PostFolder];
+    const curP = ps.indexOf(PROF.PostFolder) !== -1 ? PROF.PostFolder : ps[0];
+
+    box.innerHTML =
+      '<div class="between" style="margin-bottom:7px;">' +
+        '<span style="font-size:12.5px;font-weight:800;color:#1e3a8a;">🔄 भर्ती व पोस्ट चुनें (Switch Exam)</span>' +
+        '<span class="badge b-on" style="font-size:11px;">👤 ' + esc(PROF.Name || '') + '</span>' +
+      '</div>' +
+      '<div class="ps1610-sw-grid">' +
+        '<div><label style="font-size:11px;margin-bottom:2px;">भर्ती (Bharti)</label><select id="ps1610_h_b" onchange="v1610HomeBhartiChange()">' +
+          bKeys.map(k => `<option value="${k}" ${k===curB?'selected':''}>${esc(cfg[k].label || k)}</option>`).join('') +
+        '</select></div>' +
+        '<div><label style="font-size:11px;margin-bottom:2px;">पोस्ट (Post)</label><select id="ps1610_h_p" onchange="v1610HomePostChange()">' +
+          ps.map(p => `<option value="${esc(p)}" ${p===curP?'selected':''}>${esc(p)}</option>`).join('') +
+        '</select></div>' +
+      '</div>';
+
+    const grid = home.querySelector('.ps16-grid');
+    if (grid && box.parentNode !== home) home.insertBefore(box, grid);
+    else if (!grid && box.parentNode !== home) home.appendChild(box);
+  }
+
+  window.v1610HomeBhartiChange = function() {
+    const nb = $('ps1610_h_b').value, cfg = (PUB && PUB.bhartiConfig) || {};
+    const ps = (cfg[nb] && cfg[nb].posts) || [];
+    if ($('ps1610_h_p')) $('ps1610_h_p').innerHTML = ps.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+    window.v1610HomePostChange();
+  };
+
+  window.v1610HomePostChange = function() {
+    if (!PROF) return;
+    const nb = $('ps1610_h_b').value, np = $('ps1610_h_p').value;
+    if ($('sw_bharti')) $('sw_bharti').value = nb;
+    if ($('sw_post')) {
+      const cfg = (PUB && PUB.bhartiConfig) || {};
+      $('sw_post').innerHTML = ((cfg[nb] && cfg[nb].posts) || []).map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+      $('sw_post').value = np;
+    }
+    onSwitchPostChange();
+  };
+
+  function applyExamFocusAndHomeSwitch_() {
+    injectV1610Css_();
+    const inExam = isExamRunningNow_();
+    document.body.classList.toggle('ps1610-exam-focus', inExam);
+
+    const stuTopCard = document.querySelector('#studentPortalView > .card:first-child');
+    if (stuTopCard) stuTopCard.classList.add('ps1610-home-only-hide');
+
+    if (!inExam && psAppTab === 'home') syncHomeSwitchBox_();
+    if (inExam) window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  const _v1610OrigSync = window.syncAppUi_;
+  if (typeof _v1610OrigSync === 'function') {
+    window.syncAppUi_ = function() { _v1610OrigSync(); applyExamFocusAndHomeSwitch_(); };
+  }
+  const _v1610OrigGrid = window.renderAppHomeGrid_;
+  if (typeof _v1610OrigGrid === 'function') {
+    window.renderAppHomeGrid_ = function() { _v1610OrigGrid(); applyExamFocusAndHomeSwitch_(); };
+  }
+  const _v1610OrigOpenDH = window.openDailyHall;
+  if (typeof _v1610OrigOpenDH === 'function') {
+    window.openDailyHall = function(res, subKey) { _v1610OrigOpenDH(res, subKey); applyExamFocusAndHomeSwitch_(); };
+  }
+  const _v1610OrigStartFM = window.startFullMock;
+  if (typeof _v1610OrigStartFM === 'function') {
+    window.startFullMock = async function(mid, allowRe) { await _v1610OrigStartFM(mid, allowRe); applyExamFocusAndHomeSwitch_(); };
+  }
+  const _v1610OrigSubD = window.submitDaily;
+  if (typeof _v1610OrigSubD === 'function') {
+    window.submitDaily = function() { _v1610OrigSubD(); applyExamFocusAndHomeSwitch_(); };
+  }
+  const _v1610OrigSubC = window.submitCBT;
+  if (typeof _v1610OrigSubC === 'function') {
+    window.submitCBT = async function() { await _v1610OrigSubC(); applyExamFocusAndHomeSwitch_(); };
+  }
+
+  // Admin 1-Click Repair Existing Broken Published Mocks + Tomorrow Pre-Ready Status
+  window.v1610RepairOldMocks = async function() {
+    const ok = await (typeof window.psConfirm === 'function'
+      ? window.psConfirm('पहले से पब्लिश टेस्ट में खराब आकृति/DI डेटा ठीक करें, अधूरे/गलत मॉक हटाकर दोबारा जनरेट करें और कल के मॉक प्री-रेडी करें?', { okText: '🔧 हाँ, रिपेयर करें', cancelText: 'रद्द करें' })
+      : Promise.resolve(true));
+    if (!ok) return;
+    showLoader(true, 'पुराने टेस्ट की जाँच, रिपेयर व री-पब्लिश हो रहा है... कृपया प्रतीक्षा करें');
+    try {
+      const r = await rpc('adminRepairBrokenMocksNow', ADM_PASS);
+      showLoader(false);
+      if (!r || !r.ok) return alert('❌ ' + ((r && r.error) || 'रिपेयर असफल।'));
+      alert(r.message);
+      refreshAdminData();
+    } catch (e) { showLoader(false); alert('❌ ' + (e.message || e)); }
+  };
+
+  function patchAdminV1610_() {
+    const tc = $('admAutoTriggerCard');
+    if (!tc || !ADM_DATA) return;
+    const tmrwRem = Number(ADM_DATA.tomorrowPendingDaily || 0);
+    const tmrwDt = ADM_DATA.tomorrowDate ? fmtDateIN_(ADM_DATA.tomorrowDate) : 'कल';
+    const hdrFlex = tc.querySelector('.between .flex');
+    if (hdrFlex && !$('v1610TmrwBadge')) {
+      const sp = document.createElement('span');
+      sp.id = 'v1610TmrwBadge';
+      sp.className = tmrwRem === 0 ? 'badge b-on' : 'badge b-info';
+      sp.textContent = tmrwRem === 0 ? `✅ कल (${tmrwDt}) के सभी प्री-रेडी` : `🕒 कल (${tmrwDt}) शेष: ${tmrwRem}`;
+      hdrFlex.appendChild(sp);
+    }
+    const btnRow = tc.querySelector('.flex:last-child');
+    if (btnRow && !$('v1610RepairBtn')) {
+      const rb = document.createElement('button');
+      rb.id = 'v1610RepairBtn';
+      rb.type = 'button';
+      rb.className = 'btn btn-blue';
+      rb.textContent = '🔧 पुराने खराब टेस्ट रिपेयर + री-पब्लिश करें';
+      rb.onclick = () => window.v1610RepairOldMocks();
+      btnRow.appendChild(rb);
+    }
+  }
+
+  const _v1610OrigAdm = window.renderAdminDashboard;
+  if (typeof _v1610OrigAdm === 'function') {
+    window.renderAdminDashboard = function() { _v1610OrigAdm(); patchAdminV1610_(); };
+  }
+
+  setTimeout(() => { applyExamFocusAndHomeSwitch_(); patchAdminV1610_(); }, 250);
+})();
+// === END OF v16.10 EXAM FOCUS + HOME SWITCHER + REPAIR ===
