@@ -4005,3 +4005,134 @@ setInterval(() => autoBgCheck_(false), 90000);
   }
 })();
 // === END OF v16.11 ZERO-HINT SHIELD ===
+// =========================================================================
+// v16.12 UNIVERSAL SHARED CONTEXT RENDERER FOR ALL SUBJECTS
+// (Reasoning Puzzles, Hindi/English Passages, Math DI Tables/Charts, Science Diagrams)
+// Still 100% blocks all Formula / Hint / Clue boxes across EVERY subject!
+// Paste at the VERY BOTTOM of app.js -> Commit changes
+// =========================================================================
+
+(function() {
+  function isFormulaOrHint_(txt, title) {
+    const s = String(txt || '').trim(), t = String(title || '').trim();
+    const both = (t + ' ' + s).toLowerCase();
+    if (!s) return true;
+    if (/(सूत्र|formula|hint|संकेत|ट्रिक|trick|नोट\s*:|याद\s*रखें|remember|व्याख्या|गणना|परिभाषा|definition|पूर्ण\s*वृत्त|360\s*°|180\s*°|के\s*बीच\s*सहसंबंध|बहुलक\s*=|माध्य\s*=|लाभ\s*=|ब्याज\s*=|क्षेत्रफल\s*=|परिमाप\s*=|वेग\s*=|त्वरण\s*=|प्रतिशत\s*=|औसत\s*=|उत्तर\s*:|हल\s*:)/i.test(both)) {
+      return true;
+    }
+    if (s.length < 85) return true;
+    if (s.length < 180 && /[=×÷]/.test(s)) return true;
+    return false;
+  }
+
+  function isGenuineSharedText_(txt, title) {
+    const s = String(txt || '').trim();
+    if (isFormulaOrHint_(s, title)) return false;
+    if (s.length >= 120) return true;
+    return s.length >= 90 && /(बैठे\s*हैं|बैठा\s*है|बैठी\s*है|मंजिल|पंक्ति|वृत्ताकार|मेज़|मेज|परिवार|बॉक्स|डिब्बे|व्यक्ति|मित्र|इनपुट|चरण|sitting|seated|circular|linear|row|floor|boxes|family|friends|input|step|arrangement|puzzle)/i.test(s);
+  }
+
+  function hasRealTable_(q) {
+    return !!(q && q.di_table && Array.isArray(q.di_table.rows) && q.di_table.rows.length >= 2);
+  }
+
+  function safeSvgUri_(q) {
+    if (!q || !q.svg) return '';
+    const c = (typeof window.cleanSvg_ === 'function') ? window.cleanSvg_(q.svg) : '';
+    return c ? ('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(c)) : '';
+  }
+
+  function buildUniversalContextBox_(q) {
+    if (!q) return '';
+    const hasTbl = hasRealTable_(q);
+    const svgUri = safeSvgUri_(q);
+    const rawTxt = String(q.di_text || '').trim();
+    const validCtx = rawTxt && isGenuineSharedText_(rawTxt, q.di_title);
+
+    if (!hasTbl && !svgUri && !validCtx) return '';
+
+    const rawTitle = String(q.di_title || '').trim();
+    const isPuzzle = validCtx && /(बैठे|मंजिल|पंक्ति|वृत्ताकार|पहेली|मेज|बॉक्स|sitting|seated|floor|puzzle|arrangement)/i.test(rawTitle + ' ' + rawTxt);
+    const safeTitle = (rawTitle && !/(गणना|व्याख्या|सूत्र|formula|hint|संकेत|ट्रिक)/i.test(rawTitle))
+      ? rawTitle
+      : (hasTbl ? 'दिया गया डेटा (तालिका)' : (svgUri ? 'दिया गया आरेख / आकृति' : (isPuzzle ? 'पहेली / निर्देश (Puzzle)' : 'गद्यांश / निर्देश (Passage)')));
+    const icon = hasTbl ? '📊' : (isPuzzle ? '🧩' : (validCtx ? '📖' : '📐'));
+
+    let inner = '';
+    if (hasTbl || validCtx) inner += `<div class="ps169-di-title">${icon} ${esc(safeTitle)}</div>`;
+    if (validCtx) inner += `<div class="ps169-di-text">${esc(rawTxt)}</div>`;
+    if (hasTbl) {
+      const ths = Array.isArray(q.di_table.headers) && q.di_table.headers.length
+        ? `<thead><tr>${q.di_table.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>` : '';
+      const trs = `<tbody>${q.di_table.rows.map(r => `<tr>${(Array.isArray(r) ? r : [r]).map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+      inner += `<div class="ps169-di-tbl-wrap"><table class="ps169-di-tbl">${ths}${trs}</table></div>`;
+    }
+    if (svgUri) inner += `<div class="ps13-fig-wrap" style="margin:6px 0 0;"><img class="ps13-fig-img" src="${svgUri}" alt="प्रश्न आकृति / ग्राफ" loading="eager"></div>`;
+    return `<div class="ps169-di-box">${inner}</div>`;
+  }
+
+  window.figBoxHtml_ = function(q) {
+    return buildUniversalContextBox_(q);
+  };
+
+  function enforceUniversalContext_(rootEl, list, idx) {
+    if (!rootEl) return;
+    rootEl.querySelectorAll('.ps169-di-box').forEach(box => {
+      const hasTbl = !!box.querySelector('table.ps169-di-tbl');
+      const hasImg = !!box.querySelector('img.ps13-fig-img');
+      const txtEl = box.querySelector('.ps169-di-text');
+      const titleEl = box.querySelector('.ps169-di-title');
+      const txtVal = txtEl ? txtEl.textContent : '';
+      const titleVal = titleEl ? titleEl.textContent : '';
+      if (!hasTbl && !hasImg && !isGenuineSharedText_(txtVal, titleVal)) {
+        box.remove();
+      } else if (txtEl && !isGenuineSharedText_(txtVal, titleVal)) {
+        txtEl.remove();
+      }
+    });
+
+    if (Array.isArray(list) && idx > 0 && !rootEl.querySelector('.ps169-di-box')) {
+      const cur = list[idx];
+      const qt = (String((cur && cur.q) || '') + ' ' + String((cur && cur.q_en) || '')).toLowerCase();
+      const refsCtx = /(दी गई तालिका|दिए गए डेटा|दी गई सारणी|उपरोक्त तालिका|उपरोक्त ग्राफ|उपरोक्त चार्ट|उपरोक्त गद्यांश|उपरोक्त जानकारी|उपरोक्त व्यवस्था|दिए गए गद्यांश|दिए गए अनुच्छेद|दिए गए निर्देश|उपर्युक्त|given\s*(table|graph|chart|bar|pie|data|passage|information|arrangement)|above\s*(table|graph|chart|data|passage|information|arrangement)|from\s*the\s*(table|graph|chart|data|passage))/i.test(qt);
+      const isVenn = /(वेन\s*आरेख|venn\s*diagram|समुच्चय|सेट\s*x|x∩y)/i.test(qt);
+      if (refsCtx && !isVenn) {
+        for (let k = idx - 1; k >= Math.max(0, idx - 4); k--) {
+          const prev = list[k];
+          if (prev && (hasRealTable_(prev) || safeSvgUri_(prev) || isGenuineSharedText_(prev.di_text, prev.di_title))) {
+            const html = buildUniversalContextBox_({ di_title: prev.di_title, di_text: prev.di_text, di_table: prev.di_table, svg: prev.svg });
+            if (html) {
+              const firstOpt = rootEl.querySelector('.opt, .ps13-opt-grid');
+              if (firstOpt) firstOpt.insertAdjacentHTML('beforebegin', html);
+            }
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  const _v1612OrigDQ = window.renderDailyQ;
+  if (typeof _v1612OrigDQ === 'function') {
+    window.renderDailyQ = function() {
+      _v1612OrigDQ();
+      if (DAILY && Array.isArray(DAILY.questions)) enforceUniversalContext_($('dlQBody'), DAILY.questions, DAILY.qIdx);
+    };
+  }
+  const _v1612OrigCBT = window.renderCBT;
+  if (typeof _v1612OrigCBT === 'function') {
+    window.renderCBT = function() {
+      _v1612OrigCBT();
+      if (CBT && CBT.secs && CBT.secs[CBT.secIdx]) enforceUniversalContext_($('cbtQBody'), CBT.questions[CBT.secs[CBT.secIdx].key] || [], CBT.qIdx);
+    };
+  }
+  const _v1612OrigDR = window.renderDailyResult;
+  if (typeof _v1612OrigDR === 'function') {
+    window.renderDailyResult = function() { _v1612OrigDR(); enforceUniversalContext_($('dailyResultCard'), null, -1); };
+  }
+  const _v1612OrigAK = window.renderAnswerKey;
+  if (typeof _v1612OrigAK === 'function') {
+    window.renderAnswerKey = function(d) { _v1612OrigAK(d); enforceUniversalContext_($('keyContent'), null, -1); };
+  }
+})();
+// === END OF v16.12 ALL-SUBJECT SHARED CONTEXT ===
