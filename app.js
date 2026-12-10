@@ -5575,3 +5575,333 @@ setInterval(() => autoBgCheck_(false), 90000);
   setTimeout(attachSplitButtons_, 450);
 })();
 // === END OF v16.18 ADMIN SPLIT CONTROL UI ===
+// =========================================================================
+// v16.19 DETERMINISTIC JSON-TO-SVG CHART RENDERER (PIE / BAR / LINE / SCATTER)
+// + ZERO DUPLICATE CHART FIX (REMOVES DOUBLE PIE CHART FOREVER!)
+// + CLEAN DIFFICULTY PILL IN RESULT / ANSWER KEY REVIEW ONLY
+// Paste at the VERY BOTTOM of app.js -> Commit changes
+// =========================================================================
+
+(function() {
+  const PALETTE = ['#2563eb', '#16a34a', '#f59e0b', '#dc2626', '#7c3aed', '#0891b2', '#ea580c', '#db2777'];
+
+  function injectV1619Css_() {
+    if ($('v1619ChartCss')) return;
+    const st = document.createElement('style');
+    st.id = 'v1619ChartCss';
+    st.textContent =
+      '.ps1619-chart-card{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin-top:6px;}' +
+      '.ps1619-chart-svg{width:100%;max-width:440px;height:auto;display:block;margin:0 auto;}' +
+      '.ps1619-legend{display:flex;flex-wrap:wrap;gap:6px 10px;justify-content:center;margin-top:8px;padding-top:7px;border-top:1px dashed #e2e8f0;font-size:12px;color:#0f172a;}' +
+      '.ps1619-leg-item{display:inline-flex;align-items:center;gap:5px;font-weight:700;background:#f8fafc;padding:2px 7px;border-radius:6px;border:1px solid #e2e8f0;}' +
+      '.ps1619-dot{width:10px;height:10px;border-radius:3px;display:inline-block;flex-shrink:0;}' +
+      '.ps1619-total-note{text-align:center;font-size:12px;font-weight:800;color:#1e3a8a;margin-bottom:4px;}' +
+      '.ps1619-diff-pill{display:inline-block;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:99px;margin-left:6px;}' +
+      '.ps1619-d-easy{background:#dcfce7;color:#166534;}' +
+      '.ps1619-d-mod{background:#fef3c7;color:#92400e;}' +
+      '.ps1619-d-hard{background:#fee2e2;color:#991b1b;}';
+    document.head.appendChild(st);
+  }
+
+  function escXml_(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function polar_(cx, cy, r, deg) {
+    const rad = (deg - 90) * Math.PI / 180;
+    return { x: +(cx + r * Math.cos(rad)).toFixed(2), y: +(cy + r * Math.sin(rad)).toFixed(2) };
+  }
+
+  // Deterministic, 100% Labelled SVG Chart Builder (Works offline, zero clipping, exact math!)
+  function renderChartHtml_(ch) {
+    if (!ch || typeof ch !== 'object' || !ch.type) return '';
+    injectV1619Css_();
+    const tp = String(ch.type).toLowerCase();
+
+    if (tp === 'pie' && Array.isArray(ch.items) && ch.items.length >= 2) {
+      const items = ch.items.filter(x => x && Number(x.value) > 0);
+      const total = items.reduce((a, x) => a + Number(x.value), 0);
+      if (total <= 0) return '';
+      const cx = 130, cy = 115, r = 92;
+      let startAng = 0, paths = '', sliceLabels = '', legItems = '';
+      const unit = String(ch.unit || '%');
+
+      items.forEach((it, i) => {
+        const val = Number(it.value), pct = (val / total) * 100;
+        const sweep = (val / total) * 360;
+        const endAng = startAng + sweep;
+        const col = PALETTE[i % PALETTE.length];
+        if (sweep >= 359.9) {
+          paths += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${col}" stroke="#fff" stroke-width="2"/>`;
+        } else {
+          const p1 = polar_(cx, cy, r, startAng), p2 = polar_(cx, cy, r, endAng);
+          const la = sweep > 180 ? 1 : 0;
+          paths += `<path d="M ${cx} ${cy} L ${p1.x} ${p1.y} A ${r} ${r} 0 ${la} 1 ${p2.x} ${p2.y} Z" fill="${col}" stroke="#fff" stroke-width="2"/>`;
+        }
+        const midAng = startAng + sweep / 2;
+        if (pct >= 6) {
+          const lp = polar_(cx, cy, r * 0.64, midAng);
+          const txtVal = unit === '%' ? `${Math.round(pct * 10) / 10}%` : `${val}`;
+          sliceLabels += `<text x="${lp.x}" y="${lp.y}" text-anchor="middle" dominant-baseline="central" fill="#ffffff" font-size="11.5" font-weight="800" font-family="sans-serif">${escXml_(txtVal)}</text>`;
+        }
+        const legVal = unit === '%' ? `${val}%` : `${val}${unit ? ' ' + unit : ''} (${Math.round(pct)}%)`;
+        legItems += `<span class="ps1619-leg-item"><span class="ps1619-dot" style="background:${col};"></span>${esc(it.label)}: ${esc(legVal)}</span>`;
+        startAng = endAng;
+      });
+
+      const totNote = ch.totalLabel ? `<div class="ps1619-total-note">📌 ${esc(ch.totalLabel)}</div>` : '';
+      return `<div class="ps1619-chart-card">${totNote}<svg class="ps1619-chart-svg" viewBox="0 0 260 230" xmlns="http://www.w3.org/2000/svg">${paths}${sliceLabels}</svg><div class="ps1619-legend">${legItems}</div></div>`;
+    }
+
+    if (tp === 'bar' && Array.isArray(ch.labels) && Array.isArray(ch.series) && ch.labels.length && ch.series.length) {
+      const labels = ch.labels, series = ch.series;
+      const W = 400, H = 225, padL = 44, padR = 14, padT = 24, padB = 34;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      let maxV = 0;
+      series.forEach(s => (s.values || []).forEach(v => { if (Number(v) > maxV) maxV = Number(v); }));
+      if (maxV <= 0) maxV = 10;
+      const topV = Math.ceil((maxV * 1.15) / 5) * 5;
+      let grid = '', bars = '', xLbls = '', leg = '';
+
+      for (let g = 0; g <= 4; g++) {
+        const y = +(padT + plotH - (plotH * g) / 4).toFixed(1);
+        const gv = Math.round((topV * g) / 4);
+        grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#e2e8f0" stroke-width="1"/>`;
+        grid += `<text x="${padL - 5}" y="${y + 3}" text-anchor="end" fill="#475569" font-size="10" font-family="sans-serif">${gv}</text>`;
+      }
+      const grpW = plotW / labels.length;
+      const barW = Math.min(28, Math.max(10, (grpW * 0.72) / series.length));
+
+      labels.forEach((lbl, li) => {
+        const gx = padL + li * grpW;
+        const totalBarsW = series.length * barW + (series.length - 1) * 3;
+        const startX = gx + (grpW - totalBarsW) / 2;
+        series.forEach((sr, si) => {
+          const val = Number((sr.values && sr.values[li]) || 0);
+          const bh = Math.max(2, (val / topV) * plotH);
+          const bx = +(startX + si * (barW + 3)).toFixed(1);
+          const by = +(padT + plotH - bh).toFixed(1);
+          const col = PALETTE[si % PALETTE.length];
+          bars += `<rect x="${bx}" y="${by}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="${col}"/>`;
+          bars += `<text x="${(bx + barW / 2).toFixed(1)}" y="${Math.max(12, by - 4).toFixed(1)}" text-anchor="middle" fill="#0f172a" font-size="9.5" font-weight="700" font-family="sans-serif">${val}</text>`;
+        });
+        xLbls += `<text x="${(gx + grpW / 2).toFixed(1)}" y="${H - 12}" text-anchor="middle" fill="#1e293b" font-size="10.5" font-weight="700" font-family="sans-serif">${escXml_(lbl)}</text>`;
+      });
+      series.forEach((sr, si) => {
+        leg += `<span class="ps1619-leg-item"><span class="ps1619-dot" style="background:${PALETTE[si % PALETTE.length]};"></span>${esc(sr.name)}${ch.unit ? ' (' + esc(ch.unit) + ')' : ''}</span>`;
+      });
+      return `<div class="ps1619-chart-card"><svg class="ps1619-chart-svg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${grid}<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#64748b" stroke-width="1.5"/><line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#64748b" stroke-width="1.5"/>${bars}${xLbls}</svg><div class="ps1619-legend">${leg}</div></div>`;
+    }
+
+    if (tp === 'line' && Array.isArray(ch.labels) && Array.isArray(ch.series) && ch.labels.length && ch.series.length) {
+      const labels = ch.labels, series = ch.series;
+      const W = 400, H = 225, padL = 44, padR = 20, padT = 24, padB = 34;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      let maxV = 0;
+      series.forEach(s => (s.values || []).forEach(v => { if (Number(v) > maxV) maxV = Number(v); }));
+      if (maxV <= 0) maxV = 10;
+      const topV = Math.ceil((maxV * 1.15) / 5) * 5;
+      let grid = '', lines = '', xLbls = '', leg = '';
+
+      for (let g = 0; g <= 4; g++) {
+        const y = +(padT + plotH - (plotH * g) / 4).toFixed(1);
+        grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#e2e8f0" stroke-width="1"/>`;
+        grid += `<text x="${padL - 5}" y="${y + 3}" text-anchor="end" fill="#475569" font-size="10" font-family="sans-serif">${Math.round((topV * g) / 4)}</text>`;
+      }
+      const stepX = labels.length > 1 ? plotW / (labels.length - 1) : plotW;
+      labels.forEach((lbl, li) => {
+        const x = +(padL + li * stepX).toFixed(1);
+        xLbls += `<text x="${x}" y="${H - 12}" text-anchor="middle" fill="#1e293b" font-size="10.5" font-weight="700" font-family="sans-serif">${escXml_(lbl)}</text>`;
+      });
+      series.forEach((sr, si) => {
+        const col = PALETTE[si % PALETTE.length], pts = [];
+        let dots = '';
+        (sr.values || []).slice(0, labels.length).forEach((v, li) => {
+          const val = Number(v || 0);
+          const x = +(padL + li * stepX).toFixed(1);
+          const y = +(padT + plotH - (val / topV) * plotH).toFixed(1);
+          pts.push(`${x},${y}`);
+          const yOff = si % 2 === 0 ? -8 : 14;
+          dots += `<circle cx="${x}" cy="${y}" r="4" fill="${col}" stroke="#fff" stroke-width="1.5"/>`;
+          dots += `<text x="${x}" y="${Math.max(12, Math.min(padT + plotH - 4, y + yOff)).toFixed(1)}" text-anchor="middle" fill="${col}" font-size="9.5" font-weight="800" font-family="sans-serif">${val}</text>`;
+        });
+        lines += `<polyline fill="none" stroke="${col}" stroke-width="2.5" points="${pts.join(' ')}"/>${dots}`;
+        leg += `<span class="ps1619-leg-item"><span class="ps1619-dot" style="background:${col};"></span>${esc(sr.name)}${ch.unit ? ' (' + esc(ch.unit) + ')' : ''}</span>`;
+      });
+      return `<div class="ps1619-chart-card"><svg class="ps1619-chart-svg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${grid}<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#64748b" stroke-width="1.5"/><line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#64748b" stroke-width="1.5"/>${lines}${xLbls}</svg><div class="ps1619-legend">${leg}</div></div>`;
+    }
+
+    if (tp === 'scatter' && Array.isArray(ch.points) && ch.points.length >= 2) {
+      const pts = ch.points;
+      const W = 400, H = 230, padL = 46, padR = 20, padT = 20, padB = 38;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      let maxX = 0, maxY = 0;
+      pts.forEach(p => { if (Number(p.x) > maxX) maxX = Number(p.x); if (Number(p.y) > maxY) maxY = Number(p.y); });
+      maxX = Math.ceil((maxX * 1.15) / 5) * 5 || 10;
+      maxY = Math.ceil((maxY * 1.15) / 5) * 5 || 10;
+      let grid = '', dots = '';
+      for (let g = 0; g <= 4; g++) {
+        const y = +(padT + plotH - (plotH * g) / 4).toFixed(1);
+        const x = +(padL + (plotW * g) / 4).toFixed(1);
+        grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#e2e8f0" stroke-width="1"/>`;
+        grid += `<text x="${padL - 5}" y="${y + 3}" text-anchor="end" fill="#475569" font-size="9.5" font-family="sans-serif">${Math.round((maxY * g) / 4)}</text>`;
+        grid += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT + plotH}" stroke="#f1f5f9" stroke-width="1"/>`;
+        grid += `<text x="${x}" y="${padT + plotH + 14}" text-anchor="middle" fill="#475569" font-size="9.5" font-family="sans-serif">${Math.round((maxX * g) / 4)}</text>`;
+      }
+      pts.forEach(p => {
+        const cx = +(padL + (Number(p.x) / maxX) * plotW).toFixed(1);
+        const cy = +(padT + plotH - (Number(p.y) / maxY) * plotH).toFixed(1);
+        const tag = `${p.label ? p.label + ' ' : ''}(${p.x},${p.y})`;
+        dots += `<circle cx="${cx}" cy="${cy}" r="4.5" fill="#2563eb" stroke="#fff" stroke-width="1.5"/>`;
+        dots += `<text x="${cx}" y="${Math.max(12, cy - 8).toFixed(1)}" text-anchor="middle" fill="#1e3a8a" font-size="9" font-weight="700" font-family="sans-serif">${escXml_(tag)}</text>`;
+      });
+      const axLbl = `<text x="${padL + plotW / 2}" y="${H - 5}" text-anchor="middle" fill="#0f172a" font-size="10.5" font-weight="800" font-family="sans-serif">${escXml_(ch.xLabel || 'X')}</text>` +
+                    `<text x="12" y="${padT + plotH / 2}" text-anchor="middle" fill="#0f172a" font-size="10.5" font-weight="800" font-family="sans-serif" transform="rotate(-90 12 ${padT + plotH / 2})">${escXml_(ch.yLabel || 'Y')}</text>`;
+      return `<div class="ps1619-chart-card"><svg class="ps1619-chart-svg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${grid}<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#64748b" stroke-width="1.5"/><line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#64748b" stroke-width="1.5"/>${dots}${axLbl}</svg></div>`;
+    }
+    return '';
+  }
+
+  function hasRealTbl19_(q) { return !!(q && q.di_table && Array.isArray(q.di_table.rows) && q.di_table.rows.length >= 2); }
+  function hasChart19_(q) { return !!(q && q.chart_data && q.chart_data.type); }
+  function safeSvg19_(q) {
+    if (!q || !q.svg || hasChart19_(q)) return '';
+    const c = (typeof window.cleanSvg_ === 'function') ? window.cleanSvg_(q.svg) : '';
+    return c ? ('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(c)) : '';
+  }
+  function isValidPassage19_(q) {
+    if (!q || !q.di_text) return false;
+    const s = String(q.di_text).trim();
+    if (!s || s.length < 110) return false;
+    if (/(सूत्र|formula|hint|संकेत|ट्रिक|पूर्ण\s*वृत्त|360\s*°|उत्तर\s*:|answer\s*:)/i.test(s)) return false;
+    return q.lang_lock === 'EN' ? s.length >= 120 : (s.length >= 120 && !/[=×÷]/.test(s));
+  }
+
+  function buildSingleCleanBox19_(q) {
+    if (!q) return '';
+    const hasTbl = hasRealTbl19_(q), hasCh = hasChart19_(q), svgUri = safeSvg19_(q), hasCtx = isValidPassage19_(q);
+    if (!hasTbl && !hasCh && !svgUri && !hasCtx) return '';
+
+    const isEnRc = q.lang_lock === 'EN';
+    const rawTitle = String(q.di_title || (q.chart_data && q.chart_data.title) || '').trim();
+    const safeTitle = (rawTitle && !/(गणना|व्याख्या|सूत्र|formula|hint|संकेत|ट्रिक)/i.test(rawTitle))
+      ? rawTitle
+      : (isEnRc ? 'Reading Comprehension Passage (English Only)' : (hasTbl ? 'दिया गया डेटा (तालिका)' : (hasCh ? 'दिया गया ग्राफ / चार्ट' : (svgUri ? 'दिया गया आरेख / आकृति' : 'गद्यांश / निर्देश'))));
+    const icon = isEnRc ? '📖' : ((hasTbl || hasCh) ? '📊' : (hasCtx ? '📖' : '📐'));
+
+    let inner = `<div class="ps169-di-title">${icon} ${esc(safeTitle)}${isEnRc ? ' <span class="badge b-warn" style="margin-left:auto;font-size:10px;">English Only</span>' : ''}</div>`;
+    if (hasCtx) inner += `<div class="ps169-di-text" style="${isEnRc ? 'font-size:13.5px;line-height:1.65;color:#0f172a;text-align:justify;' : ''}">${esc(String(q.di_text).trim())}</div>`;
+    if (hasTbl) {
+      const ths = Array.isArray(q.di_table.headers) && q.di_table.headers.length ? `<thead><tr>${q.di_table.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>` : '';
+      const trs = `<tbody>${q.di_table.rows.map(r => `<tr>${(Array.isArray(r) ? r : [r]).map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+      inner += `<div class="ps169-di-tbl-wrap"><table class="ps169-di-tbl">${ths}${trs}</table></div>`;
+    }
+    if (hasCh) inner += renderChartHtml_(q.chart_data);
+    else if (svgUri) inner += `<div class="ps13-fig-wrap" style="margin:6px 0 0;"><img class="ps13-fig-img" src="${svgUri}" alt="प्रश्न आकृति / ग्राफ" loading="eager"></div>`;
+
+    return `<div class="ps169-di-box" data-ps1619="1" style="${isEnRc ? 'background:#fffbeb;border-color:#f59e0b;' : ''}">${inner}</div>`;
+  }
+
+  window.figBoxHtml_ = function(q) { return buildSingleCleanBox19_(q); };
+
+  // ZERO DUPLICATE FIX: Removes BOTH older .ps169-di-box AND stray raw .ps13-fig-wrap before rendering ONCE!
+  function renderCleanSingleQuestion19_(rootEl, list, idx) {
+    if (!rootEl || !Array.isArray(list) || !list[idx]) return;
+    const cur = list[idx];
+    rootEl.querySelectorAll('.ps169-di-box').forEach(b => b.remove());
+    Array.from(rootEl.children).forEach(ch => { if (ch.classList && ch.classList.contains('ps13-fig-wrap')) ch.remove(); });
+    rootEl.querySelectorAll(':scope > div > .ps13-fig-wrap').forEach(w => { if (!w.closest('.ps13-opt-grid')) w.remove(); });
+
+    let targetQ = cur;
+    if (!hasRealTbl19_(cur) && !hasChart19_(cur) && !safeSvg19_(cur) && !isValidPassage19_(cur)) {
+      const g = String(cur.di_group || '').trim();
+      if (g) {
+        const donor = list.find(x => x && String(x.di_group || '').trim() === g && (hasRealTbl19_(x) || hasChart19_(x) || safeSvg19_(x) || isValidPassage19_(x)));
+        if (donor) {
+          targetQ = Object.assign({}, cur, {
+            di_title: donor.di_title || '', di_text: donor.di_text || '',
+            di_table: donor.di_table || null, chart_data: donor.chart_data || null,
+            svg: donor.svg || '', lang_lock: cur.lang_lock || donor.lang_lock || ''
+          });
+        }
+      }
+    }
+
+    const html = buildSingleCleanBox19_(targetQ);
+    if (html) {
+      const firstOpt = rootEl.querySelector('.opt, .ps13-opt-grid');
+      if (firstOpt) firstOpt.insertAdjacentHTML('beforebegin', html);
+      else rootEl.insertAdjacentHTML('beforeend', html);
+    }
+  }
+
+  function diffPillHtml_(diff) {
+    if (!diff) return '';
+    const d = String(diff).toLowerCase();
+    if (d === 'hard') return '<span class="ps1619-diff-pill ps1619-d-hard">🔴 कठिन</span>';
+    if (d === 'easy') return '<span class="ps1619-diff-pill ps1619-d-easy">🟢 सरल</span>';
+    return '<span class="ps1619-diff-pill ps1619-d-mod">🟡 मध्यम</span>';
+  }
+
+  function patchResultCard19_(rootEl, getInfo) {
+    if (!rootEl) return;
+    injectV1619Css_();
+    rootEl.querySelectorAll('.ps12-qcard').forEach(card => {
+      const info = getInfo(card);
+      if (!info || !info.list || !info.list[info.idx]) return;
+      const q = info.list[info.idx];
+      if (q.diff && !card.querySelector('.ps1619-diff-pill')) {
+        const b = card.querySelector('b');
+        if (b) b.insertAdjacentHTML('afterend', diffPillHtml_(q.diff));
+      }
+      card.querySelectorAll('.ps169-di-box').forEach(x => x.remove());
+      Array.from(card.children).forEach(ch => { if (ch.classList && ch.classList.contains('ps13-fig-wrap')) ch.remove(); });
+      const html = buildSingleCleanBox19_(q);
+      if (html) {
+        const opts = card.querySelector('.ps12-opts');
+        if (opts) opts.insertAdjacentHTML('beforebegin', html);
+      }
+    });
+  }
+
+  const _v1619OrigDQ = window.renderDailyQ;
+  if (typeof _v1619OrigDQ === 'function') {
+    window.renderDailyQ = function() { _v1619OrigDQ(); if (DAILY && Array.isArray(DAILY.questions)) renderCleanSingleQuestion19_($('dlQBody'), DAILY.questions, DAILY.qIdx); };
+  }
+  const _v1619OrigCBT = window.renderCBT;
+  if (typeof _v1619OrigCBT === 'function') {
+    window.renderCBT = function() { _v1619OrigCBT(); if (CBT && CBT.secs && CBT.secs[CBT.secIdx]) renderCleanSingleQuestion19_($('cbtQBody'), CBT.questions[CBT.secs[CBT.secIdx].key] || [], CBT.qIdx); };
+  }
+  const _v1619OrigDR = window.renderDailyResult;
+  if (typeof _v1619OrigDR === 'function') {
+    window.renderDailyResult = function() {
+      _v1619OrigDR();
+      if (DAILY && Array.isArray(DAILY.questions)) {
+        patchResultCard19_($('dailyResultCard'), card => {
+          const b = card.querySelector('b'), m = b && String(b.textContent || '').match(/^Q(\d+)\./);
+          return m ? { list: DAILY.questions, idx: Number(m[1]) - 1 } : null;
+        });
+      }
+    };
+  }
+  const _v1619OrigAK = window.renderAnswerKey;
+  if (typeof _v1619OrigAK === 'function') {
+    window.renderAnswerKey = function(d) {
+      _v1619OrigAK(d);
+      if (!d || !d.questions) return;
+      const secs = buildSecs(d.questions, d.subjects), byName = {};
+      secs.forEach(s => { byName[String(s.name || '').trim()] = s.key; });
+      patchResultCard19_($('keyContent'), card => {
+        const btn = card.querySelector('button[onclick*="openObjModal"]');
+        if (btn) {
+          const m = (btn.getAttribute('onclick') || '').match(/openObjModal\('[^']*','([^']*)',(\d+),/);
+          if (m && d.questions[m[1]]) return { list: d.questions[m[1]], idx: Number(m[2]) };
+        }
+        const bdg = card.querySelector('.between .badge.b-info'), qm = card.textContent.match(/\bQ(\d+)\./);
+        const sk = bdg ? byName[String(bdg.textContent || '').trim()] : (secs.length === 1 ? secs[0].key : '');
+        return (sk && qm && d.questions[sk]) ? { list: d.questions[sk], idx: Number(qm[1]) - 1 } : null;
+      });
+    };
+  }
+})();
+// === END OF v16.19 JSON CHARTS + ZERO DUPLICATE + DIFFICULTY REVIEW ===
