@@ -6158,3 +6158,65 @@ setInterval(() => autoBgCheck_(false), 90000);
   setTimeout(mountObjectionsUI22_, 1200);
 })();
 // === END OF v16.22 TAB-ID-INDEPENDENT OBJECTIONS BUTTONS & OPTIONS FIX ===
+// =========================================================================
+// v16.23 RANKNAGAR AUTO-REBRAND (ZERO LOGIC CHANGE!)
+// Paste at the VERY BOTTOM of app.js -> Commit changes
+// =========================================================================
+(function() {
+  const BRAND = 'RANKNAGAR';
+  const RE_TEST = /परीक्षा\s*सेतु|Pariksha\s*Setu/i;
+  const RE_ALL = /परीक्षा\s*सेतु\s*\(\s*Pariksha\s*Setu\s*\)|परीक्षा\s*सेतु|Pariksha\s*Setu/gi;
+
+  function fixTitle_() {
+    if (document.title && RE_TEST.test(document.title)) {
+      document.title = document.title.replace(RE_ALL, BRAND);
+    }
+  }
+
+  function replaceTextNodes_(root) {
+    if (!root) return;
+    if (root.nodeType === 3) {
+      if (root.nodeValue && RE_TEST.test(root.nodeValue)) {
+        root.nodeValue = root.nodeValue.replace(RE_ALL, BRAND);
+      }
+      return;
+    }
+    if (root.nodeType !== 1) return;
+    const tag = root.tagName;
+    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA' || tag === 'INPUT') return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (node.nodeValue && RE_TEST.test(node.nodeValue)) {
+        node.nodeValue = node.nodeValue.replace(RE_ALL, BRAND);
+      }
+    }
+  }
+
+  function runBrand_() {
+    fixTitle_();
+    replaceTextNodes_(document.body);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', runBrand_);
+  else runBrand_();
+
+  if (typeof MutationObserver !== 'undefined') {
+    const obs = new MutationObserver(function(muts) {
+      fixTitle_();
+      for (let i = 0; i < muts.length; i++) {
+        const m = muts[i];
+        if (m.type === 'characterData') replaceTextNodes_(m.target);
+        else if (m.addedNodes) {
+          for (let j = 0; j < m.addedNodes.length; j++) replaceTextNodes_(m.addedNodes[j]);
+        }
+      }
+    });
+    const start = function() {
+      if (document.body) obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+  }
+})();
+// === END OF v16.23 RANKNAGAR AUTO-REBRAND ===
