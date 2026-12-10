@@ -6159,13 +6159,31 @@ setInterval(() => autoBgCheck_(false), 90000);
 })();
 // === END OF v16.22 TAB-ID-INDEPENDENT OBJECTIONS BUTTONS & OPTIONS FIX ===
 // =========================================================================
-// v16.23 RANKNAGAR AUTO-REBRAND (ZERO LOGIC CHANGE!)
-// Paste at the VERY BOTTOM of app.js -> Commit changes
+// =========================================================================
+// v16.24 RANKNAGAR FULL LOGO + NAME + MOBILE SCREEN LOCK FIX
+// Paste at the VERY BOTTOM of app.js (replace v16.23 if added) -> Commit
 // =========================================================================
 (function() {
   const BRAND = 'RANKNAGAR';
+  const NEW_LOGO = './ranknagar-192.png';
   const RE_TEST = /परीक्षा\s*सेतु|Pariksha\s*Setu/i;
   const RE_ALL = /परीक्षा\s*सेतु\s*\(\s*Pariksha\s*Setu\s*\)|परीक्षा\s*सेतु|Pariksha\s*Setu/gi;
+  const RE_OLD_IMG = /(?:^|\/)(?:icon-192|icon-512|favicon)\.(?:png|jpg|jpeg|webp)|pariksha-setu/i;
+
+  function lockMobileLayout_() {
+    if (document.getElementById('rn1624LockCss')) return;
+    const st = document.createElement('style');
+    st.id = 'rn1624LockCss';
+    st.textContent = [
+      'html,body{max-width:100%!important;overflow-x:clip!important;overscroll-behavior-x:none!important;touch-action:pan-y;}',
+      '.wrap,.hdr{max-width:100%!important;overflow-x:clip!important;}',
+      '.card,.q-box,.modal-box{max-width:100%!important;word-wrap:break-word;overflow-wrap:anywhere;}',
+      'img,svg{max-width:100%;height:auto;}',
+      '.brand-logo{width:38px!important;height:38px!important;}',
+      '.tbl-wrap{max-width:100%;overflow-x:auto!important;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;}'
+    ].join('');
+    (document.head || document.documentElement).appendChild(st);
+  }
 
   function fixTitle_() {
     if (document.title && RE_TEST.test(document.title)) {
@@ -6173,7 +6191,22 @@ setInterval(() => autoBgCheck_(false), 90000);
     }
   }
 
-  function replaceTextNodes_(root) {
+  function fixImages_(root) {
+    if (!root || root.nodeType !== 1) return;
+    const imgs = root.tagName === 'IMG' ? [root] : root.querySelectorAll('img');
+    for (let i = 0; i < imgs.length; i++) {
+      const im = imgs[i];
+      const rawSrc = im.getAttribute('src') || '';
+      const alt = im.getAttribute('alt') || '';
+      if (rawSrc.indexOf('ranknagar-') !== -1) continue;
+      if (RE_OLD_IMG.test(rawSrc) || RE_TEST.test(alt) || im.classList.contains('brand-logo')) {
+        im.setAttribute('src', NEW_LOGO);
+        im.setAttribute('alt', BRAND);
+      }
+    }
+  }
+
+  function replaceNodes_(root) {
     if (!root) return;
     if (root.nodeType === 3) {
       if (root.nodeValue && RE_TEST.test(root.nodeValue)) {
@@ -6184,6 +6217,7 @@ setInterval(() => autoBgCheck_(false), 90000);
     if (root.nodeType !== 1) return;
     const tag = root.tagName;
     if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA' || tag === 'INPUT') return;
+    fixImages_(root);
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
     let node;
     while ((node = walker.nextNode())) {
@@ -6193,22 +6227,24 @@ setInterval(() => autoBgCheck_(false), 90000);
     }
   }
 
-  function runBrand_() {
+  function runAll_() {
+    lockMobileLayout_();
     fixTitle_();
-    replaceTextNodes_(document.body);
+    replaceNodes_(document.body);
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', runBrand_);
-  else runBrand_();
+  lockMobileLayout_();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', runAll_);
+  else runAll_();
 
   if (typeof MutationObserver !== 'undefined') {
     const obs = new MutationObserver(function(muts) {
       fixTitle_();
       for (let i = 0; i < muts.length; i++) {
         const m = muts[i];
-        if (m.type === 'characterData') replaceTextNodes_(m.target);
+        if (m.type === 'characterData') replaceNodes_(m.target);
         else if (m.addedNodes) {
-          for (let j = 0; j < m.addedNodes.length; j++) replaceTextNodes_(m.addedNodes[j]);
+          for (let j = 0; j < m.addedNodes.length; j++) replaceNodes_(m.addedNodes[j]);
         }
       }
     });
@@ -6219,4 +6255,4 @@ setInterval(() => autoBgCheck_(false), 90000);
     else start();
   }
 })();
-// === END OF v16.23 RANKNAGAR AUTO-REBRAND ===
+// === END OF v16.24 RANKNAGAR FULL LOGO + NAME + MOBILE SCREEN LOCK FIX ===
