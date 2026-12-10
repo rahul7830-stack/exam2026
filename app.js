@@ -4805,3 +4805,443 @@ setInterval(() => autoBgCheck_(false), 90000);
   }, 500);
 })();
 // === END OF v16.14 FULL-SCREEN PDF READER + STEP-BY-STEP BACK + 7 FOLDERS ===
+// =========================================================================
+// v16.15 DAILY DATE-WISE SUB-FOLDERS (3 PDFs: HI + EN + BILINGUAL)
+// + BILINGUAL TAB ON ALL PERIOD FOLDERS + ADMIN SAMPLE PDF BUTTON + STRICT CA CLEANUP
+// Paste at the VERY BOTTOM of app.js -> Commit changes
+// =========================================================================
+
+(function() {
+  const PDF_FOLDERS_15 = [
+    { key: 'DAILY',   ic: '📰', bg: '#dbeafe', title: 'दैनिक करंट अफेयर्स PDF',    sub: 'Date-Wise फ़ोल्डर (HI + EN + द्विभाषी)' },
+    { key: '1M',      ic: '📅', bg: '#eff6ff', title: 'पिछले 1 माह की PDF',        sub: 'दैनिक संकलन (HI + EN + द्विभाषी)' },
+    { key: '3M',      ic: '📆', bg: '#ecfdf5', title: 'पिछले 3 महीनों की PDF',     sub: 'मासिक विश्लेषण (HI + EN + द्विभाषी)' },
+    { key: '6M',      ic: '📘', bg: '#fef3c7', title: 'पिछले 6 माह की PDF',        sub: 'अर्धवार्षिक संकलन (HI + EN + द्विभाषी)' },
+    { key: '1Y',      ic: '📙', bg: '#ffedd5', title: 'पिछले 1 वर्ष की PDF',       sub: 'वार्षिक संकलन (HI + EN + द्विभाषी)' },
+    { key: '2Y',      ic: '📚', bg: '#f3e8ff', title: 'पिछले 2 वर्ष की PDF',       sub: '2 वर्षीय संकलन (HI + EN + द्विभाषी)' },
+    { key: '2Y_PLUS', ic: '🗂️', bg: '#fee2e2', title: '2 वर्ष से अधिक की PDF',     sub: 'पुराना संग्रह (HI + EN + द्विभाषी)' }
+  ];
+
+  let PDF_LIST = [];
+  let PDF_LOADED = false;
+  let PDF_STEP = '';     // '' | 'root' | 'folder' | 'date_group' | 'viewer'
+  let PDF_FOLDER = '';
+  let PDF_GROUP = '';
+  let PDF_LANG = 'ALL';  // 'ALL' | 'HI' | 'EN' | 'BI'
+  let PDF_VIEW_ID = '';
+  let PDF_DEPTH = 0;
+  let PDF_IN_POP = false;
+
+  const basePath_ = () => location.pathname + location.search;
+  const langLabel_ = lg => lg === 'BI' ? '🌐 द्विभाषी (HI + EN)' : (lg === 'EN' ? '🇬🇧 English' : '🇮🇳 हिंदी');
+  const langBadge_ = lg => lg === 'BI'
+    ? '<span class="badge b-info">🌐 द्विभाषी (HI+EN)</span>'
+    : (lg === 'EN' ? '<span class="badge b-warn">🇬🇧 English</span>' : '<span class="badge b-on">🇮🇳 हिंदी</span>');
+
+  function syncList_() {
+    if (PUB && Array.isArray(PUB.pdfLibrary)) { PDF_LIST = PUB.pdfLibrary; PDF_LOADED = true; }
+  }
+
+  async function ensureLoaded_(force) {
+    syncList_();
+    if (PDF_LOADED && !force) return PDF_LIST;
+    try {
+      const r = await rpc('getPdfLibrary', '', '');
+      if (r && r.ok && Array.isArray(r.pdfs)) {
+        PDF_LIST = r.pdfs; PDF_LOADED = true;
+        if (PUB) { PUB.pdfLibrary = PDF_LIST; savePub(PUB); }
+      }
+    } catch (e) {}
+    return PDF_LIST;
+  }
+
+  function ensureOverlayEl_() {
+    let el = $('ps1614PdfOverlay');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'ps1614PdfOverlay';
+      el.className = 'no-print';
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+
+  function pushPdfState_(step, folderKey, groupKey, pdfId) {
+    if (PDF_IN_POP) return;
+    PDF_DEPTH++;
+    try {
+      history.pushState({
+        psNav: 1, psPdf15: 1,
+        view: isAdmOpen() ? 'admin' : (isStuIn() ? 'student' : 'public'),
+        appTab: (typeof psAppTab !== 'undefined' ? psAppTab : 'home'),
+        stuTab: 'daily',
+        step, folderKey: folderKey || '', groupKey: groupKey || '', pdfId: pdfId || '', depth: PDF_DEPTH
+      }, '', basePath_());
+    } catch (e) {}
+  }
+
+  function hideOverlayLocal_() {
+    const el = $('ps1614PdfOverlay');
+    if (el) { el.classList.remove('open'); el.innerHTML = ''; }
+    document.body.classList.remove('ps1614-pdf-open');
+    PDF_STEP = ''; PDF_FOLDER = ''; PDF_GROUP = ''; PDF_VIEW_ID = '';
+  }
+
+  window.v1614CloseAllPdf = function() {
+    const d = PDF_DEPTH;
+    PDF_DEPTH = 0;
+    hideOverlayLocal_();
+    if (d > 0) {
+      PDF_IN_POP = true;
+      try { history.go(-d); } catch (e) {}
+      setTimeout(() => { PDF_IN_POP = false; }, 120);
+    }
+  };
+
+  window.v1614StepBack = function() {
+    if (PDF_DEPTH > 0) { history.back(); return; }
+    if (PDF_STEP === 'viewer') { PDF_STEP = (PDF_FOLDER === 'DAILY' && PDF_GROUP) ? 'date_group' : 'folder'; renderOverlay15_(); }
+    else if (PDF_STEP === 'date_group') { PDF_STEP = 'folder'; PDF_GROUP = ''; renderOverlay15_(); }
+    else if (PDF_STEP === 'folder') { PDF_STEP = 'root'; PDF_FOLDER = ''; renderOverlay15_(); }
+    else hideOverlayLocal_();
+  };
+
+  function pdfRowHtml_(p) {
+    const dlUrl = p.DownloadUrl || `https://drive.google.com/uc?export=download&id=${p.DriveFileId}`;
+    const dtLbl = typeof fmtDateIN_ === 'function' ? fmtDateIN_(p.DateKey || p.CreatedAt) : String(p.DateKey || '').slice(0, 10);
+    return `<div class="ps1614-prow">
+      <div style="flex:1;min-width:190px;">
+        <div style="font-weight:800;font-size:13.5px;color:#0f172a;">📄 ${esc(p.Title)} ${langBadge_(p.Lang)}</div>
+        <div style="font-size:11.5px;color:#475569;margin-top:3px;"><span class="ps1614-date-tag">📅 ${esc(dtLbl)}</span> ${esc(p.PeriodLabel || '')}</div>
+      </div>
+      <div class="flex">
+        <button type="button" class="btn btn-blue btn-sm" onclick="v1613PreviewPdf('${escJs(p.PdfId)}')">👁️ फुल स्क्रीन पढ़ें</button>
+        <a href="${esc(dlUrl)}" target="_blank" rel="noopener" class="btn btn-green btn-sm" style="text-decoration:none;">📥 डाउनलोड</a>
+      </div>
+    </div>`;
+  }
+
+  function renderOverlay15_() {
+    const el = ensureOverlayEl_();
+    if (!PDF_STEP) { hideOverlayLocal_(); return; }
+    document.body.classList.add('ps1614-pdf-open');
+    el.classList.add('open');
+
+    // LEVEL 4: 100% FULL-SCREEN PDF READER
+    if (PDF_STEP === 'viewer') {
+      const p = (PDF_LIST || []).find(x => x.PdfId === PDF_VIEW_ID);
+      if (!p) { PDF_STEP = PDF_GROUP ? 'date_group' : (PDF_FOLDER ? 'folder' : 'root'); renderOverlay15_(); return; }
+      const prevUrl = p.PreviewUrl || `https://drive.google.com/file/d/${p.DriveFileId}/preview`;
+      const dlUrl = p.DownloadUrl || `https://drive.google.com/uc?export=download&id=${p.DriveFileId}`;
+      el.innerHTML =
+        '<div class="ps1614-bar">' +
+          '<button type="button" class="ps1614-btn ps1614-btn-light" onclick="v1614StepBack()">⬅️ वापस</button>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<div class="ps1614-bar-title">📄 ' + esc(p.Title) + '</div>' +
+            '<div class="ps1614-bar-sub">' + esc(p.PeriodLabel || '') + ' • ' + langLabel_(p.Lang) + '</div>' +
+          '</div>' +
+          '<a href="' + esc(dlUrl) + '" target="_blank" rel="noopener" class="ps1614-btn ps1614-btn-green">📥 डाउनलोड</a>' +
+          '<button type="button" class="ps1614-btn ps1614-btn-light" onclick="v1614CloseAllPdf()">✕</button>' +
+        '</div>' +
+        '<div class="ps1614-reader-wrap">' +
+          '<iframe class="ps1614-reader-frame" src="' + esc(prevUrl) + '" allow="autoplay; fullscreen" allowfullscreen></iframe>' +
+        '</div>';
+      return;
+    }
+
+    // LEVEL 1: ALL 7 PDF FOLDERS
+    if (PDF_STEP === 'root') {
+      const cards = PDF_FOLDERS_15.map(f => {
+        const listF = (PDF_LIST || []).filter(p => p.FolderKey === f.key);
+        const hiC = listF.filter(p => p.Lang === 'HI').length;
+        const enC = listF.filter(p => p.Lang === 'EN').length;
+        const biC = listF.filter(p => p.Lang === 'BI').length;
+        return `<button type="button" class="ps1614-fcard" onclick="v1613OpenPdfExplorer('${f.key}')">
+          <div class="between"><span style="font-size:24px;background:${f.bg};padding:6px 9px;border-radius:10px;">${f.ic}</span><span class="badge b-info">${listF.length} PDF</span></div>
+          <b style="font-size:13.5px;color:#0f172a;margin-top:4px;">${esc(f.title)}</b>
+          <span style="font-size:11px;color:#64748b;">${esc(f.sub)}</span>
+          <div class="flex" style="gap:4px;margin-top:4px;">
+            <span class="badge b-on">हि:${hiC}</span><span class="badge b-warn">EN:${enC}</span><span class="badge b-info">दोनों:${biC}</span>
+          </div>
+        </button>`;
+      }).join('');
+
+      el.innerHTML =
+        '<div class="ps1614-bar">' +
+          '<button type="button" class="ps1614-btn ps1614-btn-light" onclick="v1614StepBack()">⬅️ होम</button>' +
+          '<div class="ps1614-bar-title">📁 PDF फ़ोल्डर — करंट अफेयर्स (हिंदी • English • द्विभाषी)</div>' +
+          '<button type="button" class="ps1614-btn ps1614-btn-light" onclick="v1614CloseAllPdf()">✕</button>' +
+        '</div>' +
+        '<div class="ps1614-body">' +
+          '<div class="alert a-info" style="margin-top:0;">हर फ़ोल्डर में <b>हिंदी PDF</b>, <b>English PDF</b> और <b>द्विभाषी (HI + EN) PDF</b> उपलब्ध हैं — सभी छात्रों के लिए 100% निःशुल्क।</div>' +
+          '<div class="ps1614-fgrid">' + cards + '</div>' +
+        '</div>';
+      return;
+    }
+    const fMeta = PDF_FOLDERS_15.find(x => x.key === PDF_FOLDER) || PDF_FOLDERS_15[0];
+    const allInF = (PDF_LIST || [])
+      .filter(p => p.FolderKey === fMeta.key)
+      .slice()
+      .sort((a, b) => String(b.DateKey || b.CreatedAt || '').localeCompare(String(a.DateKey || a.CreatedAt || '')));
+
+    // LEVEL 2 (DAILY ONLY): DATE-WISE SUB-FOLDERS (Each Date Folder contains its 3 PDFs: HI + EN + BI)
+    if (PDF_STEP === 'folder' && fMeta.key === 'DAILY') {
+      const byDate = {};
+      allInF.forEach(p => {
+        const dk = String(p.GroupKey || p.DateKey || p.CreatedAt || '').slice(0, 10) || 'Other';
+        if (!byDate[dk]) byDate[dk] = [];
+        byDate[dk].push(p);
+      });
+      const dateKeys = Object.keys(byDate).sort((a, b) => b.localeCompare(a));
+      const dCards = dateKeys.length
+        ? '<div class="ps1614-fgrid">' + dateKeys.map(dk => {
+            const arr = byDate[dk];
+            const dtIN = typeof fmtDateIN_ === 'function' ? fmtDateIN_(dk) : dk;
+            const hasHi = arr.some(x => x.Lang === 'HI'), hasEn = arr.some(x => x.Lang === 'EN'), hasBi = arr.some(x => x.Lang === 'BI');
+            return `<button type="button" class="ps1614-fcard" onclick="v1615OpenDateFolder('${escJs(dk)}')">
+              <div class="between"><span style="font-size:24px;">📁</span><span class="badge b-info">${arr.length} PDF</span></div>
+              <b style="font-size:14.5px;color:#0f172a;margin-top:4px;">📅 ${esc(dtIN)}</b>
+              <span style="font-size:11px;color:#64748b;">दैनिक करंट अफेयर्स</span>
+              <div class="flex" style="gap:4px;margin-top:4px;">
+                ${hasHi ? '<span class="badge b-on">🇮🇳 हिंदी</span>' : ''}
+                ${hasEn ? '<span class="badge b-warn">🇬🇧 EN</span>' : ''}
+                ${hasBi ? '<span class="badge b-info">🌐 दोनों</span>' : ''}
+              </div>
+            </button>`;
+          }).join('') + '</div>'
+        : '<div class="alert a-info">अभी कोई दैनिक PDF तैयार नहीं हुई है — जल्द ही आज की तारीख के 3 PDF (हिंदी, English, द्विभाषी) उपलब्ध होंगे।</div>';
+
+      el.innerHTML =
+        '<div class="ps1614-bar">' +
+          '<button type="button" class="ps1614-btn ps1614-btn-light" onclick="v1614StepBack()">⬅️ सभी फ़ोल्डर</button>' +
+          '<div class="ps1614-bar-title">📰 दैनिक करंट अफेयर्स — तारीख़ चुनें</div>' +
+          '<button type="button" class="ps1614-btn ps1614-btn-light" onclick="v1614CloseAllPdf()">✕</button>' +
+        '</div>' +
+        '<div class="ps1614-body">' + dCards + '</div>';
+      return;
+    }
+
+    // LEVEL 3 (DAILY DATE FOLDER): SHOW THE 3 PDFs INSIDE THAT DATE FOLDER (HI + EN + BI)
+    if (PDF_STEP === 'date_group' && fMeta.key === 'DAILY') {
+      const dtIN = typeof fmtDateIN_ === 'function' ? fmtDateIN_(PDF_GROUP) : PDF_GROUP;
+      const inDate = allInF.filter(p => String(p.GroupKey || p.DateKey || p.CreatedAt || '').slice(0, 10) === PDF_GROUP);
+      const order = { HI: 1, EN: 2, BI: 3 };
+      inDate.sort((a, b) => (order[a.Lang] || 9) - (order[b.Lang] || 9));
+      el.innerHTML =
+        '<div class="ps1614-bar">' +
+          '<button type="button" class="ps1614-btn ps1614-btn-light" onclick="v1614StepBack()">⬅️ तारीखें</button>' +
+          '<div class="ps1614-bar-title">📁 📅 ' + esc(dtIN) + ' — दैनिक PDF (' + inDate.length + ')</div>' +
+          '<button type="button" class="ps1614-btn ps1614-btn-light" onclick="v1614CloseAllPdf()">✕</button>' +
+        '</div>' +
+        '<div class="ps1614-body">' +
+          '<div class="alert a-ok" style="margin-top:0;">इस तारीख़ की <b>हिंदी</b>, <b>English</b> और <b>द्विभाषी (Hindi + English)</b> तीनों PDF नीचे दी गई हैं:</div>' +
+          (inDate.map(pdfRowHtml_).join('') || '<div class="alert a-info">इस तारीख़ की कोई PDF नहीं मिली।</div>') +
+        '</div>';
+      return;
+    }
+
+    // LEVEL 2 (1M / 3M / 6M / 1Y / 2Y / 2Y+): LANGUAGE TABS (ALL / HI / EN / BI)
+    const hiC = allInF.filter(p => p.Lang === 'HI').length;
+    const enC = allInF.filter(p => p.Lang === 'EN').length;
+    const biC = allInF.filter(p => p.Lang === 'BI').length;
+    const shown = PDF_LANG === 'ALL' ? allInF : allInF.filter(p => p.Lang === PDF_LANG);
+    const tabs =
+      `<div class="ps1613-lang-tabs">` +
+        `<button type="button" class="ps1613-ltab ${PDF_LANG==='ALL'?'act':''}" onclick="v1613SetPdfLang('ALL')">📋 सभी (${allInF.length})</button>` +
+        `<button type="button" class="ps1613-ltab ${PDF_LANG==='HI'?'act':''}" onclick="v1613SetPdfLang('HI')">🇮🇳 हिंदी (${hiC})</button>` +
+        `<button type="button" class="ps1613-ltab ${PDF_LANG==='EN'?'act':''}" onclick="v1613SetPdfLang('EN')">🇬🇧 English (${enC})</button>` +
+        `<button type="button" class="ps1613-ltab ${PDF_LANG==='BI'?'act':''}" onclick="v1613SetPdfLang('BI')">🌐 द्विभाषी (${biC})</button>` +
+      `</div>`;
+
+    el.innerHTML =
+      '<div class="ps1614-bar">' +
+        '<button type="button" class="ps1614-btn ps1614-btn-light" onclick="v1614StepBack()">⬅️ फ़ोल्डर</button>' +
+        '<div class="ps1614-bar-title">' + fMeta.ic + ' ' + esc(fMeta.title) + '</div>' +
+        '<button type="button" class="ps1614-btn ps1614-btn-light" onclick="v1614CloseAllPdf()">✕</button>' +
+      '</div>' +
+      '<div class="ps1614-body">' + tabs + (shown.length ? shown.map(pdfRowHtml_).join('') : '<div class="alert a-info">इस भाषा की PDF अभी उपलब्ध नहीं है।</div>') + '</div>';
+  }
+
+  window.v1613OpenPdfExplorer = async function(folderKey) {
+    if (!PDF_LOADED) { showLoader(true); await ensureLoaded_(true); showLoader(false); }
+    else syncList_();
+    const fk = String(folderKey || '').trim().toUpperCase();
+    if (!fk) {
+      const wasClosed = !PDF_STEP;
+      PDF_STEP = 'root'; PDF_FOLDER = ''; PDF_GROUP = ''; PDF_LANG = 'ALL'; PDF_VIEW_ID = '';
+      if (wasClosed) pushPdfState_('root', '', '', '');
+      renderOverlay15_();
+    } else {
+      if (!PDF_STEP) pushPdfState_('root', '', '', '');
+      PDF_STEP = 'folder'; PDF_FOLDER = fk; PDF_GROUP = ''; PDF_LANG = 'ALL'; PDF_VIEW_ID = '';
+      pushPdfState_('folder', fk, '', '');
+      renderOverlay15_();
+    }
+  };
+
+  window.v1615OpenDateFolder = function(dateKey) {
+    PDF_STEP = 'date_group';
+    PDF_FOLDER = 'DAILY';
+    PDF_GROUP = dateKey;
+    pushPdfState_('date_group', 'DAILY', dateKey, '');
+    renderOverlay15_();
+  };
+
+  window.v1613SetPdfLang = function(lg) { PDF_LANG = lg || 'ALL'; renderOverlay15_(); };
+
+  window.v1613PreviewPdf = function(pdfId) {
+    const p = (PDF_LIST || []).find(x => x.PdfId === pdfId);
+    if (!p) return;
+    PDF_STEP = 'viewer';
+    PDF_FOLDER = p.FolderKey || PDF_FOLDER;
+    PDF_VIEW_ID = pdfId;
+    pushPdfState_('viewer', PDF_FOLDER, PDF_GROUP, pdfId);
+    renderOverlay15_();
+  };
+
+  window.addEventListener('popstate', function(ev) {
+    if (PDF_IN_POP) return;
+    const st = ev.state;
+    if (st && st.psPdf15 === 1) {
+      ev.stopImmediatePropagation();
+      PDF_IN_POP = true;
+      PDF_DEPTH = Number(st.depth || 0);
+      PDF_STEP = st.step || 'root';
+      PDF_FOLDER = st.folderKey || '';
+      PDF_GROUP = st.groupKey || '';
+      PDF_VIEW_ID = st.pdfId || '';
+      renderOverlay15_();
+      PDF_IN_POP = false;
+      return;
+    }
+    if (PDF_STEP) {
+      ev.stopImmediatePropagation();
+      PDF_DEPTH = 0;
+      hideOverlayLocal_();
+    }
+  }, true);
+
+  window.v1615UploadSamplePdf = async function() {
+    const fEl = $('v1615_sample_file'), f = fEl && fEl.files ? fEl.files[0] : null;
+    if (!f) return alert('कृपया अपनी सैंपल करंट अफेयर्स PDF फाइल चुनें।');
+    if (f.size > 15 * 1024 * 1024) return alert('सैंपल PDF 15 MB से कम होनी चाहिए।');
+    showLoader(true, `सैंपल PDF "${f.name}" का डिज़ाइन व फॉर्मेट विश्लेषित किया जा रहा है...`);
+    try {
+      const b64 = await readDataUrl_(f);
+      const r = await rpc('adminUploadCaSamplePdf', ADM_PASS, f.name, b64);
+      showLoader(false);
+      if (!r || !r.ok) return alert('❌ ' + ((r && r.error) || 'विश्लेषण असफल।'));
+      fEl.value = '';
+      alert(r.message);
+      refreshAdminData();
+    } catch (e) { showLoader(false); alert('❌ ' + (e.message || e)); }
+  };
+
+  window.v1615DelSamplePdf = async function() {
+    const ok = await (typeof window.psConfirm === 'function'
+      ? window.psConfirm('क्या आप सैंपल PDF टेम्पलेट हटाना चाहते हैं?', { okText: '🗑️ हटाएँ', cancelText: 'रद्द करें', danger: true })
+      : Promise.resolve(true));
+    if (!ok) return;
+    const r = await admCall('हटाया जा रहा है...', 'adminDeleteCaSamplePdf', ADM_PASS);
+    if (r && r.ok) { alert(r.message); refreshAdminData(); }
+  };
+
+  window.v1615CleanupNonSyllabusCA = async function() {
+    const r = await admCall('सिलेबस के अनुसार CA फ़ोल्डर साफ़ किए जा रहे हैं...', 'adminCleanupNonSyllabusCA', ADM_PASS);
+    if (r && r.ok) { alert(r.message); refreshAdminData(); }
+  };
+
+  window.v1613AdmGenPdf = async function() {
+    const fk = $('v1613_af').value, ttl = ($('v1613_at').value || '').trim();
+    showLoader(true, `परीक्षा सेतु लोगो व सैंपल डिज़ाइन के साथ 3 PDF (हिंदी + English + द्विभाषी) तैयार हो रही हैं...`);
+    try {
+      const r = await rpc('adminGenerateCaPdf', ADM_PASS, fk, 'ALL3', ttl);
+      showLoader(false);
+      if (!r || !r.ok) return alert('❌ ' + ((r && r.error) || 'त्रुटि'));
+      $('v1613_at').value = '';
+      alert(r.message);
+      PDF_LOADED = false;
+      refreshAdminData();
+    } catch (e) { showLoader(false); alert('❌ ' + (e.message || e)); }
+  };
+
+  window.v1613AdmUploadPdf = async function() {
+    const fEl = $('v1613_ufile'), f = fEl && fEl.files ? fEl.files[0] : null;
+    if (!f) return alert('कृपया PDF फाइल चुनें।');
+    if (f.size > 15 * 1024 * 1024) return alert('PDF 15 MB से कम होनी चाहिए।');
+    const fk = $('v1613_af').value, lg = $('v1613_al').value || 'HI', ttl = ($('v1613_at').value || '').trim();
+    showLoader(true, `"${f.name}" अपलोड हो रही है...`);
+    try {
+      const b64 = await readDataUrl_(f);
+      const r = await rpc('adminUploadCaPdf', ADM_PASS, fk, lg, ttl, f.name, b64);
+      showLoader(false);
+      if (!r || !r.ok) return alert('❌ ' + ((r && r.error) || 'अपलोड असफल।'));
+      fEl.value = ''; $('v1613_at').value = '';
+      alert(r.message);
+      PDF_LOADED = false;
+      refreshAdminData();
+    } catch (e) { showLoader(false); alert('❌ ' + (e.message || e)); }
+  };
+
+  function upgradeAdminPdfCard15_() {
+    const card = $('v1613AdmPdfCard');
+    if (!card || !ADM_DATA) return;
+    const list = Array.isArray(ADM_DATA.pdfLibrary) ? ADM_DATA.pdfLibrary : [];
+    PDF_LIST = list; PDF_LOADED = true;
+    const smp = ADM_DATA.caPdfSample || null;
+    const fOpts = PDF_FOLDERS_15.map(f => `<option value="${f.key}">${esc(f.title)} (${f.key})</option>`).join('');
+    const rows = list.slice(0, 35).map(p => {
+      const fObj = PDF_FOLDERS_15.find(x => x.key === p.FolderKey);
+      return `<tr>
+        <td><b>${esc(p.Title)}</b><br><small>${esc(p.PeriodLabel || '')}</small></td>
+        <td>${esc(fObj ? fObj.title : p.FolderKey)}</td>
+        <td>${langBadge_(p.Lang)}</td>
+        <td><div class="flex"><a href="${esc(p.PreviewUrl)}" target="_blank" class="btn btn-out btn-sm" style="text-decoration:none;">👁️</a><button type="button" class="btn btn-red btn-sm" onclick="v1613AdmDelPdf('${escJs(p.PdfId)}','${escJs(p.Title)}')">🗑️</button></div></td>
+      </tr>`;
+    });
+
+    const smpBox = smp
+      ? `<div class="alert a-ok between" style="margin-bottom:10px;">
+          <div><b>🎨 सक्रिय सैंपल PDF टेम्पलेट:</b> ${esc(smp.fileName)} (${esc(smp.styleName)})<br><small>सेक्शन: ${esc((smp.sectionsOrder || []).join(', '))}</small></div>
+          <button type="button" class="btn btn-red btn-sm" onclick="v1615DelSamplePdf()">🗑️ हटाएँ</button>
+        </div>`
+      : `<div class="alert a-info" style="margin-bottom:10px;">नीचे अपनी कोई भी <b>सैंपल करंट अफेयर्स PDF</b> अपलोड करें — आगे बनने वाली सभी दैनिक व मासिक PDFs उसी सैंपल के स्टाइल और परीक्षा सेतु लोगो के साथ बनेंगी।</div>`;
+
+    card.innerHTML =
+      '<div class="between mb"><h3>📄 करंट अफेयर्स PDF मैनेजर (सैंपल स्टाइल + लोगो + 3 PDF प्रति तारीख + ऑटो Roll-up)</h3><button type="button" class="btn btn-amber btn-sm" onclick="v1615CleanupNonSyllabusCA()">🧹 बिना CA सिलेबस वाली भर्तियों से CA मॉक हटाएँ</button></div>' +
+      smpBox +
+      '<div class="flex mb" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px;">' +
+        '<input id="v1615_sample_file" type="file" accept="application/pdf" style="max-width:290px;">' +
+        '<button type="button" class="btn btn-purp" onclick="v1615UploadSamplePdf()">📎 सैंपल PDF दें (इसी के आधार पर PDF बनेगी)</button>' +
+      '</div>' +
+      '<div class="grid g3">' +
+        '<div><label>PDF फ़ोल्डर चुनें (1M/3M/6M/1Y/2Y दैनिक से ऑटो संकलित)</label><select id="v1613_af">' + fOpts + '</select></div>' +
+        '<div><label>अपलोड हेतु भाषा (केवल मैनुअल अपलोड के लिए)</label><select id="v1613_al"><option value="HI">🇮🇳 हिंदी PDF</option><option value="EN">🇬🇧 English PDF</option><option value="BI">🌐 द्विभाषी PDF</option></select></div>' +
+        '<div><label>PDF शीर्षक (वैकल्पिक)</label><input id="v1613_at" placeholder="खाली छोड़ने पर ऑटो शीर्षक बनेगा"></div>' +
+      '</div>' +
+      '<div class="flex mt mb">' +
+        '<button type="button" class="btn btn-green" onclick="v1613AdmGenPdf()">🤖 3 PDF बनाएँ (हिंदी + English + द्विभाषी)</button>' +
+        '<input id="v1613_ufile" type="file" accept="application/pdf" style="max-width:240px;">' +
+        '<button type="button" class="btn btn-blue" onclick="v1613AdmUploadPdf()">📤 अपनी PDF अपलोड करें</button>' +
+      '</div>' +
+      tbl(['शीर्षक / अवधि', 'फ़ोल्डर', 'भाषा', 'कार्रवाई'], rows, 'अभी कोई PDF नहीं है।');
+  }
+
+  const _v1615OrigAdm = window.renderAdminDashboard;
+  if (typeof _v1615OrigAdm === 'function') {
+    window.renderAdminDashboard = function() { _v1615OrigAdm(); upgradeAdminPdfCard15_(); };
+  }
+  const _v1615OrigSync = window.applySync;
+  if (typeof _v1615OrigSync === 'function') {
+    window.applySync = function(res, pw) {
+      if (res && Array.isArray(res.pdfLibrary)) { PDF_LIST = res.pdfLibrary; PDF_LOADED = true; }
+      _v1615OrigSync(res, pw);
+    };
+  }
+
+  setTimeout(() => {
+    if (!PDF_LOADED) ensureLoaded_(false);
+    if (typeof ADM_DATA !== 'undefined' && ADM_DATA) upgradeAdminPdfCard15_();
+  }, 550);
+})();
+// === END OF v16.15 SAMPLE PDF + 3-PDF DATE FOLDERS + STRICT CA ===
