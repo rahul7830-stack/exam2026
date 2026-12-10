@@ -3470,3 +3470,227 @@ setInterval(() => autoBgCheck_(false), 90000);
   if (typeof ADM_DATA !== 'undefined' && ADM_DATA) renderRichBlueprints_();
 })();
 // === END OF v16.8 PDF & SAMPLE UI FIX ===
+// =========================================================================
+// v16.9 FIX: XML-SAFE SVG FIGURES + SHARED DI DATA/TABLE/CHART ON EVERY QUESTION
+// + 1-CLICK "PUBLISH ALL TODAY'S PENDING MOCKS NOW (AUTO-RESUME)" BUTTON IN ADMIN
+// Paste at the VERY BOTTOM of app.js -> Commit changes
+// =========================================================================
+
+(function() {
+  function injectV169Css_() {
+    if ($('v169DiCss')) return;
+    const st = document.createElement('style');
+    st.id = 'v169DiCss';
+    st.textContent =
+      '.ps169-di-box{margin:8px 0 10px;padding:10px 12px;background:#f8fafc;border:1.5px solid #93c5fd;border-radius:10px;}' +
+      '.ps169-di-title{font-size:13px;font-weight:800;color:#1e3a8a;margin-bottom:6px;display:flex;align-items:center;gap:6px;}' +
+      '.ps169-di-text{font-size:13px;color:#1e293b;line-height:1.5;margin-bottom:8px;white-space:pre-line;}' +
+      '.ps169-di-tbl-wrap{overflow-x:auto;margin:6px 0;border-radius:8px;border:1px solid #cbd5e1;background:#fff;}' +
+      '.ps169-di-tbl{width:100%;border-collapse:collapse;font-size:12.5px;}' +
+      '.ps169-di-tbl th{background:#e0e7ff;color:#1e3a8a;font-weight:800;padding:6px 8px;border:1px solid #cbd5e1;text-align:center;}' +
+      '.ps169-di-tbl td{padding:6px 8px;border:1px solid #e2e8f0;text-align:center;color:#0f172a;}' +
+      '.ps169-di-tbl tr:nth-child(even) td{background:#f8fafc;}';
+    document.head.appendChild(st);
+  }
+
+  // 1. XML-Safe SVG Cleaner (Escapes raw "&" -> "&amp;" BEFORE DOMParser so valid SVGs NEVER vanish!)
+  window.cleanSvg_ = function(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    const m = raw.trim().match(/<svg[\s\S]*<\/svg>/i); if (!m) return '';
+    let s = m[0]
+      .replace(/<!DOCTYPE[\s\S]*?>/gi, '').replace(/<\?[\s\S]*?\?>/gi, '').replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/<(script|foreignObject|iframe|object|embed|style|link|meta|audio|video|animate|set|animateTransform|animateMotion|a|image|feImage|use|switch)[^>]*>[\s\S]*?<\/\1>/gi, '')
+      .replace(/<(script|foreignObject|iframe|object|embed|style|link|meta|audio|video|animate|set|animateTransform|animateMotion|a|image|feImage|use|switch)[^>]*\/?>/gi, '')
+      .replace(/\s+on[a-z0-9_-]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/\s+(?:xlink:)?href\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/javascript\s*:/gi, '').replace(/data\s*:/gi, '')
+      .replace(/&(?!amp;|lt;|gt;|quot;|apos;|#\d+;|#x[0-9a-fA-F]+;)/g, '&amp;');
+    if (!/xmlns\s*=\s*["']http:\/\/www\.w3\.org\/2000\/svg["']/i.test(s)) s = s.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+    if (!/viewBox\s*=/i.test(s)) s = s.replace(/^<svg\b/i, '<svg viewBox="0 0 280 175"');
+    try {
+      const doc = new DOMParser().parseFromString(s, 'image/svg+xml');
+      if (!doc || !doc.documentElement || doc.querySelector('parsererror') || String(doc.documentElement.localName || '').toLowerCase() !== 'svg') return '';
+      return new XMLSerializer().serializeToString(doc.documentElement);
+    } catch (e) { return ''; }
+  };
+
+  function v169SvgUri_(raw) {
+    const c = window.cleanSvg_(raw);
+    return c ? ('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(c)) : '';
+  }
+
+  function v169RefsShared_(q) {
+    const txt = (String((q && q.q) || '') + ' ' + String((q && q.q_en) || '')).toLowerCase();
+    return /(दिए गए|दी गई|उपरोक्त|नीचे दिए|संलग्न|उपर्युक्त|तालिका|सारणी|ग्राफ|चार्ट|आरेख|आकृति|डेटा|आंकड़ों|गद्यांश|given\s*(table|graph|chart|diagram|figure|data|pie|bar|line|passage)|above\s*(table|graph|chart|data|figure|passage)|following\s*(table|graph|chart|diagram|figure|data))/i.test(txt);
+  }
+
+  // Inherit shared DI chart/table/text from Q1 onto Q2-Q5 even for ALREADY-SAVED tests!
+  function v169ResolveDi_(list, idx, qObj) {
+    const q = qObj || (Array.isArray(list) ? list[idx] : null);
+    if (!q) return null;
+    const hasOwn = !!(q.svg || q.di_table || (q.di_text && String(q.di_text).trim().length >= 20));
+    if (hasOwn) return q;
+    if (Array.isArray(list) && idx > 0 && v169RefsShared_(q)) {
+      for (let k = idx - 1; k >= Math.max(0, idx - 5); k--) {
+        const prev = list[k];
+        if (prev && (prev.svg || prev.di_table || (prev.di_text && String(prev.di_text).trim().length >= 20))) {
+          return Object.assign({}, q, {
+            svg: prev.svg || '',
+            di_title: prev.di_title || '',
+            di_text: prev.di_text || '',
+            di_table: prev.di_table || null
+          });
+        }
+      }
+    }
+    return q;
+  }
+
+  function v169DiBlockHtml_(q) {
+    if (!q) return '';
+    const hasTitle = !!(q.di_title && String(q.di_title).trim());
+    const hasText = !!(q.di_text && String(q.di_text).trim());
+    const hasTbl = !!(q.di_table && ((Array.isArray(q.di_table.headers) && q.di_table.headers.length) || (Array.isArray(q.di_table.rows) && q.di_table.rows.length)));
+    const svgUri = q.svg ? v169SvgUri_(q.svg) : '';
+    if (!hasTitle && !hasText && !hasTbl && !svgUri) return '';
+
+    injectV169Css_();
+    let inner = '';
+    if (hasTitle || hasTbl || hasText) {
+      inner += `<div class="ps169-di-title">📊 ${esc(hasTitle ? q.di_title : 'दिया गया डेटा / निर्देश (Data / Figure)')}</div>`;
+    }
+    if (hasText) inner += `<div class="ps169-di-text">${esc(q.di_text)}</div>`;
+    if (hasTbl) {
+      const ths = Array.isArray(q.di_table.headers) && q.di_table.headers.length
+        ? `<thead><tr>${q.di_table.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>` : '';
+      const trs = Array.isArray(q.di_table.rows)
+        ? `<tbody>${q.di_table.rows.map(r => `<tr>${(Array.isArray(r) ? r : [r]).map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>` : '';
+      inner += `<div class="ps169-di-tbl-wrap"><table class="ps169-di-tbl">${ths}${trs}</table></div>`;
+    }
+    if (svgUri) {
+      inner += `<div class="ps13-fig-wrap" style="margin:6px 0 0;"><img class="ps13-fig-img" src="${svgUri}" alt="प्रश्न आकृति / ग्राफ" loading="eager"></div>`;
+    }
+    return `<div class="ps169-di-box">${inner}</div>`;
+  }
+
+  window.figBoxHtml_ = function(q) { return v169DiBlockHtml_(q); };
+
+  function v169EnhanceHallQuestion_(boxEl, list, idx) {
+    if (!boxEl || !Array.isArray(list) || !list[idx]) return;
+    if (boxEl.querySelector('.ps169-di-box')) return;
+    const resolved = v169ResolveDi_(list, idx, list[idx]);
+    const diHtml = v169DiBlockHtml_(resolved);
+    if (!diHtml) return;
+    const firstOpt = boxEl.querySelector('.opt, .ps13-opt-grid');
+    if (firstOpt) firstOpt.insertAdjacentHTML('beforebegin', diHtml);
+    else boxEl.insertAdjacentHTML('beforeend', diHtml);
+  }
+
+  const _v169OrigDQ = window.renderDailyQ;
+  if (typeof _v169OrigDQ === 'function') {
+    window.renderDailyQ = function() {
+      _v169OrigDQ();
+      if (DAILY && Array.isArray(DAILY.questions)) v169EnhanceHallQuestion_($('dlQBody'), DAILY.questions, DAILY.qIdx);
+    };
+  }
+
+  const _v169OrigCBT = window.renderCBT;
+  if (typeof _v169OrigCBT === 'function') {
+    window.renderCBT = function() {
+      _v169OrigCBT();
+      if (CBT && CBT.secs && CBT.secs[CBT.secIdx]) v169EnhanceHallQuestion_($('cbtQBody'), CBT.questions[CBT.secs[CBT.secIdx].key] || [], CBT.qIdx);
+    };
+  }
+
+  function v169PatchResultCards_(rootEl, getListAndIdx) {
+    if (!rootEl) return;
+    rootEl.querySelectorAll('.ps12-qcard').forEach(card => {
+      if (card.querySelector('.ps169-di-box')) return;
+      const info = getListAndIdx(card);
+      if (!info || !info.list) return;
+      const diHtml = v169DiBlockHtml_(v169ResolveDi_(info.list, info.idx, info.list[info.idx]));
+      if (!diHtml) return;
+      const opts = card.querySelector('.ps12-opts');
+      if (opts) opts.insertAdjacentHTML('beforebegin', diHtml);
+    });
+  }
+
+  const _v169OrigDR = window.renderDailyResult;
+  if (typeof _v169OrigDR === 'function') {
+    window.renderDailyResult = function() {
+      _v169OrigDR();
+      if (DAILY && Array.isArray(DAILY.questions)) {
+        v169PatchResultCards_($('dailyResultCard'), card => {
+          const b = card.querySelector('b'), m = b && String(b.textContent || '').match(/^Q(\d+)\./);
+          return m ? { list: DAILY.questions, idx: Number(m[1]) - 1 } : null;
+        });
+      }
+    };
+  }
+
+  const _v169OrigAK = window.renderAnswerKey;
+  if (typeof _v169OrigAK === 'function') {
+    window.renderAnswerKey = function(d) {
+      _v169OrigAK(d);
+      if (!d || !d.questions) return;
+      const secs = buildSecs(d.questions, d.subjects), byName = {};
+      secs.forEach(s => { byName[String(s.name || '').trim()] = s.key; });
+      v169PatchResultCards_($('keyContent'), card => {
+        const btn = card.querySelector('button[onclick*="openObjModal"]');
+        if (btn) {
+          const m = (btn.getAttribute('onclick') || '').match(/openObjModal\('[^']*','([^']*)',(\d+),/);
+          if (m && d.questions[m[1]]) return { list: d.questions[m[1]], idx: Number(m[2]) };
+        }
+        const bdg = card.querySelector('.between .badge.b-info');
+        const qm = card.textContent.match(/\bQ(\d+)\./);
+        const sk = bdg ? byName[String(bdg.textContent || '').trim()] : (secs.length === 1 ? secs[0].key : '');
+        return (sk && qm && d.questions[sk]) ? { list: d.questions[sk], idx: Number(qm[1]) - 1 } : null;
+      });
+    };
+  }
+
+  // 2. Admin 1-Click "Publish All Today's Pending Mocks Now (Auto-Resume)" Control
+  window.v169PublishTodayNow = async function() {
+    showLoader(true, 'आज के सभी बचे टेस्ट पब्लिश किए जा रहे हैं (Auto-Resume सहित)... कृपया प्रतीक्षा करें');
+    try {
+      const r = await rpc('adminPublishAllTodayNow', ADM_PASS);
+      showLoader(false);
+      if (!r || !r.ok) return alert('❌ ' + ((r && r.error) || 'पब्लिश नहीं हो सका।'));
+      alert(r.message);
+      refreshAdminData();
+    } catch (e) {
+      showLoader(false);
+      alert('❌ ' + (e.message || e));
+    }
+  };
+
+  function renderV169AutoCard_() {
+    const tc = $('admAutoTriggerCard');
+    if (!tc || !ADM_DATA) return;
+    const trList = Array.isArray(ADM_DATA.activeTriggers) ? ADM_DATA.activeTriggers : [];
+    const isOn = trList.indexOf('v16_staggeredMorningRun_') !== -1;
+    const pD = Number(ADM_DATA.todayPendingDaily || 0), pF = Number(ADM_DATA.todayPendingFull || 0), pTot = pD + pF;
+    const statusLine = pTot > 0
+      ? `<span class="badge b-warn">⏳ आज शेष: ${pD} मिनी${pF ? ' + ' + pF + ' फुल' : ''}</span>`
+      : `<span class="badge b-on">✅ आज के सभी टेस्ट पब्लिश हैं</span>`;
+
+    tc.innerHTML =
+      `<div class="between mb"><h3 style="color:var(--navy);">⏰ सुबह 7 AM से पहले 100% ऑटो-पब्लिश + सेम-डे ऑटो-रिज़्यूम</h3><div class="flex">${statusLine}<span class="badge ${isOn ? 'b-on' : 'b-red'}">${isOn ? '✅ 15-मि. ट्रिगर चालू' : '❌ ट्रिगर बंद'}</span></div></div>` +
+      `<div class="alert ${pTot === 0 && isOn ? 'a-ok' : 'a-info'}" style="margin-top:0;">` +
+        `• <b>हर 15 मिनट स्मार्ट ट्रिगर + 2-मिनट ऑटो-रिज़्यूम:</b> रात 12:00 AM से सभी भर्तियों के मिनी मॉक एक के बाद एक तैयार होकर सुबह 7:00 बजे से पहले पब्लिश हो जाते हैं।<br>` +
+        `• <b>कोई टेस्ट बीच में रुके तो कल का इंतज़ार नहीं:</b> जहाँ रुका था ठीक वहीं से 2 मिनट बाद दोबारा चलकर <b>आज ही</b> पूरा पब्लिश होगा।` +
+      `</div>` +
+      `<div class="flex">` +
+        `<button type="button" class="btn btn-green" onclick="v169PublishTodayNow()">🚀 आज के सभी बचे टेस्ट अभी पब्लिश करें (${pTot})</button>` +
+        `<button type="button" class="btn btn-purp" onclick="admSetupTriggers()">⏰ 15-मिनट ऑटो ट्रिगर चालू/रीसेट करें</button>` +
+        `<button type="button" class="btn btn-amber" onclick="v16RunCleanAndSchedule()">🧹 अधूरे मॉक हटाएँ + घटना चक्र सिंक</button>` +
+      `</div>`;
+  }
+
+  const _v169OrigAdm = window.renderAdminDashboard;
+  if (typeof _v169OrigAdm === 'function') {
+    window.renderAdminDashboard = function() { _v169OrigAdm(); renderV169AutoCard_(); };
+  }
+  if (typeof ADM_DATA !== 'undefined' && ADM_DATA) renderV169AutoCard_();
+})();
+// === END OF v16.9 DI DATA/FIGURES & SAME-DAY AUTO-PUBLISH ===
