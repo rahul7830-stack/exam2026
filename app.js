@@ -5989,3 +5989,172 @@ setInterval(() => autoBgCheck_(false), 90000);
   setTimeout(upgradeAdminObjectionRows21_, 500);
 })();
 // === END OF v16.21 ADMIN OBJECTION DESK + 24H SLA UI ===
+// =========================================================================
+// v16.22 BULLETPROOF ADMIN OBJECTIONS UI FIX (TAB-ID INDEPENDENT!)
+// Fixes buttons & Q/A-B-C-D options not showing when tab ID is atab-obj / etc.
+// Scans ANY table row matching OBJ... using MutationObserver + Tab Click + Render hook
+// Paste at the VERY BOTTOM of app.js -> Commit -> Bump index.html to app.js?v=36
+// =========================================================================
+
+(function() {
+  function injectV1622Css_() {
+    if ($('v1622ObjCss')) return;
+    const st = document.createElement('style');
+    st.id = 'v1622ObjCss';
+    st.textContent =
+      '.ps1620-qbox{background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:12px;line-height:1.45;text-align:left;}' +
+      '.ps1620-qt{font-weight:800;color:#0f172a;margin-bottom:5px;}' +
+      '.ps1620-olist{display:flex;flex-direction:column;gap:4px;}' +
+      '.ps1620-opt{padding:4px 7px;border-radius:6px;border:1px solid #e2e8f0;background:#fff;color:#1e293b;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;}' +
+      '.ps1620-opt-off{background:#f0fdf4;border-color:#86efac;color:#166534;font-weight:700;}' +
+      '.ps1620-opt-clm{background:#fefce8;border-color:#fde047;color:#854d0e;font-weight:700;}' +
+      '.ps1620-opt-both{background:#eff6ff;border-color:#93c5fd;color:#1e3a8a;font-weight:700;}' +
+      '.ps1620-warn{background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;font-weight:700;padding:4px 7px;border-radius:6px;margin-top:5px;font-size:11.5px;}' +
+      '.ps1620-sol{font-size:11.5px;color:#334155;margin-top:5px;padding-top:5px;border-top:1px dashed #cbd5e1;}' +
+      '.ps1622-actbar{margin-top:7px;padding-top:6px;border-top:1px dashed #cbd5e1;}';
+    document.head.appendChild(st);
+  }
+
+  function fmtRem24h22_(isoStr) {
+    if (!isoStr) return '';
+    const t = Date.parse(String(isoStr).replace(' ', 'T'));
+    if (isNaN(t)) return '';
+    const remMs = (t + 24 * 60 * 60 * 1000) - Date.now();
+    if (remMs <= 0) return '⏰ 24 घंटे पूरे — AI स्वतः निर्णय प्रक्रिया में';
+    const hrs = Math.floor(remMs / 3600000), mins = Math.floor((remMs % 3600000) / 60000);
+    return `⏳ एडमिन निर्णय हेतु ${hrs} घंटे ${mins} मिनट शेष (फिर AI स्वतः निर्णय लेगा)`;
+  }
+
+  function buildQBox22_(o) {
+    if (!o || (!o.QuestionText && (!Array.isArray(o.OptionsList) || !o.OptionsList.length))) return '';
+    const oIdx = Number(o.OfficialAns), cIdx = (o.ClaimedAns !== undefined && o.ClaimedAns !== '') ? Number(o.ClaimedAns) : -1;
+    const optsHtml = (Array.isArray(o.OptionsList) ? o.OptionsList : []).map((op, i) => {
+      const ch = String.fromCharCode(65 + i);
+      const isOff = !isNaN(oIdx) && i === oIdx, isClm = !isNaN(cIdx) && i === cIdx;
+      const cls = (isOff && isClm) ? 'ps1620-opt ps1620-opt-both' : (isOff ? 'ps1620-opt ps1620-opt-off' : (isClm ? 'ps1620-opt ps1620-opt-clm' : 'ps1620-opt'));
+      const enPart = (Array.isArray(o.OptionsEnList) && o.OptionsEnList[i] && String(o.OptionsEnList[i]).trim() !== String(op).trim()) ? ` / ${esc(o.OptionsEnList[i])}` : '';
+      let bdg = '';
+      if (isOff) bdg += '<span class="badge b-on" style="font-size:10px;">✅ आधिकारिक (' + ch + ')</span> ';
+      if (isClm) bdg += '<span class="badge b-warn" style="font-size:10px;">🚩 छात्र दावा (' + ch + ')</span>';
+      return `<div class="${cls}"><span><b>(${ch})</b> ${esc(op)}${enPart}</span><span>${bdg}</span></div>`;
+    }).join('');
+    return `<div class="ps1620-qbox">` +
+      (o.QuestionText ? `<div class="ps1620-qt">❓ ${esc(o.QuestionText)}${o.QuestionTextEn ? '<div style="font-weight:500;color:#475569;margin-top:2px;">' + esc(o.QuestionTextEn) + '</div>' : ''}</div>` : '') +
+      `<div class="ps1620-olist">${optsHtml}</div>` +
+      (o.OptionsWarning ? `<div class="ps1620-warn">${esc(o.OptionsWarning)}</div>` : '') +
+      (o.CurrentSol ? `<div class="ps1620-sol"><b>व्याख्या:</b> ${esc(o.CurrentSol)}</div>` : '') +
+    `</div>`;
+  }
+
+  window.v1621AdminDecide = async function(oid, decision, clmAns) {
+    const lblMap = { APPROVED: '✅ दावा स्वीकार (Approve)', BONUS: '🎁 बोनस अंक दें (Bonus)', REJECTED: '❌ अस्वीकृत करें (Reject)' };
+    const note = prompt(`${lblMap[decision] || decision} — छात्र को भेजने हेतु संक्षिप्त कारण लिखें (वैकल्पिक):`, '');
+    if (note === null) return;
+    const r = await admCall('निर्णय सेव हो रहा है व छात्र को नोटिफिकेशन जा रहा है...', 'adminDecideObjectionV21', ADM_PASS, oid, decision, clmAns, note);
+    if (r && r.ok) { alert(r.message); refreshAdminData(); }
+  };
+
+  window.v1621AdminReverify = async function(oid) {
+    const r = await admCall('AI प्रश्न, चारों विकल्प व अपलोड फ़ाइल की पुनः जाँच कर रहा है...', 'adminReverifyObjectionV21', ADM_PASS, oid);
+    if (r && r.ok) { alert(r.message); refreshAdminData(); }
+  };
+
+  let _v1622Timer = null;
+  function mountObjectionsUI22_() {
+    injectV1622Css_();
+    const list = (typeof ADM_DATA !== 'undefined' && ADM_DATA && Array.isArray(ADM_DATA.objections))
+      ? ADM_DATA.objections
+      : ((typeof ADM_DATA !== 'undefined' && ADM_DATA && Array.isArray(ADM_DATA.objs)) ? ADM_DATA.objs : []);
+    const byId = {};
+    list.forEach(o => {
+      if (o && o.ObjId) byId[String(o.ObjId).replace(/\s+/g, '').toUpperCase()] = o;
+    });
+
+    // Scan ALL table rows (works regardless of whether tab ID is atab-obj, atab-objections, or anything else!)
+    document.querySelectorAll('table tbody tr').forEach(tr => {
+      const tds = tr.querySelectorAll('td');
+      if (tds.length < 6) return;
+      const oidClean = String(tds[0].textContent || '').replace(/\s+/g, '').trim();
+      if (!/^OBJ/i.test(oidClean) && !byId[oidClean.toUpperCase()]) return;
+
+      const o = byId[oidClean.toUpperCase()] || { ObjId: oidClean, ClaimedAns: 0 };
+      const realOid = o.ObjId || oidClean;
+
+      // 1. Mount Full Question + All 4 Options (A, B, C, D) in column 4 (दावा, तर्क व प्रमाण)
+      if (!tds[3].querySelector('.ps1620-qbox')) {
+        const qBox = buildQBox22_(o);
+        if (qBox) tds[3].insertAdjacentHTML('afterbegin', qBox);
+      }
+
+      // 2. Style Status badge in column 5 (स्थिति)
+      const st = String(o.Status || '').toUpperCase();
+      if (st === 'PENDING_ADMIN' && !tds[4].dataset.ps1622St) {
+        tds[4].innerHTML = '<span class="badge b-warn">⏳ एडमिन निर्णय लंबित (24h)</span>';
+        tds[4].dataset.ps1622St = '1';
+      } else if (st === 'BONUS' && !tds[4].dataset.ps1622St) {
+        tds[4].innerHTML = '<span class="badge b-info">🎁 BONUS</span>';
+        tds[4].dataset.ps1622St = '1';
+      }
+
+      // 3. Mount AI Proof Report + 24h SLA + 4 Action Buttons in column 6 (कार्रवाई)
+      if (!tds[5].querySelector('.ps1622-actbar')) {
+        const proofHtml = o.AiProofReport
+          ? `<div style="background:#eff6ff;border:1px solid #93c5fd;border-radius:6px;padding:5px 7px;margin:4px 0;font-size:11.5px;color:#1e3a8a;"><b>📎 AI फ़ाइल जाँच:</b> ${esc(o.AiProofReport)}</div>`
+          : '';
+        const slaHtml = st === 'PENDING_ADMIN'
+          ? `<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:6px;padding:4px 7px;margin:4px 0;font-size:11px;font-weight:700;color:#92400e;">${esc(fmtRem24h22_(o.PendingSince || o.CreatedAt))}</div>`
+          : '';
+        const clmA = (o.ClaimedAns !== undefined && o.ClaimedAns !== '') ? Number(o.ClaimedAns) : 0;
+        const bar = document.createElement('div');
+        bar.className = 'ps1622-actbar';
+        bar.innerHTML =
+          proofHtml + slaHtml +
+          `<div class="flex" style="gap:5px;flex-wrap:wrap;margin-top:6px;">` +
+            `<button type="button" class="btn btn-green btn-sm" onclick="v1621AdminDecide('${escJs(realOid)}','APPROVED',${clmA})">✅ Approve</button>` +
+            `<button type="button" class="btn btn-blue btn-sm" onclick="v1621AdminDecide('${escJs(realOid)}','BONUS',-1)">🎁 बोनस</button>` +
+            `<button type="button" class="btn btn-red btn-sm" onclick="v1621AdminDecide('${escJs(realOid)}','REJECTED',-1)">❌ Reject</button>` +
+            `<button type="button" class="btn btn-purp btn-sm" onclick="v1621AdminReverify('${escJs(realOid)}')">🤖 AI + फ़ाइल जाँच</button>` +
+          `</div>`;
+        tds[5].appendChild(bar);
+      }
+
+      const card = tr.closest('.card');
+      const h3 = card && card.querySelector('h3');
+      if (h3 && !h3.querySelector('.ps1622-ver')) {
+        h3.insertAdjacentHTML('beforeend', ' <span class="badge b-on ps1622-ver" style="font-size:10px;margin-left:6px;">AI फ़ाइल जाँच + 24h SLA सक्रिय</span>');
+      }
+    });
+  }
+
+  function scheduleMount22_() {
+    if (_v1622Timer) clearTimeout(_v1622Timer);
+    _v1622Timer = setTimeout(mountObjectionsUI22_, 60);
+  }
+
+  const _v1622OrigAdm = window.renderAdminDashboard;
+  if (typeof _v1622OrigAdm === 'function') {
+    window.renderAdminDashboard = function() { _v1622OrigAdm(); scheduleMount22_(); };
+  }
+
+  document.addEventListener('click', function(ev) {
+    if (ev.target && ev.target.closest && ev.target.closest('button')) scheduleMount22_();
+  }, true);
+
+  if (typeof MutationObserver !== 'undefined') {
+    const obs = new MutationObserver(function(muts) {
+      for (let i = 0; i < muts.length; i++) {
+        if (muts[i].addedNodes && muts[i].addedNodes.length) { scheduleMount22_(); break; }
+      }
+    });
+    const startObs = () => {
+      const root = $('adminView') || document.body;
+      if (root) obs.observe(root, { childList: true, subtree: true });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startObs);
+    else startObs();
+  }
+
+  setTimeout(mountObjectionsUI22_, 350);
+  setTimeout(mountObjectionsUI22_, 1200);
+})();
+// === END OF v16.22 TAB-ID-INDEPENDENT OBJECTIONS BUTTONS & OPTIONS FIX ===
