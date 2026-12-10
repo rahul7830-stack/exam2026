@@ -3,14 +3,23 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>परीक्षा सेतु (Pariksha Setu)</title>
+<title>RANKNAGAR — ऑनलाइन दैनिक मिनी मॉक एवं फुल CBT मॉक टेस्ट पोर्टल</title>
+<meta name="description" content="RANKNAGAR — सरकारी भर्ती परीक्षाओं के लिए ऑनलाइन दैनिक मिनी मॉक, फुल CBT मॉक टेस्ट, उत्तर कुंजी एवं करेंट अफेयर्स PDF पोर्टल।">
+<link rel="canonical" href="https://ranknagar.pages.dev/">
 <meta name="theme-color" content="#1e3a8a">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="परीक्षा सेतु">
+<meta name="apple-mobile-web-app-title" content="RANKNAGAR">
+<meta name="application-name" content="RANKNAGAR">
 <link rel="manifest" href="./manifest.json">
-<link rel="icon" type="image/png" href="./icon-192.png">
-<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./ranknagar-192.png">
+<link rel="apple-touch-icon" sizes="192x192" href="./ranknagar-192.png">
+<script>
+if (location.hostname.endsWith('github.io')) {
+  location.replace('https://ranknagar.pages.dev/' + location.search + location.hash);
+}
+</script>
 <style>
 :root{--navy:#0f172a;--blue:#1d4ed8;--green:#15803d;--amber:#b45309;--red:#b91c1c;--purp:#6d28d9;--gray:#475569;--bg:#f1f5f9;--line:#cbd5e1}
 *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
@@ -64,8 +73,8 @@ th,td{padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-
 <header class="hdr no-print">
   <div class="hdr-in">
     <div class="brand" id="psBrandTap">
-      <img src="./icon-192.png" alt="परीक्षा सेतु" class="brand-logo" onerror="this.style.display='none'">
-      <div><h1>परीक्षा सेतु (Pariksha Setu)</h1><small>ऑनलाइन दैनिक मिनी मॉक एवं फुल CBT मॉक टेस्ट पोर्टल</small></div>
+      <img src="./ranknagar-192.png" alt="RANKNAGAR" class="brand-logo" onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src='./icon-192.png';}else{this.style.display='none';}">
+      <div><h1>RANKNAGAR</h1><small>ऑनलाइन दैनिक मिनी मॉक एवं फुल CBT मॉक टेस्ट पोर्टल</small></div>
     </div>
     <div id="hdrActions">
       <button type="button" id="hdrLoginBtn" class="btn btn-white" onclick="openUnifiedLogin('student')">🔐 छात्र लॉगिन</button>
@@ -181,7 +190,7 @@ th,td{padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-
   <!-- 3. ADMIN PORTAL (VISIBLE ONLY AFTER SECRET ADMIN LOGIN) -->
   <section id="adminPortalView" class="hidden">
     <div class="card between" style="background:#0f172a;color:#fff;">
-      <div><b>🛡️ परीक्षा सेतु — एडमिन पैनल</b><div id="admTopStats" style="font-size:12px;color:#cbd5e1;margin-top:2px;"></div></div>
+      <div><b>🛡️ RANKNAGAR — एडमिन पैनल</b><div id="admTopStats" style="font-size:12px;color:#cbd5e1;margin-top:2px;"></div></div>
       <div class="flex"><button type="button" class="btn btn-blue btn-sm" onclick="refreshAdminData()">🔄 रिफ्रेश</button><button type="button" class="btn btn-red btn-sm" onclick="adminLogout()">लॉगआउट</button></div>
     </div>
     <div class="tabs">
