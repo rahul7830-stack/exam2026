@@ -4475,3 +4475,333 @@ setInterval(() => autoBgCheck_(false), 90000);
   }, 450);
 })();
 // === END OF v16.13 PDF FOLDER & 2-YEAR CA FRONTEND ===
+// =========================================================================
+// v16.14 FULL-SCREEN ZERO-OVERLAP PDF READER + STEP-BY-STEP BACK NAVIGATION
+// + 7 PDF FOLDERS (DAILY / 1M / 3M / 6M / 1Y / 2Y / 2Y+) + GLOBAL MODAL Z-INDEX FIX
+// Paste at the VERY BOTTOM of app.js -> Commit changes
+// =========================================================================
+
+(function() {
+  const PDF_FOLDERS_14 = [
+    { key: 'DAILY',   ic: '📰', bg: '#dbeafe', title: 'दैनिक करंट अफेयर्स PDF',    sub: 'Daily Date-Wise (Auto HI + EN)' },
+    { key: '1M',      ic: '📅', bg: '#eff6ff', title: 'पिछले 1 माह की PDF',        sub: 'Last 1 Month Current Affairs' },
+    { key: '3M',      ic: '📆', bg: '#ecfdf5', title: 'पिछले 3 महीनों की PDF',     sub: 'Last 3 Months Current Affairs' },
+    { key: '6M',      ic: '📘', bg: '#fef3c7', title: 'पिछले 6 माह की PDF',        sub: 'Last 6 Months Current Affairs' },
+    { key: '1Y',      ic: '📙', bg: '#ffedd5', title: 'पिछले 1 वर्ष की PDF',       sub: 'Last 1 Year Current Affairs' },
+    { key: '2Y',      ic: '📚', bg: '#f3e8ff', title: 'पिछले 2 वर्ष की PDF',       sub: 'Last 2 Years Current Affairs' },
+    { key: '2Y_PLUS', ic: '🗂️', bg: '#fee2e2', title: '2 वर्ष से अधिक की PDF',     sub: 'More Than 2 Years Archive' }
+  ];
+
+  let PDF_LIST = [];
+  let PDF_LOADED = false;
+  let PDF_STEP = '';        // '' | 'root' | 'folder' | 'viewer'
+  let PDF_FOLDER = '';
+  let PDF_LANG = 'ALL';     // 'ALL' | 'HI' | 'EN'
+  let PDF_VIEW_ID = '';
+  let PDF_DEPTH = 0;
+  let PDF_IN_POP = false;
+
+  const basePath_ = () => location.pathname + location.search;
+
+  function injectV1614Css_() {
+    if ($('v1614PdfFullCss')) return;
+    const st = document.createElement('style');
+    st.id = 'v1614PdfFullCss';
+    st.textContent =
+      /* 1. Raise #modalBg ABOVE #ps16AppBar (920) & #ps16PillNav (930) so NO popup is ever overlapped! */
+      '.modal-bg{z-index:1200 !important;}' +
+      '.loader-bg{z-index:2900 !important;}' +
+      /* 2. Dedicated 100% Full-Screen PDF Overlay (zero conflict with #modalBg -> smooth step-by-step Back!) */
+      '#ps1614PdfOverlay{position:fixed;inset:0;width:100vw;height:100dvh;z-index:2500;background:#f4f7fb;display:none;flex-direction:column;overflow:hidden;}' +
+      '#ps1614PdfOverlay.open{display:flex !important;}' +
+      'body.ps1614-pdf-open{overflow:hidden !important;}' +
+      'body.ps1614-pdf-open #ps16AppBar,' +
+      'body.ps1614-pdf-open #ps16PillNav,' +
+      'body.ps1614-pdf-open #ps16Drawer,' +
+      'body.ps1614-pdf-open #ps16DrawerBg,' +
+      'body.ps1614-pdf-open header.hdr{display:none !important;}' +
+      '.ps1614-bar{flex-shrink:0;background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 2px 8px rgba(0,0,0,.22);}' +
+      '.ps1614-bar-title{flex:1;min-width:0;font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+      '.ps1614-bar-sub{font-size:11px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+      '.ps1614-body{flex:1;overflow-y:auto;padding:12px;max-width:860px;width:100%;margin:0 auto;}' +
+      '.ps1614-reader-wrap{flex:1;width:100%;height:100%;display:flex;flex-direction:column;background:#1e293b;overflow:hidden;}' +
+      '.ps1614-reader-frame{flex:1;width:100%;height:100%;border:none;background:#ffffff;display:block;}' +
+      '.ps1614-btn{border:none;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;text-decoration:none;}' +
+      '.ps1614-btn-light{background:rgba(255,255,255,.16);color:#fff;}' +
+      '.ps1614-btn-green{background:#16a34a;color:#fff;}' +
+      '.ps1614-fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:8px;}' +
+      '.ps1614-fcard{background:#fff;border:1.5px solid #cbd5e1;border-radius:12px;padding:12px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:5px;transition:transform .12s,border-color .12s;box-shadow:0 2px 8px rgba(15,23,42,.05);}' +
+      '.ps1614-fcard:hover{border-color:#1d4ed8;transform:translateY(-2px);}' +
+      '.ps1614-prow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:11px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;margin-bottom:9px;box-shadow:0 1px 4px rgba(15,23,42,.04);}' +
+      '.ps1614-date-tag{display:inline-block;background:#e0e7ff;color:#1e3a8a;font-size:11px;font-weight:800;padding:2px 7px;border-radius:6px;margin-right:4px;}';
+    document.head.appendChild(st);
+  }
+
+  function ensureOverlayEl_() {
+    injectV1614Css_();
+    let el = $('ps1614PdfOverlay');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'ps1614PdfOverlay';
+      el.className = 'no-print';
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+
+  function syncList_() {
+    if (PUB && Array.isArray(PUB.pdfLibrary)) { PDF_LIST = PUB.pdfLibrary; PDF_LOADED = true; }
+  }
+
+  async function ensureLoaded_(force) {
+    syncList_();
+    if (PDF_LOADED && !force) return PDF_LIST;
+    try {
+      const r = await rpc('getPdfLibrary', '', '');
+      if (r && r.ok && Array.isArray(r.pdfs)) {
+        PDF_LIST = r.pdfs; PDF_LOADED = true;
+        if (PUB) { PUB.pdfLibrary = PDF_LIST; savePub(PUB); }
+      }
+    } catch (e) {}
+    return PDF_LIST;
+  }
+
+  function cnt_(fk, lg) {
+    return (PDF_LIST || []).filter(p => p.FolderKey === fk && (!lg || p.Lang === lg)).length;
+  }
+
+  function pushPdfState_(step, folderKey, pdfId) {
+    if (PDF_IN_POP) return;
+    PDF_DEPTH++;
+    try {
+      history.pushState({ psNav: 1, psPdf14: 1, step, folderKey: folderKey || '', pdfId: pdfId || '', depth: PDF_DEPTH }, '', basePath_());
+    } catch (e) {}
+  }
+
+  function hideOverlayLocal_() {
+    const el = $('ps1614PdfOverlay');
+    if (el) { el.classList.remove('open'); el.innerHTML = ''; }
+    document.body.classList.remove('ps1614-pdf-open');
+    PDF_STEP = ''; PDF_FOLDER = ''; PDF_VIEW_ID = '';
+  }
+
+  window.v1614CloseAllPdf = function() {
+    const d = PDF_DEPTH;
+    PDF_DEPTH = 0;
+    hideOverlayLocal_();
+    if (d > 0) {
+      PDF_IN_POP = true;
+      try { history.go(-d); } catch (e) {}
+      setTimeout(() => { PDF_IN_POP = false; }, 120);
+    }
+  };
+
+  window.v1614StepBack = function() {
+    if (PDF_DEPTH > 0) {
+      history.back();
+      return;
+    }
+    if (PDF_STEP === 'viewer') { PDF_STEP = 'folder'; renderOverlay_(); }
+    else if (PDF_STEP === 'folder') { PDF_STEP = 'root'; PDF_FOLDER = ''; renderOverlay_(); }
+    else hideOverlayLocal_();
+  };
+
+  function renderOverlay_() {
+    const el = ensureOverlayEl_();
+    if (!PDF_STEP) { hideOverlayLocal_(); return; }
+    document.body.classList.add('ps1614-pdf-open');
+    el.classList.add('open');
+
+    // MODE 3: 100% FULL-SCREEN PDF READER (ONLY PDF + SLIM TOP BAR, ZERO OVERLAP!)
+    if (PDF_STEP === 'viewer') {
+      const p = (PDF_LIST || []).find(x => x.PdfId === PDF_VIEW_ID);
+      if (!p) { PDF_STEP = PDF_FOLDER ? 'folder' : 'root'; renderOverlay_(); return; }
+      const prevUrl = p.PreviewUrl || `https://drive.google.com/file/d/${p.DriveFileId}/preview`;
+      const dlUrl = p.DownloadUrl || `https://drive.google.com/uc?export=download&id=${p.DriveFileId}`;
+      el.innerHTML =
+        '<div class="ps1614-bar">' +
+          '<button type="button" class="ps1614-btn ps1614-btn-light" onclick="v1614StepBack()">⬅️ वापस</button>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<div class="ps1614-bar-title">📄 ' + esc(p.Title) + '</div>' +
+            '<div class="ps1614-bar-sub">' + esc(p.PeriodLabel || '') + ' • ' + (p.Lang === 'EN' ? '🇬🇧 English' : '🇮🇳 हिंदी') + '</div>' +
+          '</div>' +
+          '<a href="' + esc(dlUrl) + '" target="_blank" rel="noopener" class="ps1614-btn ps1614-btn-green">📥 डाउनलोड</a>' +
+          '<button type="button" class="ps1614-btn ps1614-btn-light" onclick="v1614CloseAllPdf()" aria-label="बंद करें">✕</button>' +
+        '</div>' +
+        '<div class="ps1614-reader-wrap">' +
+          '<iframe class="ps1614-reader-frame" src="' + esc(prevUrl) + '" allow="autoplay; fullscreen" allowfullscreen></iframe>' +
+        '</div>';
+      return;
+    }
+
+    // MODE 1: ALL 7 PDF FOLDERS (DAILY, 1M, 3M, 6M, 1Y, 2Y, 2Y_PLUS)
+    if (PDF_STEP === 'root') {
+      const cards = PDF_FOLDERS_14.map(f => {
+        const tot = cnt_(f.key, ''), hiC = cnt_(f.key, 'HI'), enC = cnt_(f.key, 'EN');
+        return `<button type="button" class="ps1614-fcard" onclick="v1613OpenPdfExplorer('${f.key}')">
+          <div class="between"><span style="font-size:24px;background:${f.bg};padding:6px 9px;border-radius:10px;">${f.ic}</span><span class="badge b-info">${tot} PDF</span></div>
+          <b style="font-size:13.5px;color:#0f172a;margin-top:4px;">${esc(f.title)}</b>
+          <span style="font-size:11px;color:#64748b;">${esc(f.sub)}</span>
+          <div class="flex" style="gap:4px;margin-top:4px;"><span class="badge b-on">🇮🇳 हिंदी: ${hiC}</span><span class="badge b-warn">🇬🇧 EN: ${enC}</span></div>
+        </button>`;
+      }).join('');
+
+      el.innerHTML =
+        '<div class="ps1614-bar">' +
+          '<button type="button" class="ps1614-btn ps1614-btn-light" onclick="v1614StepBack()">⬅️ होम</button>' +
+          '<div class="ps1614-bar-title">📁 PDF फ़ोल्डर — करंट अफेयर्स (हिंदी व English)</div>' +
+          '<button type="button" class="ps1614-btn ps1614-btn-light" onclick="v1614CloseAllPdf()">✕</button>' +
+        '</div>' +
+        '<div class="ps1614-body">' +
+          '<div class="alert a-info" style="margin-top:0;">अपना फ़ोल्डर चुनें — <b>दैनिक (Date-wise), 1 माह, 3 माह, 6 माह, 1 वर्ष, 2 वर्ष व 2+ वर्ष</b> की हिंदी और English PDF अलग-अलग उपलब्ध हैं।</div>' +
+          '<div class="ps1614-fgrid">' + cards + '</div>' +
+        '</div>';
+      return;
+    }
+
+    // MODE 2: INSIDE SELECTED SUB-FOLDER (SEPARATE HINDI / ENGLISH TABS + DATE-WISE SORT)
+    const fMeta = PDF_FOLDERS_14.find(x => x.key === PDF_FOLDER) || PDF_FOLDERS_14[0];
+    const allInF = (PDF_LIST || [])
+      .filter(p => p.FolderKey === fMeta.key)
+      .slice()
+      .sort((a, b) => String(b.DateKey || b.CreatedAt || '').localeCompare(String(a.DateKey || a.CreatedAt || '')));
+    const hiCnt = allInF.filter(p => p.Lang === 'HI').length;
+    const enCnt = allInF.filter(p => p.Lang === 'EN').length;
+    const shown = PDF_LANG === 'ALL' ? allInF : allInF.filter(p => p.Lang === PDF_LANG);
+
+    const tabs =
+      `<div class="ps1613-lang-tabs">` +
+        `<button type="button" class="ps1613-ltab ${PDF_LANG==='ALL'?'act':''}" onclick="v1613SetPdfLang('ALL')">📋 सभी (${allInF.length})</button>` +
+        `<button type="button" class="ps1613-ltab ${PDF_LANG==='HI'?'act':''}" onclick="v1613SetPdfLang('HI')">🇮🇳 केवल हिंदी PDF (${hiCnt})</button>` +
+        `<button type="button" class="ps1613-ltab ${PDF_LANG==='EN'?'act':''}" onclick="v1613SetPdfLang('EN')">🇬🇧 Only English PDF (${enCnt})</button>` +
+      `</div>`;
+
+    const rowsHtml = shown.length
+      ? shown.map(p => {
+          const dlUrl = p.DownloadUrl || `https://drive.google.com/uc?export=download&id=${p.DriveFileId}`;
+          const lBadge = p.Lang === 'EN' ? '<span class="badge b-warn">🇬🇧 English</span>' : '<span class="badge b-on">🇮🇳 हिंदी</span>';
+          const dtLbl = typeof fmtDateIN_ === 'function' ? fmtDateIN_(p.DateKey || p.CreatedAt) : String(p.DateKey || '').slice(0, 10);
+          return `<div class="ps1614-prow">
+            <div style="flex:1;min-width:190px;">
+              <div style="font-weight:800;font-size:13.5px;color:#0f172a;">📄 ${esc(p.Title)} ${lBadge}</div>
+              <div style="font-size:11.5px;color:#475569;margin-top:3px;"><span class="ps1614-date-tag">📅 ${esc(dtLbl)}</span> ${esc(p.PeriodLabel || '')}</div>
+            </div>
+            <div class="flex">
+              <button type="button" class="btn btn-blue btn-sm" onclick="v1613PreviewPdf('${escJs(p.PdfId)}')">👁️ फुल स्क्रीन पढ़ें</button>
+              <a href="${esc(dlUrl)}" target="_blank" rel="noopener" class="btn btn-green btn-sm" style="text-decoration:none;">📥 डाउनलोड</a>
+            </div>
+          </div>`;
+        }).join('')
+      : `<div class="alert a-info">इस फ़ोल्डर में अभी ${PDF_LANG==='HI'?'हिंदी':(PDF_LANG==='EN'?'English':'कोई')} PDF नहीं है — जल्द ही उपलब्ध होगी।</div>`;
+
+    el.innerHTML =
+      '<div class="ps1614-bar">' +
+        '<button type="button" class="ps1614-btn ps1614-btn-light" onclick="v1614StepBack()">⬅️ फ़ोल्डर</button>' +
+        '<div class="ps1614-bar-title">' + fMeta.ic + ' ' + esc(fMeta.title) + '</div>' +
+        '<button type="button" class="ps1614-btn ps1614-btn-light" onclick="v1614CloseAllPdf()">✕</button>' +
+      '</div>' +
+      '<div class="ps1614-body">' + tabs + rowsHtml + '</div>';
+  }
+
+  window.v1613OpenPdfExplorer = async function(folderKey) {
+    injectV1614Css_();
+    if (!PDF_LOADED) {
+      showLoader(true);
+      await ensureLoaded_(true);
+      showLoader(false);
+    } else {
+      syncList_();
+    }
+    const fk = String(folderKey || '').trim().toUpperCase();
+    if (!fk) {
+      const wasClosed = !PDF_STEP;
+      PDF_STEP = 'root'; PDF_FOLDER = ''; PDF_LANG = 'ALL'; PDF_VIEW_ID = '';
+      if (wasClosed) pushPdfState_('root', '', '');
+      renderOverlay_();
+    } else {
+      if (!PDF_STEP) pushPdfState_('root', '', '');
+      PDF_STEP = 'folder'; PDF_FOLDER = fk; PDF_LANG = 'ALL'; PDF_VIEW_ID = '';
+      pushPdfState_('folder', fk, '');
+      renderOverlay_();
+    }
+  };
+
+  window.v1613SetPdfLang = function(lg) {
+    PDF_LANG = lg || 'ALL';
+    renderOverlay_();
+  };
+
+  window.v1613PreviewPdf = function(pdfId) {
+    const p = (PDF_LIST || []).find(x => x.PdfId === pdfId);
+    if (!p) return;
+    PDF_STEP = 'viewer';
+    PDF_FOLDER = p.FolderKey || PDF_FOLDER;
+    PDF_VIEW_ID = pdfId;
+    pushPdfState_('viewer', PDF_FOLDER, pdfId);
+    renderOverlay_();
+  };
+
+  // Step-by-Step Phone Back Navigation: Full-Screen PDF Viewer -> Sub-Folder -> All 7 PDF Folders -> Home Page!
+  window.addEventListener('popstate', function(ev) {
+    if (PDF_IN_POP) return;
+    const st = ev.state;
+    if (st && st.psPdf14 === 1) {
+      PDF_IN_POP = true;
+      PDF_DEPTH = Number(st.depth || 0);
+      PDF_STEP = st.step || 'root';
+      PDF_FOLDER = st.folderKey || '';
+      PDF_VIEW_ID = st.pdfId || '';
+      renderOverlay_();
+      PDF_IN_POP = false;
+      return;
+    }
+    if (PDF_STEP) {
+      PDF_DEPTH = 0;
+      hideOverlayLocal_();
+    }
+  });
+
+  function patchPdfTileAndAdmin_() {
+    injectV1614Css_();
+    syncList_();
+    const tile = $('ps1613HomePdfTile');
+    if (tile) {
+      const sub = tile.querySelector('.ps16-tile-sub');
+      if (sub) sub.textContent = (PDF_LIST.length ? (PDF_LIST.length + ' PDFs • ') : '') + 'Daily • 1M–2Y+';
+    }
+    const sel = $('v1613_af');
+    if (sel && !sel.querySelector('option[value="DAILY"]')) {
+      const prev = sel.value;
+      sel.innerHTML = PDF_FOLDERS_14.map(f => `<option value="${f.key}">${esc(f.title)} (${f.key})</option>`).join('');
+      if (prev && sel.querySelector(`option[value="${prev}"]`)) sel.value = prev;
+    }
+    const card = $('v1613AdmPdfCard');
+    if (card) {
+      const h3 = card.querySelector('h3');
+      if (h3) h3.textContent = '📄 करंट अफेयर्स PDF मैनेजर (Daily Auto / 1M / 3M / 6M / 1Y / 2Y / 2Y+)';
+    }
+  }
+
+  const _v1614OrigAdm = window.renderAdminDashboard;
+  if (typeof _v1614OrigAdm === 'function') {
+    window.renderAdminDashboard = function() { _v1614OrigAdm(); patchPdfTileAndAdmin_(); };
+  }
+  const _v1614OrigGrid = window.renderAppHomeGrid_;
+  if (typeof _v1614OrigGrid === 'function') {
+    window.renderAppHomeGrid_ = function() { _v1614OrigGrid(); patchPdfTileAndAdmin_(); };
+  }
+  const _v1614OrigSync = window.applySync;
+  if (typeof _v1614OrigSync === 'function') {
+    window.applySync = function(res, pw) {
+      if (res && Array.isArray(res.pdfLibrary)) { PDF_LIST = res.pdfLibrary; PDF_LOADED = true; }
+      _v1614OrigSync(res, pw);
+      patchPdfTileAndAdmin_();
+    };
+  }
+
+  setTimeout(() => {
+    patchPdfTileAndAdmin_();
+    if (!PDF_LOADED) ensureLoaded_(false).then(patchPdfTileAndAdmin_);
+  }, 500);
+})();
+// === END OF v16.14 FULL-SCREEN PDF READER + STEP-BY-STEP BACK + 7 FOLDERS ===
