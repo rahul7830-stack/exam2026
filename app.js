@@ -4136,3 +4136,342 @@ setInterval(() => autoBgCheck_(false), 90000);
   }
 })();
 // === END OF v16.12 ALL-SUBJECT SHARED CONTEXT ===
+// =========================================================================
+// v16.13 HOME PAGE "PDF" FOLDER (VISIBLE BOTH BEFORE & AFTER LOGIN!)
+// 5 Sub-Folders (1 Month / 3 Months / 6 Months / 2 Years / 2+ Years)
+// Separate Hindi & English PDFs + In-App Viewer + Direct Download + Admin PDF Manager
+// Paste at the VERY BOTTOM of app.js -> Commit changes
+// =========================================================================
+
+(function() {
+  const PDF_FOLDERS = [
+    { key: '1M',      ic: '📅', bg: '#eff6ff', title: 'पिछले 1 माह की PDF',       sub: 'Last 1 Month Current Affairs' },
+    { key: '3M',      ic: '📆', bg: '#ecfdf5', title: 'पिछले 3 महीनों की PDF',    sub: 'Last 3 Months Current Affairs' },
+    { key: '6M',      ic: '📘', bg: '#fef3c7', title: 'पिछले 6 माह की PDF',       sub: 'Last 6 Months Current Affairs' },
+    { key: '2Y',      ic: '📚', bg: '#f3e8ff', title: 'पिछले 2 वर्ष की PDF',       sub: 'Last 2 Years Current Affairs' },
+    { key: '2Y_PLUS', ic: '🗂️', bg: '#fee2e2', title: '2 वर्ष से अधिक की PDF',    sub: 'More Than 2 Years (Hindi & English)' }
+  ];
+
+  let PDF_LIST = [];
+  let PDF_LOADED = false;
+  let PDF_ACTIVE_FOLDER = '';
+  let PDF_ACTIVE_LANG = 'ALL'; // ALL | HI | EN
+
+  function injectV1613Css_() {
+    if ($('v1613PdfCss')) return;
+    const st = document.createElement('style');
+    st.id = 'v1613PdfCss';
+    st.textContent =
+      '.ps1613-pdf-tile{border:1.5px solid #93c5fd !important;background:linear-gradient(145deg,#ffffff,#eff6ff) !important;}' +
+      '.ps1613-fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:8px;}' +
+      '.ps1613-fcard{background:#fff;border:1.5px solid #cbd5e1;border-radius:12px;padding:12px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:5px;transition:transform .12s,border-color .12s;}' +
+      '.ps1613-fcard:hover{border-color:#1d4ed8;transform:translateY(-2px);}' +
+      '.ps1613-lang-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0;}' +
+      '.ps1613-ltab{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:99px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;}' +
+      '.ps1613-ltab.act{background:#1d4ed8;color:#fff;border-color:#1d4ed8;}' +
+      '.ps1613-prow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;margin-bottom:8px;}' +
+      '.ps1613-viewer-frame{width:100%;height:70vh;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;}' +
+      '.modal-box.ps1613-wide{max-width:740px !important;}';
+    document.head.appendChild(st);
+  }
+
+  function syncPdfListFromState_() {
+    if (PUB && Array.isArray(PUB.pdfLibrary)) { PDF_LIST = PUB.pdfLibrary; PDF_LOADED = true; }
+  }
+
+  async function ensurePdfListLoaded_(force) {
+    syncPdfListFromState_();
+    if (PDF_LOADED && !force) return PDF_LIST;
+    try {
+      const r = await rpc('getPdfLibrary', '', '');
+      if (r && r.ok && Array.isArray(r.pdfs)) {
+        PDF_LIST = r.pdfs;
+        PDF_LOADED = true;
+        if (PUB) { PUB.pdfLibrary = PDF_LIST; savePub(PUB); }
+      }
+    } catch (e) {}
+    return PDF_LIST;
+  }
+
+  function countFor_(fKey, langOpt) {
+    return (PDF_LIST || []).filter(p => p.FolderKey === fKey && (!langOpt || p.Lang === langOpt)).length;
+  }
+
+  // --- 1. HOME PAGE "PDF" TILE + DRAWER BUTTON (VISIBLE BOTH BEFORE & AFTER LOGIN!) ---
+  function mountPdfTileAndDrawer_() {
+    injectV1613Css_();
+    syncPdfListFromState_();
+    const totalPdf = (PDF_LIST || []).length;
+
+    const homeGrid = document.querySelector('#ps16AppHome .ps16-grid');
+    if (homeGrid) {
+      let tile = $('ps1613HomePdfTile');
+      if (!tile) {
+        tile = document.createElement('div');
+        tile.id = 'ps1613HomePdfTile';
+        tile.className = 'ps16-tile ps1613-pdf-tile';
+        tile.onclick = () => window.v1613OpenPdfExplorer('');
+        const refTile = homeGrid.children[3] || null;
+        if (refTile) homeGrid.insertBefore(tile, refTile);
+        else homeGrid.appendChild(tile);
+      }
+      tile.innerHTML =
+        '<div class="ps16-tile-ic" style="background:#dbeafe;">📄</div>' +
+        '<div class="ps16-tile-lbl">PDF फ़ोल्डर</div>' +
+        '<div class="ps16-tile-sub">' + (totalPdf ? (totalPdf + ' CA PDFs (HI/EN)') : '1M • 3M • 6M • 2Y+') + '</div>';
+    }
+
+    const dr = $('ps16Drawer');
+    if (dr && !$('ps1613DrPdfBtn')) {
+      const btn = document.createElement('button');
+      btn.id = 'ps1613DrPdfBtn';
+      btn.type = 'button';
+      btn.className = 'ps16-dr-item';
+      btn.onclick = () => { if (typeof ps16DrawerToggle === 'function') ps16DrawerToggle(false); window.v1613OpenPdfExplorer(''); };
+      btn.innerHTML = '📄 PDF फ़ोल्डर (Current Affairs)';
+      const caDr = dr.querySelector('button[onclick*="\'ca\'"]');
+      if (caDr) dr.insertBefore(btn, caDr.nextSibling);
+      else dr.appendChild(btn);
+    }
+
+    const pubHome = $('publicHomeView');
+    if (pubHome && !$('ps1613PubPdfCard')) {
+      const card = document.createElement('div');
+      card.id = 'ps1613PubPdfCard';
+      card.className = 'card';
+      card.style.background = 'linear-gradient(135deg,#eff6ff,#f8fafc)';
+      card.style.borderColor = '#93c5fd';
+      card.innerHTML =
+        '<div class="between">' +
+          '<div><h3 style="color:var(--navy);margin-bottom:4px;">📄 PDF फ़ोल्डर — करंट अफेयर्स (हिंदी व English अलग-अलग)</h3>' +
+          '<p style="font-size:13px;color:var(--gray);">पिछले 1 माह, 3 माह, 6 माह, 2 वर्ष व 2 वर्ष से अधिक की सभी करंट अफेयर्स PDF निःशुल्क पढ़ें व डाउनलोड करें।</p></div>' +
+          '<button type="button" class="btn btn-blue" onclick="v1613OpenPdfExplorer(\'\')">📁 PDF फ़ोल्डर खोलें</button>' +
+        '</div>';
+      const firstCard = pubHome.querySelector('.card:not(.hero)');
+      if (firstCard) pubHome.insertBefore(card, firstCard);
+      else pubHome.appendChild(card);
+    }
+  }
+
+  // --- 2. PUBLIC & STUDENT PDF FOLDER EXPLORER MODAL (5 SUB-FOLDERS + HI/EN SEPARATE + IN-APP VIEWER) ---
+  window.v1613OpenPdfExplorer = async function(folderKey) {
+    injectV1613Css_();
+    PDF_ACTIVE_FOLDER = folderKey || '';
+    PDF_ACTIVE_LANG = 'ALL';
+    if (!PDF_LOADED) {
+      showLoader(true);
+      await ensurePdfListLoaded_(true);
+      showLoader(false);
+    }
+    renderPdfExplorerModal_();
+  };
+
+  window.v1613SetPdfLang = function(lang) {
+    PDF_ACTIVE_LANG = lang || 'ALL';
+    renderPdfExplorerModal_();
+  };
+
+  window.v1613PreviewPdf = function(pdfId) {
+    const p = (PDF_LIST || []).find(x => x.PdfId === pdfId);
+    if (!p) return;
+    const prevUrl = p.PreviewUrl || `https://drive.google.com/file/d/${p.DriveFileId}/preview`;
+    const dlUrl = p.DownloadUrl || `https://drive.google.com/uc?export=download&id=${p.DriveFileId}`;
+    openModal(
+      '<div class="between mb">' +
+        '<div><h3 style="color:var(--navy);font-size:15px;">📄 ' + esc(p.Title) + '</h3><small style="color:#475569;">' + esc(p.PeriodLabel || '') + ' • ' + (p.Lang === 'EN' ? '🇬🇧 English' : '🇮🇳 हिंदी') + '</small></div>' +
+        '<div class="flex"><button type="button" class="btn btn-out btn-sm" onclick="v1613OpenPdfExplorer(\'' + escJs(p.FolderKey) + '\')">⬅️ वापस</button><button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button></div>' +
+      '</div>' +
+      '<iframe class="ps1613-viewer-frame" src="' + esc(prevUrl) + '" allow="autoplay"></iframe>' +
+      '<div class="between mt">' +
+        '<a href="' + esc(prevUrl) + '" target="_blank" rel="noopener" class="btn btn-out btn-sm" style="text-decoration:none;">🔗 नई विंडो में खोलें</a>' +
+        '<a href="' + esc(dlUrl) + '" target="_blank" rel="noopener" class="btn btn-green btn-sm" style="text-decoration:none;">📥 PDF डाउनलोड करें</a>' +
+      '</div>'
+    );
+    if ($('modalBox')) $('modalBox').classList.add('ps1613-wide');
+  };
+
+  function renderPdfExplorerModal_() {
+    let bodyHtml = '';
+    if (!PDF_ACTIVE_FOLDER) {
+      const cards = PDF_FOLDERS.map(f => {
+        const tot = countFor_(f.key, ''), hiC = countFor_(f.key, 'HI'), enC = countFor_(f.key, 'EN');
+        return `<button type="button" class="ps1613-fcard" onclick="v1613OpenPdfExplorer('${f.key}')">
+          <div class="between"><span style="font-size:24px;background:${f.bg};padding:6px 9px;border-radius:10px;">${f.ic}</span><span class="badge b-info">${tot} PDF</span></div>
+          <b style="font-size:13.5px;color:#0f172a;margin-top:4px;">${esc(f.title)}</b>
+          <span style="font-size:11px;color:#64748b;">${esc(f.sub)}</span>
+          <div class="flex" style="gap:4px;margin-top:4px;"><span class="badge b-on">🇮🇳 हिंदी: ${hiC}</span><span class="badge b-warn">🇬🇧 EN: ${enC}</span></div>
+        </button>`;
+      }).join('');
+      bodyHtml =
+        '<div class="between mb"><h3 style="color:var(--navy);">📁 PDF फ़ोल्डर (Current Affairs)</h3><button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button></div>' +
+        '<div class="alert a-info" style="margin-top:0;">अपनी आवश्यकता के अनुसार समय-अवधि का फ़ोल्डर चुनें — हर फ़ोल्डर के अंदर <b>हिंदी PDF</b> और <b>English PDF</b> अलग-अलग मिलेंगी।</div>' +
+        '<div class="ps1613-fgrid">' + cards + '</div>';
+    } else {
+      const fMeta = PDF_FOLDERS.find(x => x.key === PDF_ACTIVE_FOLDER) || PDF_FOLDERS[0];
+      const allInF = (PDF_LIST || []).filter(p => p.FolderKey === fMeta.key);
+      const hiCnt = allInF.filter(p => p.Lang === 'HI').length;
+      const enCnt = allInF.filter(p => p.Lang === 'EN').length;
+      const shown = PDF_ACTIVE_LANG === 'ALL' ? allInF : allInF.filter(p => p.Lang === PDF_ACTIVE_LANG);
+
+      const tabs =
+        `<div class="ps1613-lang-tabs">` +
+          `<button type="button" class="ps1613-ltab ${PDF_ACTIVE_LANG==='ALL'?'act':''}" onclick="v1613SetPdfLang('ALL')">📋 सभी (${allInF.length})</button>` +
+          `<button type="button" class="ps1613-ltab ${PDF_ACTIVE_LANG==='HI'?'act':''}" onclick="v1613SetPdfLang('HI')">🇮🇳 केवल हिंदी PDF (${hiCnt})</button>` +
+          `<button type="button" class="ps1613-ltab ${PDF_ACTIVE_LANG==='EN'?'act':''}" onclick="v1613SetPdfLang('EN')">🇬🇧 Only English PDF (${enCnt})</button>` +
+        `</div>`;
+
+      const rowsHtml = shown.length
+        ? shown.map(p => {
+            const dlUrl = p.DownloadUrl || `https://drive.google.com/uc?export=download&id=${p.DriveFileId}`;
+            const lBadge = p.Lang === 'EN' ? '<span class="badge b-warn">🇬🇧 English</span>' : '<span class="badge b-on">🇮🇳 हिंदी</span>';
+            return `<div class="ps1613-prow">
+              <div style="flex:1;min-width:190px;">
+                <div style="font-weight:800;font-size:13.5px;color:#0f172a;">📄 ${esc(p.Title)} ${lBadge}</div>
+                <div style="font-size:11.5px;color:#475569;margin-top:2px;">${esc(p.PeriodLabel || '')} • ${esc((p.CreatedAt || '').slice(0, 10))}</div>
+              </div>
+              <div class="flex">
+                <button type="button" class="btn btn-blue btn-sm" onclick="v1613PreviewPdf('${escJs(p.PdfId)}')">👁️ पढ़ें</button>
+                <a href="${esc(dlUrl)}" target="_blank" rel="noopener" class="btn btn-green btn-sm" style="text-decoration:none;">📥 डाउनलोड</a>
+              </div>
+            </div>`;
+          }).join('')
+        : `<div class="alert a-info">इस फ़ोल्डर में अभी ${PDF_ACTIVE_LANG==='HI'?'हिंदी':(PDF_ACTIVE_LANG==='EN'?'English':'कोई')} PDF अपलोड नहीं है — जल्द ही उपलब्ध होगी।</div>`;
+
+      bodyHtml =
+        '<div class="between mb">' +
+          '<div class="flex"><button type="button" class="btn btn-out btn-sm" onclick="v1613OpenPdfExplorer(\'\')">⬅️ सभी PDF फ़ोल्डर</button><h3 style="color:var(--navy);font-size:15px;">' + fMeta.ic + ' ' + esc(fMeta.title) + '</h3></div>' +
+          '<button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button>' +
+        '</div>' +
+        tabs +
+        '<div style="max-height:60vh;overflow-y:auto;">' + rowsHtml + '</div>';
+    }
+
+    openModal(bodyHtml);
+    if ($('modalBox')) $('modalBox').classList.add('ps1613-wide');
+  }
+
+  const _v1613OrigCloseM = window.closeModal;
+  if (typeof _v1613OrigCloseM === 'function') {
+    window.closeModal = function() {
+      if ($('modalBox')) $('modalBox').classList.remove('ps1613-wide');
+      _v1613OrigCloseM();
+    };
+  }
+
+  // --- 3. ADMIN PANEL: 1-CLICK AI PDF GENERATOR + MANUAL UPLOAD + DELETE ---
+  window.v1613AdmGenPdf = async function() {
+    const fk = $('v1613_af').value, lg = $('v1613_al').value, ttl = ($('v1613_at').value || '').trim();
+    const langs = lg === 'BOTH' ? ['HI', 'EN'] : [lg];
+    const msgs = [];
+    for (let i = 0; i < langs.length; i++) {
+      const curL = langs[i];
+      showLoader(true, `AI द्वारा ${curL === 'EN' ? 'English' : 'हिंदी'} PDF (${fk}) तैयार की जा रही है (${i + 1}/${langs.length})...`);
+      try {
+        const r = await rpc('adminGenerateCaPdf', ADM_PASS, fk, curL, ttl);
+        msgs.push(r && r.ok ? r.message : ('❌ ' + ((r && r.error) || 'त्रुटि')));
+      } catch (e) { msgs.push('❌ ' + (e.message || e)); }
+      if (i < langs.length - 1) await sleep(1200);
+    }
+    showLoader(false);
+    $('v1613_at').value = '';
+    alert(msgs.join('\n\n'));
+    PDF_LOADED = false;
+    refreshAdminData();
+  };
+
+  window.v1613AdmUploadPdf = async function() {
+    const fEl = $('v1613_ufile'), f = fEl && fEl.files ? fEl.files[0] : null;
+    if (!f) return alert('कृपया PDF फाइल चुनें।');
+    if (f.size > 15 * 1024 * 1024) return alert('PDF 15 MB से कम होनी चाहिए।');
+    const fk = $('v1613_af').value, lg = $('v1613_al').value === 'EN' ? 'EN' : 'HI', ttl = ($('v1613_at').value || '').trim();
+    showLoader(true, `"${f.name}" अपलोड हो रही है...`);
+    try {
+      const b64 = await readDataUrl_(f);
+      const r = await rpc('adminUploadCaPdf', ADM_PASS, fk, lg, ttl, f.name, b64);
+      showLoader(false);
+      if (!r || !r.ok) return alert('❌ ' + ((r && r.error) || 'अपलोड असफल।'));
+      fEl.value = ''; $('v1613_at').value = '';
+      alert(r.message);
+      PDF_LOADED = false;
+      refreshAdminData();
+    } catch (e) { showLoader(false); alert('❌ ' + (e.message || e)); }
+  };
+
+  window.v1613AdmDelPdf = async function(pdfId, title) {
+    const ok = await (typeof window.psConfirm === 'function'
+      ? window.psConfirm(`क्या आप "${title || ''}" PDF को हटाना चाहते हैं?`, { okText: '🗑️ हाँ, हटाएँ', cancelText: 'रद्द करें', danger: true })
+      : Promise.resolve(true));
+    if (!ok) return;
+    const r = await admCall('PDF हटाई जा रही है...', 'adminDeleteCaPdf', ADM_PASS, pdfId);
+    if (r && r.ok) { PDF_LOADED = false; refreshAdminData(); }
+  };
+
+  function renderAdminPdfManager_() {
+    const tab = $('atab-records');
+    if (!tab || !ADM_DATA) return;
+    let card = $('v1613AdmPdfCard');
+    if (!card) {
+      card = document.createElement('div');
+      card.id = 'v1613AdmPdfCard';
+      card.className = 'card';
+      card.style.borderColor = '#93c5fd';
+      tab.insertBefore(card, tab.firstChild);
+    }
+    const list = Array.isArray(ADM_DATA.pdfLibrary) ? ADM_DATA.pdfLibrary : [];
+    PDF_LIST = list; PDF_LOADED = true;
+    const fOpts = PDF_FOLDERS.map(f => `<option value="${f.key}">${esc(f.title)} (${f.key})</option>`).join('');
+    const rows = list.map(p => {
+      const fObj = PDF_FOLDERS.find(x => x.key === p.FolderKey);
+      const lB = p.Lang === 'EN' ? '<span class="badge b-warn">English</span>' : '<span class="badge b-on">हिंदी</span>';
+      return `<tr>
+        <td><b>${esc(p.Title)}</b><br><small>${esc(p.PeriodLabel || '')}</small></td>
+        <td>${esc(fObj ? fObj.title : p.FolderKey)}</td>
+        <td>${lB}</td>
+        <td><div class="flex"><a href="${esc(p.PreviewUrl)}" target="_blank" class="btn btn-out btn-sm" style="text-decoration:none;">👁️</a><button type="button" class="btn btn-red btn-sm" onclick="v1613AdmDelPdf('${escJs(p.PdfId)}','${escJs(p.Title)}')">🗑️</button></div></td>
+      </tr>`;
+    });
+
+    card.innerHTML =
+      '<h3 class="mb">📄 करंट अफेयर्स PDF फ़ोल्डर मैनेजर (1M / 3M / 6M / 2Y / 2Y+ | हिंदी व English अलग)</h3>' +
+      '<div class="alert a-info" style="margin-top:0;">यहाँ बनाई या अपलोड की गई PDF होम पेज के <b>📄 PDF फ़ोल्डर</b> में लॉगिन से पहले और बाद दोनों जगह दिखेंगी।</div>' +
+      '<div class="grid g3">' +
+        '<div><label>PDF फ़ोल्डर चुनें</label><select id="v1613_af">' + fOpts + '</select></div>' +
+        '<div><label>भाषा चुनें (हिंदी / English अलग)</label><select id="v1613_al"><option value="BOTH">🇮🇳 हिंदी + 🇬🇧 English (दोनों अलग PDF बनाएँ)</option><option value="HI">🇮🇳 केवल हिंदी PDF</option><option value="EN">🇬🇧 केवल English PDF</option></select></div>' +
+        '<div><label>PDF शीर्षक (वैकल्पिक)</label><input id="v1613_at" placeholder="खाली छोड़ने पर ऑटो शीर्षक बनेगा"></div>' +
+      '</div>' +
+      '<div class="flex mt mb">' +
+        '<button type="button" class="btn btn-green" onclick="v1613AdmGenPdf()">🤖 AI से PDF बनाएँ व पब्लिश करें</button>' +
+        '<input id="v1613_ufile" type="file" accept="application/pdf" style="max-width:250px;">' +
+        '<button type="button" class="btn btn-blue" onclick="v1613AdmUploadPdf()">📤 अपनी PDF अपलोड करें</button>' +
+      '</div>' +
+      tbl(['शीर्षक / अवधि', 'फ़ोल्डर', 'भाषा', 'कार्रवाई'], rows, 'अभी कोई PDF नहीं है — ऊपर से 1 क्लिक में AI PDF बनाएँ या अपनी PDF अपलोड करें।');
+  }
+
+  const _v1613OrigGrid = window.renderAppHomeGrid_;
+  if (typeof _v1613OrigGrid === 'function') {
+    window.renderAppHomeGrid_ = function() { _v1613OrigGrid(); mountPdfTileAndDrawer_(); };
+  }
+  const _v1613OrigPub = window.renderPublicHome;
+  if (typeof _v1613OrigPub === 'function') {
+    window.renderPublicHome = function() { _v1613OrigPub(); mountPdfTileAndDrawer_(); };
+  }
+  const _v1613OrigSync = window.applySync;
+  if (typeof _v1613OrigSync === 'function') {
+    window.applySync = function(res, pw) {
+      if (res && Array.isArray(res.pdfLibrary)) { PDF_LIST = res.pdfLibrary; PDF_LOADED = true; }
+      _v1613OrigSync(res, pw);
+      mountPdfTileAndDrawer_();
+    };
+  }
+  const _v1613OrigAdm = window.renderAdminDashboard;
+  if (typeof _v1613OrigAdm === 'function') {
+    window.renderAdminDashboard = function() { _v1613OrigAdm(); renderAdminPdfManager_(); };
+  }
+
+  setTimeout(() => {
+    mountPdfTileAndDrawer_();
+    if (!PDF_LOADED) ensurePdfListLoaded_(false).then(mountPdfTileAndDrawer_);
+    if (typeof ADM_DATA !== 'undefined' && ADM_DATA) renderAdminPdfManager_();
+  }, 450);
+})();
+// === END OF v16.13 PDF FOLDER & 2-YEAR CA FRONTEND ===
