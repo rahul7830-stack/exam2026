@@ -1,6 +1,6 @@
 /**
- * RANKNAGAR — MASTER SINGLE-FILE app.js (v17.4 Complete Verified Single-File Master)
- * 100% Deduplicated | 100% Complete Single File — Replace entire app.js (Matches Code.gs v17.4 Master)
+ * RANKNAGAR — MASTER SINGLE-FILE app.js (v17.5 Complete Error-Free Single-File Master)
+ * 100% Deduplicated | 100% Complete Single File — Replace entire app.js (Matches Code.gs v17.5 Master)
  * Includes: RWA-Style App UI (Blue Bar + Drawer + Banner + 3x3 Cards + Floating Pill Nav),
  * RANKNAGAR Logo, 100% Hidden Admin Login (5-Tap / Alt+Shift+A / #ps-admin),
  * Single Login Button, Custom Password + Gmail OTP Reset, Drill-Down Subject Folders,
@@ -5037,9 +5037,11 @@ setInterval(() => autoBgCheck_(false), 90000);
   function isValidPassage19_(q) {
     if (!q || !q.di_text) return false;
     const s = String(q.di_text).trim();
-    if (!s || s.length < 110) return false;
+    if (!s || s.length < 180) return false;
     if (/(सूत्र|formula|hint|संकेत|ट्रिक|पूर्ण\s*वृत्त|360\s*°|उत्तर\s*:|answer\s*:)/i.test(s)) return false;
-    return (q.lang_lock === 'EN' || q.lang_lock === 'HI') ? s.length >= 120 : (s.length >= 120 && !/[=×÷]/.test(s));
+    if (q.lang_lock === 'HI') return s.length >= 350;
+    if (q.lang_lock === 'EN') return s.length >= 450;
+    return s.length >= 220 && !/[=×÷]/.test(s);
   }
 
   function buildSingleCleanBox19_(q) {
@@ -5412,4 +5414,4 @@ setInterval(() => autoBgCheck_(false), 90000);
   const _origSync171 = window.syncAppUi_;
   if (typeof _origSync171 === 'function') window.syncAppUi_ = function() { _origSync171(); enhanceExamBar_(); };
 })();
-// === END OF RANKNAGAR MASTER app.js (v17.4 Complete Verified Single-File Master) ===
+// === END OF RANKNAGAR MASTER app.js (v17.5 Complete Error-Free Single-File Master) ===
