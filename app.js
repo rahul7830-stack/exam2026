@@ -6160,8 +6160,8 @@ setInterval(() => autoBgCheck_(false), 90000);
 // === END OF v16.22 TAB-ID-INDEPENDENT OBJECTIONS BUTTONS & OPTIONS FIX ===
 // =========================================================================
 // =========================================================================
-// v16.24 RANKNAGAR FULL LOGO + NAME + MOBILE SCREEN LOCK FIX
-// Paste at the VERY BOTTOM of app.js (replace v16.23 if added) -> Commit
+// v17.0 RANKNAGAR FULL-SCREEN EXAM + OPTION FIX + BRAND/LOGO UNIFIED PATCH
+// Replace old v16.24 block at the VERY BOTTOM of app.js -> Commit
 // =========================================================================
 (function() {
   const BRAND = 'RANKNAGAR';
@@ -6170,89 +6170,95 @@ setInterval(() => autoBgCheck_(false), 90000);
   const RE_ALL = /परीक्षा\s*सेतु\s*\(\s*Pariksha\s*Setu\s*\)|परीक्षा\s*सेतु|Pariksha\s*Setu/gi;
   const RE_OLD_IMG = /(?:^|\/)(?:icon-192|icon-512|favicon)\.(?:png|jpg|jpeg|webp)|pariksha-setu/i;
 
-  function lockMobileLayout_() {
-    if (document.getElementById('rn1624LockCss')) return;
+  function injectV17Css_() {
+    ['rn1624LockCss', 'rn1625Css'].forEach(id => { const el = document.getElementById(id); if (el) el.remove(); });
+    if (document.getElementById('rn17MasterCss')) return;
     const st = document.createElement('style');
-    st.id = 'rn1624LockCss';
+    st.id = 'rn17MasterCss';
     st.textContent = [
       'html,body{max-width:100%!important;overflow-x:clip!important;overscroll-behavior-x:none!important;touch-action:pan-y;}',
       '.wrap,.hdr{max-width:100%!important;overflow-x:clip!important;}',
-      '.card,.q-box,.modal-box{max-width:100%!important;word-wrap:break-word;overflow-wrap:anywhere;}',
+      '.card,.q-box,.modal-box{max-width:100%!important;word-wrap:break-word;overflow-wrap:break-word;}',
       'img,svg{max-width:100%;height:auto;}',
       '.brand-logo{width:38px!important;height:38px!important;}',
-      '.tbl-wrap{max-width:100%;overflow-x:auto!important;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;}'
+      '.tbl-wrap,.ps169-di-tbl-wrap{max-width:100%!important;overflow-x:auto!important;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;}',
+      /* Fix broken (A\n) option labels permanently */
+      '.opt{display:flex!important;align-items:flex-start!important;gap:9px!important;line-height:1.45!important;}',
+      '.opt > b:first-child,.opt > strong:first-child,.opt > span:first-child{white-space:nowrap!important;flex-shrink:0!important;overflow-wrap:normal!important;word-break:normal!important;}',
+      '.opt > *:last-child{min-width:0;flex:1;overflow-wrap:break-word;}',
+      /* True 100% Full-Screen Exam Mode (Zero Clutter) */
+      'body.rn17-exam{background:#ffffff!important;padding:0!important;margin:0!important;}',
+      'body.rn17-exam > header.hdr,body.rn17-exam #ps16AppBar,body.rn17-exam #ps16AppHome,body.rn17-exam #ps16PillNav,body.rn17-exam #ps16Drawer,body.rn17-exam #ps16DrawerBg,body.rn17-exam #studentTabsBar,body.rn17-exam #studentPortalView > .card:first-child{display:none!important;}',
+      'body.rn17-exam .wrap{max-width:860px!important;margin:0 auto!important;padding:0!important;}',
+      'body.rn17-exam #dailyHallCard:not(.hidden),body.rn17-exam #cbtHallCard:not(.hidden){min-height:100dvh!important;margin:0!important;border:none!important;border-radius:0!important;box-shadow:none!important;padding:8px 10px calc(72px + env(safe-area-inset-bottom,0px))!important;background:#ffffff!important;}',
+      'body.rn17-exam .q-box{background:#ffffff!important;border:none!important;padding:4px 2px!important;margin:4px 0!important;}',
+      'body.rn17-exam .rn17-lang-slim{padding:5px 8px!important;margin:0 0 8px!important;border-radius:8px!important;display:flex!important;align-items:center!important;gap:6px!important;flex-wrap:wrap!important;background:#f8fafc!important;border:1px solid #e2e8f0!important;}',
+      'body.rn17-exam .rn17-lang-slim > span:first-child{display:none!important;}',
+      'body.rn17-exam .rn17-lang-slim button{padding:4px 9px!important;font-size:12px!important;}',
+      'body.rn17-exam .rn17-nav-pin{position:fixed!important;left:0;right:0;bottom:0;z-index:50;background:#ffffff!important;border-top:1px solid #cbd5e1!important;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))!important;margin:0!important;box-shadow:0 -3px 12px rgba(15,23,42,.08);display:flex!important;justify-content:space-between!important;align-items:center!important;gap:6px!important;}'
     ].join('');
     (document.head || document.documentElement).appendChild(st);
   }
 
-  function fixTitle_() {
-    if (document.title && RE_TEST.test(document.title)) {
-      document.title = document.title.replace(RE_ALL, BRAND);
-    }
+  function syncExamUi_() {
+    const dl = document.getElementById('dailyHallCard'), cbt = document.getElementById('cbtHallCard');
+    const dlOn = !!(dl && !dl.classList.contains('hidden')), cbtOn = !!(cbt && !cbt.classList.contains('hidden'));
+    const inExam = dlOn || cbtOn;
+    document.body.classList.toggle('rn17-exam', inExam);
+    if (!inExam) return;
+    const hall = dlOn ? dl : cbt;
+    hall.querySelectorAll('div').forEach(d => {
+      const txt = d.textContent || '';
+      if (!d.classList.contains('rn17-lang-slim') && d.children.length <= 4 && /भाषा\s*\(Language\)/i.test(txt) && d.querySelectorAll('button').length >= 2 && !d.querySelector('.opt')) {
+        d.classList.add('rn17-lang-slim');
+      }
+      if (!d.classList.contains('rn17-nav-pin') && d.children.length <= 4 && d.querySelectorAll('button').length >= 2 && /पिछला/.test(txt) && /अगला/.test(txt) && !d.querySelector('.q-box')) {
+        d.classList.add('rn17-nav-pin');
+      }
+    });
   }
 
-  function fixImages_(root) {
-    if (!root || root.nodeType !== 1) return;
+  function fixBrand_(root) {
+    if (document.title && RE_TEST.test(document.title)) document.title = document.title.replace(RE_ALL, BRAND);
+    if (!root) return;
+    if (root.nodeType === 3) {
+      if (root.nodeValue && RE_TEST.test(root.nodeValue)) root.nodeValue = root.nodeValue.replace(RE_ALL, BRAND);
+      return;
+    }
+    if (root.nodeType !== 1 || /^(SCRIPT|STYLE|TEXTAREA|INPUT)$/.test(root.tagName)) return;
     const imgs = root.tagName === 'IMG' ? [root] : root.querySelectorAll('img');
     for (let i = 0; i < imgs.length; i++) {
-      const im = imgs[i];
-      const rawSrc = im.getAttribute('src') || '';
-      const alt = im.getAttribute('alt') || '';
-      if (rawSrc.indexOf('ranknagar-') !== -1) continue;
-      if (RE_OLD_IMG.test(rawSrc) || RE_TEST.test(alt) || im.classList.contains('brand-logo')) {
+      const im = imgs[i], s = im.getAttribute('src') || '', a = im.getAttribute('alt') || '';
+      if (s.indexOf('ranknagar-') === -1 && (RE_OLD_IMG.test(s) || RE_TEST.test(a) || im.classList.contains('brand-logo') || im.classList.contains('ps16-logo-img'))) {
         im.setAttribute('src', NEW_LOGO);
         im.setAttribute('alt', BRAND);
       }
     }
-  }
-
-  function replaceNodes_(root) {
-    if (!root) return;
-    if (root.nodeType === 3) {
-      if (root.nodeValue && RE_TEST.test(root.nodeValue)) {
-        root.nodeValue = root.nodeValue.replace(RE_ALL, BRAND);
-      }
-      return;
-    }
-    if (root.nodeType !== 1) return;
-    const tag = root.tagName;
-    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA' || tag === 'INPUT') return;
-    fixImages_(root);
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
-    let node;
-    while ((node = walker.nextNode())) {
-      if (node.nodeValue && RE_TEST.test(node.nodeValue)) {
-        node.nodeValue = node.nodeValue.replace(RE_ALL, BRAND);
-      }
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    let n;
+    while ((n = w.nextNode())) {
+      if (n.nodeValue && RE_TEST.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(RE_ALL, BRAND);
     }
   }
 
-  function runAll_() {
-    lockMobileLayout_();
-    fixTitle_();
-    replaceNodes_(document.body);
-  }
-
-  lockMobileLayout_();
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', runAll_);
-  else runAll_();
+  function boot_() { injectV17Css_(); fixBrand_(document.body); syncExamUi_(); }
+  injectV17Css_();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot_);
+  else boot_();
 
   if (typeof MutationObserver !== 'undefined') {
-    const obs = new MutationObserver(function(muts) {
-      fixTitle_();
+    let raf = false;
+    const obs = new MutationObserver(muts => {
       for (let i = 0; i < muts.length; i++) {
         const m = muts[i];
-        if (m.type === 'characterData') replaceNodes_(m.target);
-        else if (m.addedNodes) {
-          for (let j = 0; j < m.addedNodes.length; j++) replaceNodes_(m.addedNodes[j]);
-        }
+        if (m.type === 'characterData') fixBrand_(m.target);
+        else if (m.addedNodes) for (let j = 0; j < m.addedNodes.length; j++) fixBrand_(m.addedNodes[j]);
       }
+      if (!raf) { raf = true; requestAnimationFrame(() => { raf = false; syncExamUi_(); }); }
     });
-    const start = function() {
-      if (document.body) obs.observe(document.body, { childList: true, subtree: true, characterData: true });
-    };
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
-    else start();
+    const go = () => { if (document.body) obs.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] }); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
+    else go();
   }
 })();
-// === END OF v16.24 RANKNAGAR FULL LOGO + NAME + MOBILE SCREEN LOCK FIX ===
+// === END OF v17.0 RANKNAGAR MASTER FRONTEND PATCH ===
