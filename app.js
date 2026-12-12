@@ -1,5 +1,5 @@
 /**
- * RANKNAGAR — MASTER SINGLE-FILE app.js (v17.25 Admin CA Count + CA PDF Auto-Checker + Silent Wake Lock Master — Silent Screen Always-On in Exam & CA PDF Reading + Admin CA Question Count Control + Auto-Checker + PDF-to-Mock + All-4-Options Solutions)
+ * RANKNAGAR — MASTER SINGLE-FILE app.js (v17.27 QR-Only Paid Checkout + Hidden UPI/Account + Email Folder Grouping — Zero Bank-Limit Error QR Payment + Optional Card Gateway Link + Unified Admin Email Folder)
  * 100% Deduplicated | 100% Complete Single File — Replace entire app.js (Matches Code.gs v17.25 Master)
  * Includes: RWA-Style App UI (Blue Bar + Drawer + Banner + 3x3 Cards + Floating Pill Nav),
  * RANKNAGAR Logo, 100% Hidden Admin Login (5-Tap / Alt+Shift+A / #ps-admin),
@@ -6896,7 +6896,39 @@ setInterval(() => autoBgCheck_(false), 90000);
     } catch (e) { showLoader(false); alert('कृपया थोड़ी देर बाद प्रयास करें।'); }
   };
 
-  // --- STUDENT PAID VERSION MODAL (UPI DEEP-LINK + UTR SUBMIT) ---
+  // --- STUDENT PAID VERSION MODAL (v17.27 QR-ONLY — NO UPI ID / NO ACCOUNT NUMBER / ZERO BANK-LIMIT ERROR) ---
+  window.v1727SelectPaidPlan = function(planId) {
+    const cfg = (PUB && PUB.paidConfigPublic) || { plans: [], upiId: '', upiName: 'RANKNAGAR' };
+    const plans = Array.isArray(cfg.plans) && cfg.plans.length ? cfg.plans : [{ id: 'P30', title: '1 Month All-Exam Pass', days: 30, price: 99 }];
+    const pl = plans.find(x => x.id === planId) || plans[0];
+    if ($('rn1719_sub_plan')) $('rn1719_sub_plan').value = pl.id;
+    document.querySelectorAll('.rn1727-pcard').forEach(el => {
+      const act = el.dataset.pid === pl.id;
+      el.style.borderColor = act ? '#16a34a' : '#cbd5e1';
+      el.style.background = act ? '#f0fdf4' : '#ffffff';
+    });
+    const qrBox = $('rn1727_qr_box');
+    if (!qrBox) return;
+    if (!cfg.upiId) {
+      qrBox.innerHTML = cfg.paymentLink
+        ? `<a href="${esc(cfg.paymentLink)}" target="_blank" rel="noopener" class="btn btn-blue w100" style="text-decoration:none;">💳 Card / UPI / Netbanking से ₹${esc(String(pl.price))} भरें</a>`
+        : '<div class="alert a-warn">एडमिन द्वारा भुगतान QR अभी सेट नहीं किया गया है।</div>';
+      return;
+    }
+    const qrPayload = `upi://pay?pa=${encodeURIComponent(cfg.upiId)}&pn=${encodeURIComponent(cfg.upiName || 'RANKNAGAR')}&am=${encodeURIComponent(String(Number(pl.price || 0).toFixed(2)))}&cu=INR&tn=${encodeURIComponent('RANKNAGAR ' + (PROF.RegNo || '') + ' ' + pl.id)}`;
+    const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=230x230&margin=10&data=${encodeURIComponent(qrPayload)}`;
+    qrBox.innerHTML =
+      `<div style="text-align:center;background:#ffffff;border:2px solid #16a34a;border-radius:14px;padding:12px 10px;">` +
+        `<div style="font-size:13px;font-weight:800;color:#14532d;margin-bottom:6px;">📲 QR स्कैन करके ₹${esc(String(pl.price))} भुगतान करें (${esc(pl.title)})</div>` +
+        `<img src="${esc(qrImgUrl)}" alt="Payment QR Code" style="width:210px;height:210px;border-radius:10px;border:1px solid #e2e8f0;background:#fff;display:block;margin:0 auto;">` +
+        `<div style="font-size:11.5px;color:#475569;margin-top:7px;line-height:1.45;">PhonePe / Google Pay / Paytm से इस QR को स्कैन करें (या QR सेव/स्क्रीनशॉट लेकर <b>Scan from Gallery</b> करें)।</div>` +
+        `<div class="flex" style="justify-content:center;gap:8px;margin-top:8px;flex-wrap:wrap;">` +
+          `<a href="${esc(qrImgUrl)}" target="_blank" rel="noopener" download="RANKNAGAR_QR_${esc(pl.id)}.png" class="btn btn-out btn-sm" style="text-decoration:none;">📥 QR सेव करें</a>` +
+          (cfg.paymentLink ? `<a href="${esc(cfg.paymentLink)}" target="_blank" rel="noopener" class="btn btn-blue btn-sm" style="text-decoration:none;">💳 Card / Netbanking</a>` : '') +
+        `</div>` +
+      `</div>`;
+  };
+
   window.v1719OpenPaidModal = function(customErr) {
     if (!isStuIn()) return openUnifiedLogin('student');
     const cfg = (PUB && PUB.paidConfigPublic) || { plans: [], upiId: '', upiName: 'RANKNAGAR' };
@@ -6906,36 +6938,30 @@ setInterval(() => autoBgCheck_(false), 90000);
       ? `<div class="alert a-ok">👑 आपका <b>${esc(st.planTitle)}</b> सक्रिय है — वैधता: <b>${esc(st.validUntil)}</b></div>`
       : (st.pendingSubId ? `<div class="alert a-info">⏳ आपका पिछला भुगतान अनुरोध (<b>${esc(st.pendingSubId)}</b>) एडमिन की पुष्टि के लिए लंबित है।</div>` : '');
 
-    const planCards = plans.map((pl, idx) => {
-      const upiUrl = cfg.upiId
-        ? `upi://pay?pa=${encodeURIComponent(cfg.upiId)}&pn=${encodeURIComponent(cfg.upiName || 'RANKNAGAR')}&am=${encodeURIComponent(String(Number(pl.price || 0).toFixed(2)))}&cu=INR&tn=${encodeURIComponent('RANKNAGAR ' + (PROF.RegNo || '') + ' ' + pl.id)}`
-        : '';
-      return `<div style="border:1.5px solid ${idx===1?'#f59e0b':'#cbd5e1'};border-radius:12px;padding:11px;background:${idx===1?'#fffbeb':'#fff'};margin-bottom:8px;">` +
+    const planCards = plans.map((pl, idx) =>
+      `<div class="rn1727-pcard" data-pid="${esc(pl.id)}" onclick="v1727SelectPaidPlan('${escJs(pl.id)}')" style="cursor:pointer;border:1.5px solid ${idx===0?'#16a34a':'#cbd5e1'};border-radius:11px;padding:9px 11px;background:${idx===0?'#f0fdf4':'#fff'};margin-bottom:7px;">` +
         `<div class="between"><b>${esc(pl.title)}</b><span class="badge b-on" style="font-size:13px;">₹${esc(String(pl.price))} / ${esc(String(pl.days))} दिन</span></div>` +
-        `<div class="flex mt" style="gap:6px;flex-wrap:wrap;">` +
-          (upiUrl ? `<a href="${esc(upiUrl)}" class="btn btn-green btn-sm" style="text-decoration:none;">📱 UPI App से ₹${esc(String(pl.price))} भरें</a>` : '') +
-          (cfg.paymentLink ? `<a href="${esc(cfg.paymentLink)}" target="_blank" rel="noopener" class="btn btn-blue btn-sm" style="text-decoration:none;">💳 Payment Link खोलें</a>` : '') +
-          `<button type="button" class="btn btn-out btn-sm" onclick="$('rn1719_sub_plan').value='${escJs(pl.id)}'">इस प्लान को चुनें</button>` +
-        `</div>` +
-      `</div>`;
-    }).join('');
+      `</div>`
+    ).join('');
 
     openModal(
       `<div class="between mb"><h3 style="color:var(--navy);">👑 RANKNAGAR Paid Pass</h3><button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button></div>` +
       (customErr ? `<div class="alert a-warn" style="margin-top:0;">${esc(customErr)}</div>` : '') +
       statusBanner +
-      `<div style="font-size:12.5px;color:#334155;margin-bottom:10px;">${esc(cfg.benefits || '')}</div>` +
-      (cfg.upiId ? `<div class="alert a-info" style="font-size:12.5px;"><b>आधिकारिक UPI ID:</b> <code>${esc(cfg.upiId)}</code> (${esc(cfg.upiName || 'RANKNAGAR')})</div>` : '') +
+      (cfg.benefits ? `<div style="font-size:12.5px;color:#334155;margin-bottom:8px;">${esc(cfg.benefits)}</div>` : '') +
+      `<div style="font-size:12px;font-weight:700;color:#1e3a8a;margin-bottom:5px;">1️⃣ पहले अपना प्लान चुनें:</div>` +
       planCards +
+      `<div id="rn1727_qr_box" style="margin:10px 0;"></div>` +
       `<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px;margin-top:8px;">` +
-        `<b style="font-size:13px;">✅ भुगतान करने के बाद UTR / Transaction ID जमा करें:</b>` +
+        `<b style="font-size:13px;">2️⃣ भुगतान के बाद UTR / Transaction ID जमा करें:</b>` +
         `<div class="grid g2 mt">` +
-          `<div><label>चुना हुआ प्लान</label><select id="rn1719_sub_plan">${plans.map(p => `<option value="${esc(p.id)}">${esc(p.title)} (₹${esc(String(p.price))})</option>`).join('')}</select></div>` +
-          `<div><label>12-अंकों का UPI UTR / Ref No. *</label><input id="rn1719_sub_utr" placeholder="जैसे: 434712345678"></div>` +
+          `<div><label>चुना हुआ प्लान</label><select id="rn1719_sub_plan" onchange="v1727SelectPaidPlan(this.value)">${plans.map(p => `<option value="${esc(p.id)}">${esc(p.title)} (₹${esc(String(p.price))})</option>`).join('')}</select></div>` +
+          `<div><label>12-अंकों का UTR / Ref No. *</label><input id="rn1719_sub_utr" placeholder="जैसे: 434712345678"></div>` +
         `</div>` +
         `<button type="button" class="btn btn-green w100 mt" onclick="v1719SubmitPaidUtr()">🚀 भुगतान पुष्टि हेतु जमा करें</button>` +
       `</div>`
     );
+    window.v1727SelectPaidPlan(plans[0].id);
   };
 
   window.v1719SubmitPaidUtr = async function() {
@@ -7281,12 +7307,32 @@ setInterval(() => autoBgCheck_(false), 90000);
       `</div></details>`;
 
     // Enforce exact clean card order inside #atab-email:
-    // 1. Admin Settings (TOP) -> 2. Security/Query -> 3. Paid Control -> 4. Email Logs -> 5. Notifications (VERY BOTTOM)
+    // 1. Admin Settings (TOP) -> 2. Security/Query -> 3. Paid Control -> 4. ALL Email/Mail Cards inside ONE Folder -> 5. Notifications (VERY BOTTOM)
     const settingsCard = $('set_reg') ? $('set_reg').closest('.card') : null;
     if (settingsCard && settingsCard.parentNode === tab) {
       tab.insertBefore(settingsCard, tab.firstChild);
       settingsCard.insertAdjacentElement('afterend', secCard);
       secCard.insertAdjacentElement('afterend', paidCard);
+
+      let mailFolder = $('rn1727MailFolder');
+      if (!mailFolder) {
+        mailFolder = document.createElement('details');
+        mailFolder.id = 'rn1727MailFolder';
+        mailFolder.className = 'ps-folder';
+        mailFolder.style.marginTop = '12px';
+        mailFolder.innerHTML =
+          '<summary><span>📧 ईमेल व मेल लॉग्स फ़ोल्डर (Test Email • Mail Schedule • Email Logs)</span><span class="badge b-info">फ़ोल्डर खोलें</span></summary>' +
+          '<div id="rn1727MailFolderBody" class="ps-folder-body"></div>';
+      }
+      paidCard.insertAdjacentElement('afterend', mailFolder);
+      const mfBody = $('rn1727MailFolderBody');
+      const notifCard = $('v164AdmNotifCard');
+      if (mfBody) {
+        Array.from(tab.children).forEach(ch => {
+          if (!ch || ch === settingsCard || ch === secCard || ch === paidCard || ch === mailFolder || ch === notifCard) return;
+          if (ch.classList && ch.classList.contains('card')) mfBody.appendChild(ch);
+        });
+      }
     }
   }
 
