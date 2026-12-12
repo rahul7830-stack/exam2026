@@ -1,6 +1,6 @@
 /**
- * RANKNAGAR — MASTER SINGLE-FILE app.js (v17.18 Future-Proof Universal AI Master — Custom Gemini Model + Paid Tier + ChatGPT/OpenAI/Groq/DeepSeek/OpenRouter UI)
- * 100% Deduplicated | 100% Complete Single File — Replace entire app.js (Matches Code.gs v17.18 Master)
+ * RANKNAGAR — MASTER SINGLE-FILE app.js (v17.25 Admin CA Count + CA PDF Auto-Checker + Silent Wake Lock Master — Silent Screen Always-On in Exam & CA PDF Reading + Admin CA Question Count Control + Auto-Checker + PDF-to-Mock + All-4-Options Solutions)
+ * 100% Deduplicated | 100% Complete Single File — Replace entire app.js (Matches Code.gs v17.25 Master)
  * Includes: RWA-Style App UI (Blue Bar + Drawer + Banner + 3x3 Cards + Floating Pill Nav),
  * RANKNAGAR Logo, 100% Hidden Admin Login (5-Tap / Alt+Shift+A / #ps-admin),
  * Single Login Button, Custom Password + Gmail OTP Reset, Drill-Down Subject Folders,
@@ -461,6 +461,7 @@ function ps16SwitchNav(tab) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   } else if (tab === 'tests') {
     if (!isStuIn()) { openUnifiedLogin('student'); return; }
+    stuDailySub = ''; stuFullOpen = false;
     syncAppUi_();
     showStudentTab('daily');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -523,7 +524,7 @@ function getHomeSlides_() {
     { bg: 'linear-gradient(135deg,#7c2d12,#c2410c,#ea580c)', tag: 'हर रविवार • फुल पैटर्न', title: 'रविवार साप्ताहिक फुल CBT मॉक टेस्ट', sub: 'असली परीक्षा जैसा टाइमर, सेक्शन टैब, पाई-चार्ट रिजल्ट व विस्तृत हल।', cta: 'फुल टेस्ट देखें →', act: 'full' }
   ];
   if (showCA) {
-    slides.splice(1, 0, { bg: 'linear-gradient(135deg,#064e3b,#047857,#059669)', tag: 'समसामयिकी • सिलेबस अनुसार', title: 'समसामयिकी / करंट अफेयर्स (Current Affairs)', sub: 'मिनी मॉक में 1–4 प्रश्न, फुल मॉक में 5–10 प्रश्न व दैनिक करंट अफेयर्स PDF।', cta: 'करंट अफेयर्स खोलें →', act: 'ca' });
+    slides.splice(1, 0, { bg: 'linear-gradient(135deg,#064e3b,#047857,#059669)', tag: 'समसामयिकी • सिलेबस अनुसार', title: 'समसामयिकी / करंट अफेयर्स (Current Affairs)', sub: 'एडमिन द्वारा तय प्रश्नों के साथ करंट अफेयर्स मॉक टेस्ट व दैनिक करंट अफेयर्स PDF।', cta: 'करंट अफेयर्स खोलें →', act: 'ca' });
   }
   return slides;
 }
@@ -550,7 +551,7 @@ function renderAppHomeGrid_() {
     { ic: '📅', bg: '#ecfdf5', lbl: 'Free Weekly Test', sub: 'रविवार फुल CBT', act: 'full' }
   ];
   if (showCA) {
-    tiles.push({ ic: '📰', bg: '#fef3c7', lbl: 'Current Affairs', sub: 'मिनी 1–4Q • फुल 5–10Q', act: 'ca' });
+    tiles.push({ ic: '📰', bg: '#fef3c7', lbl: 'Current Affairs', sub: 'दैनिक CA टेस्ट व PDF', act: 'ca' });
   }
   tiles.push(
     { ic: '📂', bg: '#f3e8ff', lbl: 'Subject Folders', sub: 'विषयवार फ़ोल्डर', act: 'folders' },
@@ -926,12 +927,12 @@ function preDaily(b, p, dt) {
   const k = `${dt}|${b}|${p}`;
   if (!b || !p || !dt || DAILY_MEM[k] || INFLIGHT['D_'+k] || !getDatesFor(b, p).some(x => x.dateKey === dt)) return;
   INFLIGHT['D_'+k] = 1;
-  rpc('getDailyBundleForPost', b, p, dt).then(r => { if (r && r.ok && r.bundle) DAILY_MEM[k] = r.bundle; }).catch(() => {}).finally(() => delete INFLIGHT['D_'+k]);
+  rpc('getDailyBundleForPost', b, p, dt, PROF ? PROF.RegNo : '').then(r => { if (r && r.ok && r.bundle) DAILY_MEM[k] = r.bundle; }).catch(() => {}).finally(() => delete INFLIGHT['D_'+k]);
 }
 function preFull(mid) {
   if (!mid || FULL_MEM[mid] || INFLIGHT['F_'+mid]) return;
   INFLIGHT['F_'+mid] = 1;
-  rpc('getSafeFullMockQuestions', mid).then(r => { if (r && r.ok && r.questions) FULL_MEM[mid] = { questions: r.questions, subjects: r.subjects || [] }; }).catch(() => {}).finally(() => delete INFLIGHT['F_'+mid]);
+  rpc('getSafeFullMockQuestions', mid, PROF ? PROF.RegNo : '').then(r => { if (r && r.ok && r.questions) FULL_MEM[mid] = { questions: r.questions, subjects: r.subjects || [] }; }).catch(() => {}).finally(() => delete INFLIGHT['F_'+mid]);
 }
 
 // Silent background auto-refresh when idle
@@ -1107,7 +1108,7 @@ async function startDaily(subKey, dtOpt) {
   if (DAILY_MEM[k] && DAILY_MEM[k][subKey]) { openDailyHall(DAILY_MEM[k][subKey], subKey); return; }
   showLoader(true);
   try {
-    const r = await rpc('getDailyMiniTest', subKey, dt, b, p); showLoader(false);
+    const r = await rpc('getDailyMiniTest', subKey, dt, b, p, PROF ? PROF.RegNo : ''); showLoader(false);
     if (!r || !r.ok) return alert(safeErr(r && r.error));
     if (!DAILY_MEM[k]) DAILY_MEM[k] = {}; DAILY_MEM[k][subKey] = r;
     openDailyHall(r, subKey);
@@ -1262,21 +1263,58 @@ function v12ToggleAllSols(cid, showAll) {
   });
 }
 
+function solHtml_(item) {
+  if (!item) return 'हल उपलब्ध नहीं है।';
+  const m = getExamLang_(), isEn = m === 'en';
+  const hi = String(item.sol || '').trim(), en = String(item.sol_en || '').trim();
+  let txtHtml = '';
+  if (isEn && en) txtHtml = `<div>${esc(en)}</div>`;
+  else if (m === 'both' && hi && en && en !== hi) txtHtml = `<div>${esc(hi)}</div><div style="color:#334155;margin-top:4px;font-size:12px;">${esc(en)}</div>`;
+  else txtHtml = `<div>${esc(hi || en || (isEn ? 'Solution not available.' : 'हल उपलब्ध नहीं है।'))}</div>`;
+
+  const figUri = item.sol_svg ? svgDataUri_(item.sol_svg) : '';
+  const figHtml = figUri
+    ? `<div class="rn1720-sol-fig"><div class="rn1720-sol-fig-lbl">📐 ${isEn ? 'Visual Solution Diagram' : (m === 'hi' ? 'चित्र सहित हल (Solution Figure)' : 'चित्र सहित हल (Visual Solution Diagram)')}</div><img src="${figUri}" alt="Solution Diagram" class="ps13-fig-img" loading="lazy"></div>`
+    : '';
+
+  let optExpHtml = '';
+  if (Array.isArray(item.opt_exp) && item.opt_exp.length === 4 && item.opt_exp.some(x => String(x || '').trim())) {
+    const ansIdx = Number(item.ans);
+    const rows = item.opt_exp.map((exTxt, oi) => {
+      const L = String.fromCharCode(65 + oi);
+      const isC = oi === ansIdx;
+      return `<div style="padding:5px 8px;border-radius:6px;margin-top:4px;font-size:12px;background:${isC ? '#dcfce7' : '#ffffff'};border:1px solid ${isC ? '#86efac' : '#e2e8f0'};color:${isC ? '#14532d' : '#334155'};"><b>${isC ? '✅' : '🔹'} (${L})</b> ${esc(String(exTxt || '').replace(/^\([A-D]\)\s*/i, ''))}</div>`;
+    }).join('');
+    optExpHtml = `<div style="margin-top:9px;padding:8px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;"><div style="font-size:12px;font-weight:800;color:#1e3a8a;margin-bottom:4px;">🔍 ${isEn ? 'All 4 Options Analysis' : 'चारों विकल्पों का विस्तृत विश्लेषण (All 4 Options)'}</div>${rows}</div>`;
+  }
+
+  const extra = String(item.extra_facts || '').trim();
+  const extraHtml = extra
+    ? `<div style="margin-top:9px;padding:8px 10px;background:#eff6ff;border-left:4px solid #2563eb;border-radius:6px;font-size:12px;color:#1e293b;line-height:1.55;"><b style="color:#1e3a8a;">📚 ${isEn ? 'Deep Exam Facts & Background:' : 'परीक्षा-उपयोगी अतिरिक्त जानकारी / इतिहास / ट्रिक:'}</b><div style="margin-top:3px;">${esc(extra)}</div></div>`
+    : '';
+
+  return txtHtml + figHtml + optExpHtml + extraHtml;
+}
+
 function v12QCard_(item, idx, chosen, objLabel, canObj, mockId, secKey, secLabel, isDaily) {
+  const m = getExamLang_(), isEn = m === 'en';
   const hasCh = chosen !== undefined && chosen !== null && chosen !== '', chNum = hasCh ? Number(chosen) : -1, ansNum = Number(item.ans);
   const isBonus = item.bonus === true, isRight = isBonus || (hasCh && chNum === ansNum), isWrong = !isBonus && hasCh && chNum !== ansNum;
   const cardCls = isRight ? 'q-ok' : (isWrong ? 'q-bad' : 'q-skp');
-  const stBadge = isBonus ? '<span class="badge b-info">🎁 बोनस</span>' : (!hasCh ? '<span class="badge b-off">⏭️ छोड़ा</span>' : (isRight ? '<span class="badge b-on">✅ सही</span>' : '<span class="badge b-red">❌ गलत</span>'));
+  const stBadge = isBonus ? `<span class="badge b-info">🎁 ${isEn?'Bonus':'बोनस'}</span>` : (!hasCh ? `<span class="badge b-off">⏭️ ${isEn?'Skipped':'छोड़ा'}</span>` : (isRight ? `<span class="badge b-on">✅ ${isEn?'Correct':'सही'}</span>` : `<span class="badge b-red">❌ ${isEn?'Wrong':'गलत'}</span>`));
   const optsHtml = (item.o || []).map((_, oIdx) => {
     const L = String.fromCharCode(65 + oIdx), isC = oIdx === ansNum, isU = hasCh && oIdx === chNum;
     const cls = isC ? 'opt-correct' : (isU ? 'opt-wrong' : '');
-    const tag = (isC && isU) ? '<span class="badge b-on">✅ आपका उत्तर</span>' : (isC ? '<span class="badge b-on">✔ सही उत्तर</span>' : (isU ? '<span class="badge b-red">❌ आपका उत्तर</span>' : ''));
+    const tag = (isC && isU) ? `<span class="badge b-on">✅ ${isEn?'Your Answer':'आपका उत्तर'}</span>` : (isC ? `<span class="badge b-on">✔ ${isEn?'Correct Answer':'सही उत्तर'}</span>` : (isU ? `<span class="badge b-red">❌ ${isEn?'Your Answer':'आपका उत्तर'}</span>` : ''));
     return `<div class="ps12-opt ${cls}"><div class="ps12-opt-l"><b>(${L})</b> ${optHtml_(item, oIdx, true)}</div><div style="flex-shrink:0;">${tag}</div></div>`;
   }).join('');
   const solId = 'v12sol_' + (++solCounter);
-  const objHtml = objLabel ? `<span class="badge b-info">${esc(objLabel)}</span>` : (canObj ? `<button type="button" class="btn btn-out btn-sm no-print" onclick="openObjModal('${escJs(mockId)}','${escJs(secKey)}',${idx},${ansNum},${!!isDaily})">⚠️ आपत्ति दर्ज करें</button>` : '');
+  const hasFigTag = item && item.sol_svg ? ' 📐' : '';
+  const objHtml = objLabel ? `<span class="badge b-info">${esc(objLabel)}</span>` : (canObj ? `<button type="button" class="btn btn-out btn-sm no-print" onclick="openObjModal('${escJs(mockId)}','${escJs(secKey)}',${idx},${ansNum},${!!isDaily})">⚠️ ${isEn?'Raise Objection':'आपत्ति दर्ज करें'}</button>` : '');
   const secBadge = secLabel ? `<span class="badge b-info" style="margin-right:4px;">${esc(secLabel)}</span>` : '';
-  return `<div class="ps12-qcard ${cardCls}"><div class="between" style="align-items:flex-start;gap:8px;"><div style="font-size:14px;font-weight:700;color:#0f172a;">${secBadge}<b>Q${idx+1}.</b> ${qHtml_(item, true)}</div>${stBadge}</div><div class="ps12-opts">${optsHtml}</div><div class="flex no-print" style="margin-top:6px;"><button type="button" class="btn btn-blue btn-sm v12-sol-btn" aria-expanded="false" aria-controls="${solId}" onclick="v12ToggleSol(this,'${solId}')">💡 हल देखें (View Solution)</button>${objHtml}</div><div id="${solId}" class="ps12-sol-box" hidden><b>📘 विस्तृत हल:</b> ${esc(item.sol || 'हल उपलब्ध नहीं है।')}</div></div>`;
+  const solBtnLbl = isEn ? `💡 View Solution${hasFigTag}` : `💡 हल देखें (View Solution)${hasFigTag}`;
+  const solTitle = isEn ? '📘 Detailed Solution:' : '📘 विस्तृत हल:';
+  return `<div class="ps12-qcard ${cardCls}" data-sec="${esc(secKey)}" data-qi="${idx}"><div class="between" style="align-items:flex-start;gap:8px;"><div style="font-size:14px;font-weight:700;color:#0f172a;">${secBadge}<b>Q${idx+1}.</b> ${qHtml_(item, true)}</div>${stBadge}</div><div class="ps12-opts">${optsHtml}</div><div class="flex no-print" style="margin-top:6px;"><button type="button" class="btn btn-blue btn-sm v12-sol-btn" aria-expanded="false" aria-controls="${solId}" onclick="v12ToggleSol(this,'${solId}')">${solBtnLbl}</button>${objHtml}</div><div id="${solId}" class="ps12-sol-box" hidden><b>${solTitle}</b> ${solHtml_(item)}</div></div>`;
 }
 
 function renderSplitLayout_(items, mode, cid, setFn) {
@@ -1353,7 +1391,7 @@ async function viewDailyResult(subKey, dtOpt) {
   const k = `${dt}|${b}|${p}`; let data = (DAILY_MEM[k] && DAILY_MEM[k][subKey]) || null;
   if (!data) {
     showLoader(true);
-    try { const r = await rpc('getDailyMiniTest', subKey, dt, b, p); showLoader(false); if (!r || !r.ok) return alert(safeErr(r && r.error)); data = r; if (!DAILY_MEM[k]) DAILY_MEM[k] = {}; DAILY_MEM[k][subKey] = r; }
+    try { const r = await rpc('getDailyMiniTest', subKey, dt, b, p, PROF ? PROF.RegNo : ''); showLoader(false); if (!r || !r.ok) return alert(safeErr(r && r.error)); data = r; if (!DAILY_MEM[k]) DAILY_MEM[k] = {}; DAILY_MEM[k][subKey] = r; }
     catch (e) { showLoader(false); return; }
   }
   const resp = att.responses || {}; let c = 0, w = 0;
@@ -1643,7 +1681,7 @@ function renderAdminDashboard() {
     dc.innerHTML =
       `<div class="between mb" style="gap:8px;flex-wrap:wrap;">` +
         `<h3 style="color:#9a3412;">🎚️ भर्ती-वार प्रश्न कठिनाई स्तर कंट्रोल (Per-Bharti / Post Level Control)</h3>` +
-        `<span class="badge b-warn" style="font-size:11.5px;">ट्रेड्समैन = मध्यम | ग्रेजुएट/अधिकारी = कठिन (1-क्लिक बदलाव)</span>` +
+        `<span class="badge b-warn" style="font-size:11.5px;">सिलेबस व सैंपल पेपर आधारित (सभी भर्तियाँ — 1-क्लिक बदलाव)</span>` +
       `</div>` +
       `<div style="font-size:12.5px;color:#475569;margin-bottom:9px;">हर भर्ती और पोस्ट का अलग कठिनाई स्तर सेट करें — एक भर्ती का लेवल बढ़ाने या घटाने से दूसरी भर्ती का लेवल नहीं बदलेगा।</div>` +
       tbl(['भर्ती / पोस्ट', 'वर्तमान कठिनाई स्तर (E/M/H%)', 'लेवल घटाएँ / बढ़ाएँ / चुनें'], rowHtmlList, 'कोई भर्ती नहीं मिली।');
@@ -1664,6 +1702,12 @@ function renderAdminDashboard() {
     const w2 = document.createElement('div');
     w2.innerHTML = '<label>📱 ऐप वर्जन (वैकल्पिक)</label><input id="set_app_ver" type="text" placeholder="v1.0">';
     setGrid.appendChild(w2);
+    const w3 = document.createElement('div');
+    w3.innerHTML = '<label>📰 CA मिनी मॉक प्रश्न संख्या (Admin Fixed)</label><input id="set_ca_mini" type="number" min="1" max="100" placeholder="15">';
+    setGrid.appendChild(w3);
+    const w4 = document.createElement('div');
+    w4.innerHTML = '<label>📰 CA फुल मॉक प्रश्न संख्या (Admin Fixed)</label><input id="set_ca_full" type="number" min="1" max="100" placeholder="15">';
+    setGrid.appendChild(w4);
   }
   $('set_reg').value = s.registrationOpen === 'false' ? 'false' : 'true';
   $('set_key').value = s.answerKeyPublished === 'false' ? 'false' : 'true';
@@ -1673,6 +1717,8 @@ function renderAdminDashboard() {
   $('set_url').value = s.portalUrl || ''; $('set_ur').value = s.cutoff_UR || 65; $('set_obc').value = s.cutoff_OBC || 60;
   if ($('set_app_url')) $('set_app_url').value = s.appDownloadUrl || '';
   if ($('set_app_ver')) $('set_app_ver').value = s.appVersion || '';
+  if ($('set_ca_mini')) $('set_ca_mini').value = s.caMiniCount || 15;
+  if ($('set_ca_full')) $('set_ca_full').value = s.caFullCount || 15;
 
   $('admStudentsTable').innerHTML = tbl(['ID','नाम','मोबाइल / Gmail','वर्ग / राज्य','पासवर्ड','हटाएँ'], (d.students || []).map(st => `<tr><td><b>${esc(st.RegNo)}</b></td><td>${esc(st.Name)}</td><td>${esc(st.Mobile)}<br><small>${esc(st.Email)}</small></td><td>${esc(st.Category)}${st.State?' / '+esc(st.State):''}</td><td><code>${esc(st.Password)}</code></td><td><button type="button" class="btn btn-red btn-sm" onclick="admDelStu('${escJs(st.RegNo)}')">🗑️</button></td></tr>`), 'कोई छात्र नहीं है।');
   renderAdminFolders_();
@@ -1851,7 +1897,9 @@ async function admSaveAllSettings() {
   const r = await admCall('सेव हो रहा है...', 'adminSaveSettings', ADM_PASS, {
     registrationOpen: $('set_reg').value, answerKeyPublished: $('set_key').value, objectionWindowOpen: $('set_obj').value, resultPublished: $('set_res').value,
     adminAlertEmail: $('set_adm_email').value.trim(), adminPassword: $('set_adm_pass').value.trim(), portalUrl: $('set_url').value.trim(),
-    cutoff_UR: $('set_ur').value, cutoff_OBC: $('set_obc').value, appDownloadUrl: appUrl, appVersion: appVer
+    cutoff_UR: $('set_ur').value, cutoff_OBC: $('set_obc').value, appDownloadUrl: appUrl, appVersion: appVer,
+    caMiniCount: $('set_ca_mini') ? Math.max(1, Math.min(100, Number($('set_ca_mini').value) || 15)) : 15,
+    caFullCount: $('set_ca_full') ? Math.max(1, Math.min(100, Number($('set_ca_full').value) || 15)) : 15
   });
   if (r && r.ok) { ADM_PASS = $('set_adm_pass').value.trim(); if (PUB) { PUB.appDownloadUrl = appUrl; PUB.appVersion = appVer; savePub(PUB); } alert('✅ सेटिंग्स सेव हो गईं।'); refreshAdminData(); }
 }
@@ -2425,40 +2473,35 @@ setInterval(() => autoBgCheck_(false), 90000);
     topHdr.className = 'ps163-top-hdr';
     topHdr.removeAttribute('style');
 
+    titleEl.classList.add('ps163-hide');
     const leftWrap = document.createElement('div');
     leftWrap.className = 'ps163-top-left';
+    leftWrap.style.cssText = 'display:flex;align-items:center;gap:8px;flex:0 0 auto;min-width:auto;';
+    leftWrap.appendChild(timerEl);
     leftWrap.appendChild(titleEl);
 
     const rightWrap = document.createElement('div');
     rightWrap.className = 'ps163-top-right';
 
-    // Top-right Row 1 (Sabse upar right side): Timer + Submit Test button
     const row1 = document.createElement('div');
     row1.className = 'ps163-top-row';
-    const topSubBtn = document.createElement('button');
-    topSubBtn.type = 'button';
-    topSubBtn.id = 'v163_dl_topSub';
-    topSubBtn.className = 'btn btn-green btn-sm';
-    topSubBtn.textContent = '✅ सबमिट करें';
-    topSubBtn.onclick = () => confirmSubmitDaily();
-    row1.appendChild(timerEl);
-    row1.appendChild(topSubBtn);
-
-    // Top-right Row 2: Question Palette toggle button (hidden panel opens on click)
-    const row2 = document.createElement('div');
-    row2.className = 'ps163-top-row';
     const palBtn = document.createElement('button');
     palBtn.type = 'button';
     palBtn.id = 'v163_dl_palBtn';
     palBtn.className = 'ps163-pal-btn';
     palBtn.setAttribute('aria-expanded', 'false');
     palBtn.setAttribute('aria-controls', 'v163_dl_pop');
-    palBtn.textContent = '📋 प्रश्न पैलेट ▾';
+    palBtn.textContent = '📋 पैलेट ▾';
     palBtn.onclick = ev => { ev.stopPropagation(); window.v163TogglePalette('dl'); };
-    row2.appendChild(palBtn);
-
+    const topSubBtn = document.createElement('button');
+    topSubBtn.type = 'button';
+    topSubBtn.id = 'v163_dl_topSub';
+    topSubBtn.className = 'btn btn-green btn-sm';
+    topSubBtn.textContent = '✅ सबमिट करें';
+    topSubBtn.onclick = () => confirmSubmitDaily();
+    row1.appendChild(palBtn);
+    row1.appendChild(topSubBtn);
     rightWrap.appendChild(row1);
-    rightWrap.appendChild(row2);
 
     // Floating Top-Right Question Palette Popover
     const pop = document.createElement('div');
@@ -2514,42 +2557,39 @@ setInterval(() => autoBgCheck_(false), 90000);
     topHdr.className = 'ps163-top-hdr';
     topHdr.removeAttribute('style');
 
+    titleEl.classList.add('ps163-hide');
+    if (metaEl) metaEl.classList.add('ps163-hide');
+    if (negEl) negEl.classList.add('ps163-hide');
     const leftWrap = document.createElement('div');
     leftWrap.className = 'ps163-top-left';
+    leftWrap.style.cssText = 'display:flex;align-items:center;gap:8px;flex:0 0 auto;min-width:auto;';
+    leftWrap.appendChild(timerEl);
     leftWrap.appendChild(titleEl);
     if (metaEl) leftWrap.appendChild(metaEl);
+    if (negEl) leftWrap.appendChild(negEl);
 
     const rightWrap = document.createElement('div');
     rightWrap.className = 'ps163-top-right';
 
-    // Top-right Row 1 (Sabse upar right side): Timer + Submit Test button
     const row1 = document.createElement('div');
     row1.className = 'ps163-top-row';
-    const topSubBtn = document.createElement('button');
-    topSubBtn.type = 'button';
-    topSubBtn.id = 'v163_cbt_topSub';
-    topSubBtn.className = 'btn btn-green btn-sm';
-    topSubBtn.textContent = '✅ सबमिट करें';
-    topSubBtn.onclick = () => confirmSubmitCBT();
-    row1.appendChild(timerEl);
-    row1.appendChild(topSubBtn);
-
-    // Top-right Row 2: Negative Badge + Question Palette toggle button
-    const row2 = document.createElement('div');
-    row2.className = 'ps163-top-row';
-    if (negEl) row2.appendChild(negEl);
     const palBtn = document.createElement('button');
     palBtn.type = 'button';
     palBtn.id = 'v163_cbt_palBtn';
     palBtn.className = 'ps163-pal-btn';
     palBtn.setAttribute('aria-expanded', 'false');
     palBtn.setAttribute('aria-controls', 'v163_cbt_pop');
-    palBtn.textContent = '📋 प्रश्न पैलेट ▾';
+    palBtn.textContent = '📋 पैलेट ▾';
     palBtn.onclick = ev => { ev.stopPropagation(); window.v163TogglePalette('cbt'); };
-    row2.appendChild(palBtn);
-
+    const topSubBtn = document.createElement('button');
+    topSubBtn.type = 'button';
+    topSubBtn.id = 'v163_cbt_topSub';
+    topSubBtn.className = 'btn btn-green btn-sm';
+    topSubBtn.textContent = '✅ सबमिट करें';
+    topSubBtn.onclick = () => confirmSubmitCBT();
+    row1.appendChild(palBtn);
+    row1.appendChild(topSubBtn);
     rightWrap.appendChild(row1);
-    rightWrap.appendChild(row2);
 
     // Floating Top-Right Question Palette Popover
     const pop = document.createElement('div');
@@ -2903,26 +2943,38 @@ setInterval(() => autoBgCheck_(false), 90000);
 
     const isGhSub = /\.github\.io$/i.test(location.hostname) && location.pathname.split('/').filter(Boolean).length >= 1;
     const prefix = isGhSub ? ('/' + location.pathname.split('/').filter(Boolean)[0] + '/') : '/';
-    const swPath = prefix.replace(/^\//, '') + 'push/onesignal/OneSignalSDKWorker.js';
-    const swScope = prefix + 'push/onesignal/';
+    const subSwPath = prefix.replace(/^\//, '') + 'push/onesignal/OneSignalSDKWorker.js';
+    const subSwScope = prefix + 'push/onesignal/';
+    const rootSwPath = prefix.replace(/^\//, '') + 'OneSignalSDKWorker.js';
 
     OS_INIT_PROMISE = new Promise(resolve => {
       let settled = false;
       const done = inst => { if (!settled) { settled = true; OS_LOADING = false; resolve(inst || null); } };
-      const timer = setTimeout(() => done(OS_INSTANCE), 12000);
+      const timer = setTimeout(() => done(OS_INSTANCE), 14000);
 
       window.OneSignalDeferred = window.OneSignalDeferred || [];
       window.OneSignalDeferred.push(async function(OneSignal) {
         try {
           OS_INSTANCE = OneSignal;
-          await OneSignal.init({
-            appId: id,
-            serviceWorkerPath: swPath,
-            serviceWorkerParam: { scope: swScope },
-            allowLocalhostAsSecureOrigin: true
-          });
+          let useSub = true;
+          try {
+            const chk = await fetch(prefix + 'push/onesignal/OneSignalSDKWorker.js', { method: 'HEAD', cache: 'no-store' });
+            if (!chk.ok) useSub = false;
+          } catch (fe) { useSub = false; }
+
+          const initCfg = useSub
+            ? { appId: id, serviceWorkerPath: subSwPath, serviceWorkerParam: { scope: subSwScope }, allowLocalhostAsSecureOrigin: true }
+            : { appId: id, serviceWorkerPath: rootSwPath, serviceWorkerParam: { scope: prefix }, allowLocalhostAsSecureOrigin: true };
+
+          await OneSignal.init(initCfg);
           OS_READY = true;
           OS_SUBSCRIBED = !!(OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.optedIn);
+          window.__RN_OS_DIAG = {
+            ready: true,
+            worker: useSub ? subSwPath : rootSwPath,
+            optedIn: OS_SUBSCRIBED,
+            subId: (OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.id) || ''
+          };
           try {
             OneSignal.User.PushSubscription.addEventListener('change', ev => {
               OS_SUBSCRIBED = !!(ev && ev.current && ev.current.optedIn);
@@ -3311,7 +3363,7 @@ setInterval(() => autoBgCheck_(false), 90000);
     if (PUB && PUB.oneSignalAppId) initOneSignalIfConfigured_(PUB.oneSignalAppId);
     if (isStuIn()) refreshStudentNotifs_(true);
     else updateBellBadge_();
-    if (ADM_DATA) renderAdminNotifCard_();
+    // v17.20: Admin notification card positioned & folderized cleanly inside renderAdminDashboard
   }, 500);
 })();
 
@@ -3400,7 +3452,7 @@ setInterval(() => autoBgCheck_(false), 90000);
       upgradeAdminNotifUi_();
     };
   }
-  setTimeout(upgradeAdminNotifUi_, 600);
+  // v17.20: Handled synchronously in renderAdminDashboard before renderAdminNotifFolders_
 })();
 
 // =========================================================================
@@ -3816,8 +3868,13 @@ setInterval(() => autoBgCheck_(false), 90000);
       .replace(/\s+(?:xlink:)?href\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
       .replace(/javascript\s*:/gi, '').replace(/data\s*:/gi, '')
       .replace(/&(?!amp;|lt;|gt;|quot;|apos;|#\d+;|#x[0-9a-fA-F]+;)/g, '&amp;');
+    s = s.replace(/&nbsp;/gi, ' ');
     if (!/xmlns\s*=\s*["']http:\/\/www\.w3\.org\/2000\/svg["']/i.test(s)) s = s.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
-    if (!/viewBox\s*=/i.test(s)) s = s.replace(/^<svg\b/i, '<svg viewBox="0 0 280 175"');
+    if (!/viewBox\s*=/i.test(s)) s = s.replace(/^<svg\b/i, '<svg viewBox="0 0 300 185"');
+    const vbM = s.match(/viewBox\s*=\s*["']\s*-?\d+(?:\.\d+)?[\s,]+-?\d+(?:\.\d+)?[\s,]+(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)\s*["']/i);
+    const wDef = vbM ? Math.round(Number(vbM[1])) : 300, hDef = vbM ? Math.round(Number(vbM[2])) : 185;
+    if (!/<svg[^>]*\bwidth\s*=/i.test(s)) s = s.replace(/^<svg\b/i, `<svg width="${wDef}"`);
+    if (!/<svg[^>]*\bheight\s*=/i.test(s)) s = s.replace(/^<svg\b/i, `<svg height="${hDef}"`);
     try {
       const doc = new DOMParser().parseFromString(s, 'image/svg+xml');
       if (!doc || !doc.documentElement || doc.querySelector('parsererror') || String(doc.documentElement.localName || '').toLowerCase() !== 'svg') return '';
@@ -4960,8 +5017,9 @@ setInterval(() => autoBgCheck_(false), 90000);
       '<div class="flex mt mb">' +
         '<button type="button" class="btn btn-green" onclick="v1613AdmGenPdf()">🤖 4 PDF बनाएँ (HI + EN + द्विभाषी + ⚡ वन-लाइनर)</button>' +
         '<button type="button" class="btn btn-purp" onclick="v1613AdmGenPdf(\'DAILY\')">🔄 आज की Daily CA PDF अपडेट करें</button>' +
-        '<input id="v1613_ufile" type="file" accept="application/pdf" style="max-width:240px;">' +
-        '<button type="button" class="btn btn-blue" onclick="v1613AdmUploadPdf()">📤 अपनी PDF अपलोड करें</button>' +
+        '<input id="v1613_ufile" type="file" accept="application/pdf" multiple onchange="v1720OnCaFilesPick(this)" style="max-width:240px;">' +
+        '<span id="v1720_ca_fcnt" class="badge b-info" style="display:none;">0 PDF</span>' +
+        '<button type="button" class="btn btn-blue" onclick="v1613AdmUploadPdf()">📤 PDF अपलोड करें (1 या अनेक)</button>' +
       '</div>' +
       tbl(['शीर्षक / अवधि', 'फ़ोल्डर', 'भाषा', 'कार्रवाई'], rows, 'अभी कोई PDF नहीं है।');
   }
@@ -4980,7 +5038,7 @@ setInterval(() => autoBgCheck_(false), 90000);
 
   setTimeout(() => {
     syncList_(); if (!PDF_LOADED && !Array.isArray(window.__RN_PDF_LIST)) ensureLoaded_(false);
-    if (typeof ADM_DATA !== 'undefined' && ADM_DATA) upgradeAdminPdfCard15_();
+    // v17.20: upgradeAdminPdfCard15_ runs synchronously inside renderAdminDashboard
   }, 550);
 })();
 
@@ -5262,11 +5320,7 @@ setInterval(() => autoBgCheck_(false), 90000);
     });
   }
 
-  const _v1618OrigAdm = window.renderAdminDashboard;
-  if (typeof _v1618OrigAdm === 'function') {
-    window.renderAdminDashboard = function() { _v1618OrigAdm(); setTimeout(attachSplitButtons_, 60); };
-  }
-  setTimeout(attachSplitButtons_, 450);
+  // v17.20: Handled cleanly inside renderAdminSyllabusFolders_ (zero duplicate bars/buttons!)
 })();
 
 // =========================================================================
@@ -5457,8 +5511,97 @@ setInterval(() => autoBgCheck_(false), 90000);
 
   function hasRealTbl19_(q) { return !!(q && q.di_table && Array.isArray(q.di_table.rows) && q.di_table.rows.length >= 2); }
   function hasChart19_(q) { return !!(q && q.chart_data && q.chart_data.type); }
+  function hasVisualData21_(q) { return !!(q && q.visual_data && typeof q.visual_data === 'object' && q.visual_data.type); }
+
+  // v17.21 DETERMINISTIC REASONING/MATH VISUAL ENGINE (3D Isometric Dice, Open Dice Net, Grid Matrix, Venn)
+  function renderVisualData21_(vd) {
+    if (!vd || typeof vd !== 'object' || !vd.type) return '';
+    injectV1619Css_();
+    const tp = String(vd.type).toLowerCase().trim();
+
+    if (tp === 'dice_views' && Array.isArray(vd.views) && vd.views.length >= 2) {
+      const views = vd.views.slice(0, 4), n = views.length;
+      const cellW = 115, padX = 12, W = n * cellW + padX * 2, H = 136;
+      let body = '';
+      views.forEach((vw, idx) => {
+        const cx = padX + idx * cellW + cellW / 2, cy = 62, r = 36;
+        const dx = 31, dy = 18;
+        // Isometric Cube vertices: center(cx,cy), top(cx,cy-2*dy), topLeft(cx-dx,cy-dy), topRight(cx+dx,cy-dy), botLeft(cx-dx,cy+dy), botRight(cx+dx,cy+dy), bot(cx,cy+2*dy)
+        const pTop = `${cx},${cy - 2 * dy} ${cx + dx},${cy - dy} ${cx},${cy} ${cx - dx},${cy - dy}`;
+        const pFront = `${cx - dx},${cy - dy} ${cx},${cy} ${cx},${cy + 2 * dy} ${cx - dx},${cy + dy}`;
+        const pRight = `${cx},${cy} ${cx + dx},${cy - dy} ${cx + dx},${cy + dy} ${cx},${cy + 2 * dy}`;
+        const fSz = s => String(s || '').length >= 3 ? 11 : 15;
+        body +=
+          `<polygon points="${pTop}" fill="#dbeafe" stroke="#1e3a8a" stroke-width="2" stroke-linejoin="round"/>` +
+          `<polygon points="${pFront}" fill="#ffffff" stroke="#1e3a8a" stroke-width="2" stroke-linejoin="round"/>` +
+          `<polygon points="${pRight}" fill="#e2e8f0" stroke="#1e3a8a" stroke-width="2" stroke-linejoin="round"/>` +
+          `<text x="${cx}" y="${cy - dy}" text-anchor="middle" dominant-baseline="central" fill="#0f172a" font-size="${fSz(vw.top)}" font-weight="900" font-family="sans-serif">${escXml_(vw.top)}</text>` +
+          `<text x="${cx - dx / 2}" y="${cy + dy / 2}" text-anchor="middle" dominant-baseline="central" fill="#0f172a" font-size="${fSz(vw.front)}" font-weight="900" font-family="sans-serif">${escXml_(vw.front)}</text>` +
+          `<text x="${cx + dx / 2}" y="${cy + dy / 2}" text-anchor="middle" dominant-baseline="central" fill="#1e3a8a" font-size="${fSz(vw.right)}" font-weight="900" font-family="sans-serif">${escXml_(vw.right)}</text>` +
+          `<text x="${cx}" y="${H - 12}" text-anchor="middle" fill="#334155" font-size="11.5" font-weight="800" font-family="sans-serif">(${escXml_(vw.label || String(idx + 1))})</text>`;
+      });
+      return `<div class="ps1619-chart-card"><svg class="ps1619-chart-svg" style="max-width:${Math.min(460, W + 40)}px;" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">${body}</svg></div>`;
+    }
+
+    if (tp === 'dice_net' && Array.isArray(vd.cells) && vd.cells.length === 6) {
+      let minR = 99, maxR = -1, minC = 99, maxC = -1;
+      vd.cells.forEach(cl => {
+        if (cl.r < minR) minR = cl.r; if (cl.r > maxR) maxR = cl.r;
+        if (cl.c < minC) minC = cl.c; if (cl.c > maxC) maxC = cl.c;
+      });
+      const sz = 44, pad = 14, cols = (maxC - minC + 1), rows = (maxR - minR + 1);
+      const W = cols * sz + pad * 2, H = rows * sz + pad * 2;
+      let body = '';
+      vd.cells.forEach((cl, i) => {
+        const x = pad + (cl.c - minC) * sz, y = pad + (cl.r - minR) * sz;
+        const bg = i % 2 === 0 ? '#eff6ff' : '#ffffff';
+        body +=
+          `<rect x="${x}" y="${y}" width="${sz}" height="${sz}" rx="4" fill="${bg}" stroke="#1e3a8a" stroke-width="2"/>` +
+          `<text x="${x + sz / 2}" y="${y + sz / 2}" text-anchor="middle" dominant-baseline="central" fill="#0f172a" font-size="${String(cl.val || '').length >= 3 ? 12 : 17}" font-weight="900" font-family="sans-serif">${escXml_(cl.val)}</text>`;
+      });
+      return `<div class="ps1619-chart-card"><svg class="ps1619-chart-svg" style="max-width:${Math.min(340, W + 30)}px;" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">${body}</svg></div>`;
+    }
+
+    if (tp === 'grid_matrix' && Array.isArray(vd.rows) && vd.rows.length >= 2) {
+      const trs = vd.rows.map(r => '<tr>' + (Array.isArray(r) ? r : []).map(cell => {
+        const s = String(cell == null ? '' : cell).trim(), isQ = s === '?' || s === '？';
+        return `<td style="min-width:52px;height:42px;font-size:15px;font-weight:900;text-align:center;border:2px solid #1e3a8a;background:${isQ ? '#fef3c7' : '#ffffff'};color:${isQ ? '#b45309' : '#0f172a'};">${esc(s)}</td>`;
+      }).join('') + '</tr>').join('');
+      return `<div class="ps1619-chart-card" style="display:flex;justify-content:center;"><table style="border-collapse:collapse;margin:4px auto;"><tbody>${trs}</tbody></table></div>`;
+    }
+
+    if (tp === 'venn' && Array.isArray(vd.labels) && vd.labels.length >= 2) {
+      const lbs = vd.labels, regs = Array.isArray(vd.regions) ? vd.regions : [];
+      if (lbs.length === 2) {
+        const W = 320, H = 180;
+        const svg =
+          `<circle cx="122" cy="96" r="62" fill="rgba(37,99,235,0.16)" stroke="#2563eb" stroke-width="2.2"/>` +
+          `<circle cx="198" cy="96" r="62" fill="rgba(22,163,74,0.16)" stroke="#16a34a" stroke-width="2.2"/>` +
+          `<text x="92" y="22" text-anchor="middle" fill="#1e3a8a" font-size="12" font-weight="800" font-family="sans-serif">${escXml_(lbs[0])}</text>` +
+          `<text x="228" y="22" text-anchor="middle" fill="#166534" font-size="12" font-weight="800" font-family="sans-serif">${escXml_(lbs[1])}</text>` +
+          (regs[0] ? `<text x="96" y="98" text-anchor="middle" fill="#0f172a" font-size="14" font-weight="900" font-family="sans-serif">${escXml_(regs[0])}</text>` : '') +
+          (regs[1] ? `<text x="160" y="98" text-anchor="middle" fill="#0f172a" font-size="14" font-weight="900" font-family="sans-serif">${escXml_(regs[1])}</text>` : '') +
+          (regs[2] ? `<text x="224" y="98" text-anchor="middle" fill="#0f172a" font-size="14" font-weight="900" font-family="sans-serif">${escXml_(regs[2])}</text>` : '');
+        return `<div class="ps1619-chart-card"><svg class="ps1619-chart-svg" style="max-width:340px;" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">${svg}</svg></div>`;
+      }
+      const W = 340, H = 220;
+      const pts = [[126,86],[214,86],[170,152],[170,74],[136,126],[204,126],[170,112]];
+      let regTxt = '';
+      pts.forEach((pt, idx) => { if (regs[idx]) regTxt += `<text x="${pt[0]}" y="${pt[1]}" text-anchor="middle" dominant-baseline="central" fill="#0f172a" font-size="13" font-weight="900" font-family="sans-serif">${escXml_(regs[idx])}</text>`; });
+      const svg =
+        `<circle cx="138" cy="88" r="58" fill="rgba(37,99,235,0.14)" stroke="#2563eb" stroke-width="2"/>` +
+        `<circle cx="202" cy="88" r="58" fill="rgba(22,163,74,0.14)" stroke="#16a34a" stroke-width="2"/>` +
+        `<circle cx="170" cy="142" r="58" fill="rgba(245,158,11,0.16)" stroke="#d97706" stroke-width="2"/>` +
+        `<text x="92" y="22" text-anchor="middle" fill="#1e3a8a" font-size="11.5" font-weight="800" font-family="sans-serif">${escXml_(lbs[0])}</text>` +
+        `<text x="248" y="22" text-anchor="middle" fill="#166534" font-size="11.5" font-weight="800" font-family="sans-serif">${escXml_(lbs[1])}</text>` +
+        `<text x="170" y="213" text-anchor="middle" fill="#92400e" font-size="11.5" font-weight="800" font-family="sans-serif">${escXml_(lbs[2])}</text>` + regTxt;
+      return `<div class="ps1619-chart-card"><svg class="ps1619-chart-svg" style="max-width:360px;" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">${svg}</svg></div>`;
+    }
+    return '';
+  }
+
   function safeSvg19_(q) {
-    if (!q || !q.svg || hasChart19_(q)) return '';
+    if (!q || !q.svg || hasChart19_(q) || hasVisualData21_(q)) return '';
     const c = (typeof window.cleanSvg_ === 'function') ? window.cleanSvg_(q.svg) : '';
     return c ? ('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(c)) : '';
   }
@@ -5474,15 +5617,15 @@ setInterval(() => autoBgCheck_(false), 90000);
 
   function buildSingleCleanBox19_(q) {
     if (!q) return '';
-    const hasTbl = hasRealTbl19_(q), hasCh = hasChart19_(q), svgUri = safeSvg19_(q), hasCtx = isValidPassage19_(q);
-    if (!hasTbl && !hasCh && !svgUri && !hasCtx) return '';
+    const hasTbl = hasRealTbl19_(q), hasCh = hasChart19_(q), hasVis = hasVisualData21_(q), svgUri = safeSvg19_(q), hasCtx = isValidPassage19_(q);
+    if (!hasTbl && !hasCh && !hasVis && !svgUri && !hasCtx) return '';
 
     const isEnRc = q.lang_lock === 'EN';
-    const rawTitle = String(q.di_title || (q.chart_data && q.chart_data.title) || '').trim();
+    const rawTitle = String(q.di_title || (q.visual_data && q.visual_data.title) || (q.chart_data && q.chart_data.title) || '').trim();
     const safeTitle = (rawTitle && !/(गणना|व्याख्या|सूत्र|formula|hint|संकेत|ट्रिक)/i.test(rawTitle))
       ? rawTitle
-      : (isEnRc ? 'Reading Comprehension Passage (English Only)' : (hasTbl ? 'दिया गया डेटा (तालिका)' : (hasCh ? 'दिया गया ग्राफ / चार्ट' : (svgUri ? 'दिया गया आरेख / आकृति' : 'गद्यांश / निर्देश'))));
-    const icon = isEnRc ? '📖' : ((hasTbl || hasCh) ? '📊' : (hasCtx ? '📖' : '📐'));
+      : (isEnRc ? 'Reading Comprehension Passage (English Only)' : (hasTbl ? 'दिया गया डेटा (तालिका)' : (hasCh ? 'दिया गया ग्राफ / चार्ट' : ((hasVis || svgUri) ? 'दिया गया आरेख / आकृति' : 'गद्यांश / निर्देश'))));
+    const icon = isEnRc ? '📖' : ((hasTbl || hasCh) ? '📊' : (hasVis ? '🎲' : (hasCtx ? '📖' : '📐')));
 
     let inner = `<div class="ps169-di-title">${icon} ${esc(safeTitle)}${isEnRc ? ' <span class="badge b-warn" style="margin-left:auto;font-size:10px;">English Only</span>' : ''}</div>`;
     if (hasCtx) inner += `<div class="ps169-di-text" style="${isEnRc ? 'font-size:13.5px;line-height:1.65;color:#0f172a;text-align:justify;' : ''}">${esc(String(q.di_text).trim())}</div>`;
@@ -5491,7 +5634,8 @@ setInterval(() => autoBgCheck_(false), 90000);
       const trs = `<tbody>${q.di_table.rows.map(r => `<tr>${(Array.isArray(r) ? r : [r]).map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>`;
       inner += `<div class="ps169-di-tbl-wrap"><table class="ps169-di-tbl">${ths}${trs}</table></div>`;
     }
-    if (hasCh) inner += renderChartHtml_(q.chart_data);
+    if (hasVis) inner += renderVisualData21_(q.visual_data);
+    else if (hasCh) inner += renderChartHtml_(q.chart_data);
     else if (svgUri) inner += `<div class="ps13-fig-wrap" style="margin:6px 0 0;"><img class="ps13-fig-img" src="${svgUri}" alt="प्रश्न आकृति / ग्राफ" loading="eager"></div>`;
 
     return `<div class="ps169-di-box" data-ps1619="1" style="${isEnRc ? 'background:#fffbeb;border-color:#f59e0b;' : ''}">${inner}</div>`;
@@ -5508,14 +5652,14 @@ setInterval(() => autoBgCheck_(false), 90000);
     rootEl.querySelectorAll(':scope > div > .ps13-fig-wrap').forEach(w => { if (!w.closest('.ps13-opt-grid')) w.remove(); });
 
     let targetQ = cur;
-    if (!hasRealTbl19_(cur) && !hasChart19_(cur) && !safeSvg19_(cur) && !isValidPassage19_(cur)) {
+    if (!hasRealTbl19_(cur) && !hasChart19_(cur) && !hasVisualData21_(cur) && !safeSvg19_(cur) && !isValidPassage19_(cur)) {
       const g = String(cur.di_group || '').trim();
       if (g) {
         const donor = list.find(x => x && String(x.di_group || '').trim() === g && (hasRealTbl19_(x) || hasChart19_(x) || safeSvg19_(x) || isValidPassage19_(x)));
         if (donor) {
           targetQ = Object.assign({}, cur, {
             di_title: donor.di_title || '', di_text: donor.di_text || '',
-            di_table: donor.di_table || null, chart_data: donor.chart_data || null,
+            di_table: donor.di_table || null, chart_data: donor.chart_data || null, visual_data: donor.visual_data || null,
             svg: donor.svg || '', lang_lock: cur.lang_lock || donor.lang_lock || ''
           });
         }
@@ -5523,7 +5667,8 @@ setInterval(() => autoBgCheck_(false), 90000);
     }
 
     const qTxt19 = (String(cur.q || '') + ' ' + String(cur.q_en || '')).toLowerCase();
-    if (/(विषम\s*को\s*चुन|असंगत\s*(चुन|ज्ञात)|बैठक\s*व्यवस्था|पंक्ति\s*में\s*बैठे|वृत्ताकार\s*मेज|रैंकिंग|कोड\s*भाषा|कूट\s*भाषा|रक्त\s*संबंध|sitting\s*arrangement|seating\s*arrangement|odd\s*one\s*out|coding[\s-]*decoding)/i.test(qTxt19) && targetQ.svg && !hasRealTbl19_(targetQ) && !hasChart19_(targetQ)) {
+    const isFigQ19 = /(आकृति|चित्र|पासा|पासे|घन|दर्पण|जल\s*प्रतिबिंब|कागज|वेन|मैट्रिक्स|आव्यूह|त्रिभुज|वर्ग|पैटर्न|figure|diagram|dice|cube|mirror|water|paper|shape|pattern|embedded|venn|matrix)/i.test(qTxt19);
+    if (!isFigQ19 && /(बैठक\s*व्यवस्था|पंक्ति\s*में\s*बैठे|वृत्ताकार\s*मेज|रैंकिंग|कोड\s*भाषा|कूट\s*भाषा|रक्त\s*संबंध|sitting\s*arrangement|seating\s*arrangement|coding[\s-]*decoding|blood\s*relation)/i.test(qTxt19) && targetQ.svg && !hasRealTbl19_(targetQ) && !hasChart19_(targetQ) && !hasVisualData21_(targetQ)) {
       targetQ = Object.assign({}, targetQ, { svg: '' });
     }
     const html = buildSingleCleanBox19_(targetQ);
@@ -5591,6 +5736,8 @@ setInterval(() => autoBgCheck_(false), 90000);
       const secs = buildSecs(d.questions, d.subjects), byName = {};
       secs.forEach(s => { byName[String(s.name || '').trim()] = s.key; });
       patchResultCard19_($('keyContent'), card => {
+        const dSec = card.dataset && card.dataset.sec, dQi = card.dataset && card.dataset.qi;
+        if (dSec && dQi !== undefined && d.questions[dSec]) return { list: d.questions[dSec], idx: Number(dQi) };
         const btn = card.querySelector('button[onclick*="openObjModal"]');
         if (btn) {
           const m = (btn.getAttribute('onclick') || '').match(/openObjModal\('[^']*','([^']*)',(\d+),/);
@@ -5957,59 +6104,98 @@ setInterval(() => autoBgCheck_(false), 90000);
 
   function openInstructionsScreen_(meta) {
     const el = ensureInstOverlay_();
+    const prevChecked = !!($('rn1715AgreeChk') && $('rn1715AgreeChk').checked);
     INST_CTX = meta;
     INST_STARTING = false;
     const neg = Number(meta.neg || 0);
-    const negValStr = neg > 0 ? `-${neg}` : '0 (No Neg.)';
+    const lg = getExamLang_();
+    const isHi = lg === 'hi', isEn = lg === 'en';
+    const pick = (hi, en) => isEn ? en : (isHi ? hi : `${hi}<div style="font-size:12px;color:#475569;margin-top:2px;">${en}</div>`);
+
+    const negValStr = neg > 0 ? `-${neg}` : (isEn ? '0 (No Negative)' : '0 (No Neg.)');
     const negRuleHi = neg > 0
       ? `सिलेबस के अनुसार प्रत्येक सही उत्तर पर <b>+1.00 अंक</b> और प्रत्येक गलत उत्तर पर <b>-${neg} अंक</b> की नेगेटिव मार्किंग होगी। छोड़े गए प्रश्नों के 0 अंक होंगे।`
       : `सिलेबस के अनुसार प्रत्येक सही उत्तर पर <b>+1.00 अंक</b> मिलेंगे। इस परीक्षा में <b>कोई नेगेटिव मार्किंग (0) नहीं</b> है।`;
     const negRuleEn = neg > 0
-      ? `As per syllabus, +1.00 mark for each correct answer and -${neg} negative marking for each wrong answer.`
-      : `As per syllabus, +1.00 mark for each correct answer and NO negative marking (0).`;
+      ? `As per syllabus, <b>+1.00 mark</b> for each correct answer and <b>-${neg} negative marking</b> for each wrong answer. Unattempted questions carry 0 marks.`
+      : `As per syllabus, <b>+1.00 mark</b> for each correct answer and <b>NO negative marking (0)</b>.`;
 
     const rules = [
-      `<b>स्थिर इंटरनेट कनेक्शन:</b> टेस्ट शुरू करने से पहले अपना इंटरनेट कनेक्शन स्थिर रखें। (Ensure a stable internet connection before starting.)`,
-      `<b>कुल प्रश्न व समय:</b> इस परीक्षा में कुल <b>${meta.totalQ} प्रश्न</b> हैं जिन्हें <b>${meta.duration} मिनट</b> के निर्धारित समय में हल करना है। (Total ${meta.totalQ} questions to be solved in ${meta.duration} minutes.)`,
-      `<b>अंक योजना व नेगेटिव मार्किंग:</b> ${negRuleHi} <span style="color:#475569;">(${negRuleEn})</span>`,
-      `<b>ऑटो-सबमिट टाइमर:</b> ऊपर दाईं ओर लाइव काउंटडाउन टाइमर चलेगा। समय समाप्त होते ही आपका टेस्ट अपने-आप सबमिट हो जाएगा।`,
-      `<b>प्रश्न पैलेट व मार्क फ़ॉर रिव्यू:</b> आप ऊपर दाईं ओर दिए <b>📋 पैलेट</b> से किसी भी प्रश्न पर जा सकते हैं और कठिन प्रश्नों को <b>🟣 मार्क फ़ॉर रिव्यू</b> कर सकते हैं।`,
-      `<b>द्विभाषी विकल्प:</b> आप परीक्षा के दौरान ऊपर दिए भाषा बटन से कभी भी हिंदी / English / दोनों भाषा चुन सकते हैं।`,
-      `<b>ईमानदारी एवं नियम:</b> परीक्षा के दौरान किसी भी अनुचित साधन, नकल या स्क्रीनशॉट का प्रयोग न करें तथा ब्राउज़र बंद न करें।`
+      pick(
+        `<b>स्थिर इंटरनेट कनेक्शन:</b> टेस्ट शुरू करने से पहले अपना इंटरनेट कनेक्शन स्थिर रखें।`,
+        `<b>Stable Internet Connection:</b> Ensure a stable internet connection before starting the test.`
+      ),
+      pick(
+        `<b>कुल प्रश्न व समय:</b> इस परीक्षा में कुल <b>${meta.totalQ} प्रश्न</b> हैं जिन्हें <b>${meta.duration} मिनट</b> के निर्धारित समय में हल करना है।`,
+        `<b>Total Questions &amp; Duration:</b> This test contains <b>${meta.totalQ} questions</b> to be completed within <b>${meta.duration} minutes</b>.`
+      ),
+      pick(
+        `<b>अंक योजना व नेगेटिव मार्किंग:</b> ${negRuleHi}`,
+        `<b>Marking Scheme &amp; Negative Marking:</b> ${negRuleEn}`
+      ),
+      pick(
+        `<b>ऑटो-सबमिट टाइमर:</b> परीक्षा स्क्रीन पर ऊपर <b>बाईं ओर (Left Side)</b> लाइव काउंटडाउन टाइमर चलेगा। समय समाप्त होते ही आपका टेस्ट अपने-आप सबमिट हो जाएगा।`,
+        `<b>Auto-Submit Timer:</b> A live countdown timer runs on the <b>top-left</b> of the exam screen. The test auto-submits automatically when time expires.`
+      ),
+      pick(
+        `<b>प्रश्न पैलेट व मार्क फ़ॉर रिव्यू:</b> ऊपर दाईं ओर दिए <b>📋 पैलेट</b> से आप किसी भी प्रश्न पर सीधे जा सकते हैं और कठिन प्रश्नों को <b>🟣 मार्क फ़ॉर रिव्यू</b> कर सकते हैं।`,
+        `<b>Question Palette &amp; Mark for Review:</b> Use the top-right <b>📋 Palette</b> button to jump to any question and <b>🟣 Mark for Review</b> to flag questions for later.`
+      ),
+      pick(
+        `<b>द्विभाषी विकल्प (हिंदी / English):</b> परीक्षा के दौरान ऊपर दिए भाषा बटन से आप कभी भी हिंदी, English या दोनों भाषाएँ चुन सकते हैं।`,
+        `<b>Bilingual Language Toggle:</b> You can switch between Hindi, English, or Both (HI + EN) anytime during the test.`
+      ),
+      pick(
+        `<b>ईमानदारी एवं सुरक्षा नियम:</b> परीक्षा के दौरान किसी भी अनुचित साधन, नकल या स्क्रीनशॉट का प्रयोग न करें तथा टेस्ट पूरा होने से पहले विंडो बंद न करें।`,
+        `<b>Fair Exam Conduct:</b> Do not use unfair means, copy content, or take screenshots, and do not close the exam window before submitting.`
+      )
     ];
 
     const secInfoHtml = meta.sectionsNote
-      ? `<div class="alert a-info" style="margin:0 0 10px;font-size:12.5px;"><b>📚 शामिल विषय (सिलेबस अनुसार):</b> ${esc(meta.sectionsNote)}</div>`
+      ? `<div class="alert a-info" style="margin:0 0 10px;font-size:12.5px;"><b>📚 ${isEn ? 'Included Sections (As per Syllabus)' : (isHi ? 'शामिल विषय (सिलेबस अनुसार)' : 'शामिल विषय / Included Sections')}:</b> ${esc(meta.sectionsNote)}</div>`
       : '';
 
     el.innerHTML =
       '<div class="rn1715-ibar">' +
-        '<button type="button" class="ps1614-btn ps1614-btn-light" onclick="v1715CloseInstructions()">⬅️ वापस</button>' +
+        '<button type="button" class="ps1614-btn ps1614-btn-light" onclick="v1715CloseInstructions()">⬅️ ' + (isEn ? 'Back' : 'वापस') + '</button>' +
         '<img src="./ranknagar-192.png" alt="RANKNAGAR" class="rn1715-ilogo" onerror="this.style.display=\'none\'">' +
         '<div style="flex:1;min-width:0;">' +
           '<div style="font-size:14.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(meta.title) + '</div>' +
-          '<div style="font-size:11.5px;color:#dbeafe;">RANKNAGAR • परीक्षा निर्देश (Exam Instructions)</div>' +
+          '<div style="font-size:11.5px;color:#dbeafe;">RANKNAGAR • ' + (isEn ? 'Exam Instructions' : (isHi ? 'परीक्षा निर्देश' : 'परीक्षा निर्देश (Exam Instructions)')) + '</div>' +
         '</div>' +
+        '<select id="rn1719InstLangSel" class="rn1719-lang-sel" onchange="v1719SetAppLang(this.value)" title="Language">' +
+          '<option value="both"' + (lg === 'both' ? ' selected' : '') + '>🌐 HI+EN</option>' +
+          '<option value="hi"' + (lg === 'hi' ? ' selected' : '') + '>🇮🇳 हिंदी</option>' +
+          '<option value="en"' + (lg === 'en' ? ' selected' : '') + '>🇬🇧 EN</option>' +
+        '</select>' +
       '</div>' +
       '<div class="rn1715-ibody">' +
         '<div style="font-size:17px;font-weight:800;color:#0f172a;margin-bottom:2px;">' + esc(meta.title) + '</div>' +
         '<div style="font-size:12.5px;color:#475569;">🎯 ' + esc(meta.postFolder || '') + (meta.dateLbl ? ' • 📅 ' + esc(meta.dateLbl) : '') + '</div>' +
         '<div class="rn1715-stat-grid">' +
-          '<div class="rn1715-scard"><div class="rn1715-sic" style="background:#ffedd5;">⏱️</div><div><div class="rn1715-slbl">Duration / समय</div><div class="rn1715-sval">' + esc(String(meta.duration)) + ' मिनट</div></div></div>' +
-          '<div class="rn1715-scard"><div class="rn1715-sic" style="background:#dbeafe;">📋</div><div><div class="rn1715-slbl">Total Questions</div><div class="rn1715-sval">' + esc(String(meta.totalQ)) + ' प्रश्न</div></div></div>' +
-          '<div class="rn1715-scard"><div class="rn1715-sic" style="background:#fef3c7;">🏆</div><div><div class="rn1715-slbl">Maximum Marks</div><div class="rn1715-sval">' + esc(String(meta.totalQ)) + ' अंक</div></div></div>' +
-          '<div class="rn1715-scard" style="border-color:' + (neg > 0 ? '#fecaca' : '#bbf7d0') + ';"><div class="rn1715-sic" style="background:' + (neg > 0 ? '#fee2e2' : '#dcfce7') + ';">' + (neg > 0 ? '⛔' : '✅') + '</div><div><div class="rn1715-slbl">Negative Marking</div><div class="rn1715-sval" style="color:' + (neg > 0 ? '#b91c1c' : '#15803d') + ';">' + esc(negValStr) + '</div></div></div>' +
+          '<div class="rn1715-scard"><div class="rn1715-sic" style="background:#ffedd5;">⏱️</div><div><div class="rn1715-slbl">' + (isEn ? 'Duration' : (isHi ? 'समय' : 'Duration / समय')) + '</div><div class="rn1715-sval">' + esc(String(meta.duration)) + (isEn ? ' Min' : ' मिनट') + '</div></div></div>' +
+          '<div class="rn1715-scard"><div class="rn1715-sic" style="background:#dbeafe;">📋</div><div><div class="rn1715-slbl">' + (isEn ? 'Total Questions' : (isHi ? 'कुल प्रश्न' : 'Total Questions / कुल प्रश्न')) + '</div><div class="rn1715-sval">' + esc(String(meta.totalQ)) + (isEn ? ' Qs' : ' प्रश्न') + '</div></div></div>' +
+          '<div class="rn1715-scard"><div class="rn1715-sic" style="background:#fef3c7;">🏆</div><div><div class="rn1715-slbl">' + (isEn ? 'Maximum Marks' : (isHi ? 'अधिकतम अंक' : 'Max Marks / अधिकतम अंक')) + '</div><div class="rn1715-sval">' + esc(String(meta.totalQ)) + (isEn ? ' Marks' : ' अंक') + '</div></div></div>' +
+          '<div class="rn1715-scard" style="border-color:' + (neg > 0 ? '#fecaca' : '#bbf7d0') + ';"><div class="rn1715-sic" style="background:' + (neg > 0 ? '#fee2e2' : '#dcfce7') + ';">' + (neg > 0 ? '⛔' : '✅') + '</div><div><div class="rn1715-slbl">' + (isEn ? 'Negative Marking' : (isHi ? 'नेगेटिव मार्किंग' : 'Negative / नेगेटिव')) + '</div><div class="rn1715-sval" style="color:' + (neg > 0 ? '#b91c1c' : '#15803d') + ';">' + esc(negValStr) + '</div></div></div>' +
         '</div>' +
         secInfoHtml +
         '<div class="rn1715-tcard">' +
-          '<div style="font-size:15px;font-weight:800;color:var(--navy);border-bottom:1px solid #e2e8f0;padding-bottom:8px;">📜 परीक्षा के सामान्य निर्देश एवं नियम (Terms &amp; Conditions)</div>' +
+          '<div style="font-size:15px;font-weight:800;color:var(--navy);border-bottom:1px solid #e2e8f0;padding-bottom:8px;">📜 ' + (isEn ? 'General Exam Instructions &amp; Terms' : (isHi ? 'परीक्षा के सामान्य निर्देश एवं नियम' : 'परीक्षा के सामान्य निर्देश एवं नियम (Exam Instructions &amp; Terms)')) + '</div>' +
           '<ul class="rn1715-tlist">' + rules.map((r, i) => `<li><span class="rn1715-tnum">${i + 1}</span><span>${r}</span></li>`).join('') + '</ul>' +
         '</div>' +
       '</div>' +
       '<div class="rn1715-ifoot">' +
         '<div class="rn1715-ifoot-in">' +
-          '<label class="rn1715-chk"><input id="rn1715AgreeChk" type="checkbox" onchange="v1715ToggleAgree(this.checked)"><span>मैंने ऊपर दिए गए सभी निर्देश, कुल प्रश्न, समय और सिलेबस अनुसार नेगेटिव मार्किंग नियम पढ़ लिए हैं और मैं सहमत हूँ। (I agree to the Terms &amp; Conditions)</span></label>' +
-          '<button type="button" id="rn1715GoBtn" class="rn1715-go-btn" disabled onclick="v1715ProceedExam()">🚀 सहमत हूँ — परीक्षा शुरू करें (Agree &amp; Continue)</button>' +
+          '<label class="rn1715-chk"><input id="rn1715AgreeChk" type="checkbox"' + (prevChecked ? ' checked' : '') + ' onchange="v1715ToggleAgree(this.checked)"><span>' +
+            (isEn
+              ? 'I have read all instructions, total questions, duration, and syllabus negative marking rules above, and I agree to continue.'
+              : (isHi
+                  ? 'मैंने ऊपर दिए गए सभी निर्देश, कुल प्रश्न, समय और सिलेबस अनुसार नेगेटिव मार्किंग नियम पढ़ लिए हैं और मैं सहमत हूँ।'
+                  : 'मैंने ऊपर दिए गए सभी निर्देश, कुल प्रश्न, समय और नेगेटिव मार्किंग नियम पढ़ लिए हैं और मैं सहमत हूँ। (I have read and agree to all Terms &amp; Conditions.)')) +
+          '</span></label>' +
+          '<button type="button" id="rn1715GoBtn" class="rn1715-go-btn"' + (prevChecked ? '' : ' disabled') + ' onclick="v1715ProceedExam()">🚀 ' +
+            (isEn ? 'Agree &amp; Start Test' : (isHi ? 'सहमत हूँ — परीक्षा शुरू करें' : 'सहमत हूँ — परीक्षा शुरू करें (Agree &amp; Continue)')) +
+          '</button>' +
         '</div>' +
       '</div>';
 
@@ -6021,10 +6207,19 @@ setInterval(() => autoBgCheck_(false), 90000);
     }
   }
 
-  // Override startDaily -> fetch data first, then open Instructions screen (timer starts ONLY after Agree & Continue!)
+  window.v1719RerenderInst_ = function() {
+    if (INST_CTX && $('rn1715InstOverlay') && $('rn1715InstOverlay').classList.contains('open')) {
+      openInstructionsScreen_(INST_CTX);
+    }
+  };
+
+  // Override startDaily -> fetch data (with RegNo for Paid Gate), then open Instructions screen
   window.startDaily = async function(subKey, dtOpt) {
     if (!PROF) return openUnifiedLogin('student');
     if (INST_STARTING) return;
+    if (typeof window.v1719ClientPaidBlocked_ === 'function' && window.v1719ClientPaidBlocked_()) {
+      return window.v1719OpenPaidModal('यह मिनी मॉक Paid Version में है। सभी भर्तियों के टेस्ट अनलॉक करने के लिए Paid Pass सक्रिय करें।');
+    }
     const dt = String(dtOpt || (DAILY && DAILY.dateKey) || (PUB && PUB.today) || '').slice(0, 10);
     const b = PROF.Bharti, p = PROF.PostFolder, k = `${dt}|${b}|${p}`;
     stuDailySub = subKey;
@@ -6032,8 +6227,9 @@ setInterval(() => autoBgCheck_(false), 90000);
     if (!res) {
       showLoader(true);
       try {
-        const r = await rpc('getDailyMiniTest', subKey, dt, b, p);
+        const r = await rpc('getDailyMiniTest', subKey, dt, b, p, PROF.RegNo || '');
         showLoader(false);
+        if (r && r.paidRequired) return window.v1719OpenPaidModal(r.error);
         if (!r || !r.ok) return alert(safeErr(r && r.error));
         if (!DAILY_MEM[k]) DAILY_MEM[k] = {};
         DAILY_MEM[k][subKey] = r;
@@ -6054,7 +6250,7 @@ setInterval(() => autoBgCheck_(false), 90000);
     openInstructionsScreen_({
       kind: 'DAILY',
       res, subKey,
-      title: `${subTitle} — मिनी मॉक (${fmtDateIN_(res.dateKey || dt)})`,
+      title: `${subTitle} — ${getExamLang_() === 'en' ? 'Mini Mock' : 'मिनी मॉक'} (${fmtDateIN_(res.dateKey || dt)})`,
       postFolder: p,
       dateLbl: fmtDateIN_(res.dateKey || dt),
       totalQ: res.questions.length,
@@ -6063,9 +6259,12 @@ setInterval(() => autoBgCheck_(false), 90000);
     });
   };
 
-  // Override startFullMock -> fetch & validate first, then open Instructions screen BEFORE timer starts!
+  // Override startFullMock -> fetch & validate (with Paid Gate), then open Instructions screen BEFORE timer starts!
   window.startFullMock = async function(mid, allowRe) {
     if (!PROF || INST_STARTING) return;
+    if (typeof window.v1719ClientPaidBlocked_ === 'function' && window.v1719ClientPaidBlocked_()) {
+      return window.v1719OpenPaidModal('यह फुल CBT मॉक Paid Version में है। सभी भर्तियों के टेस्ट अनलॉक करने के लिए Paid Pass सक्रिय करें।');
+    }
     if (!allowRe && getFA()[mid]) {
       const a = getFA()[mid];
       return openModal(`<h3>✅ यह फुल मॉक (${esc(mid)}) आप दे चुके हैं</h3><div class="alert a-ok"><b>प्राप्तांक:</b> ${a.finalScore} अंक</div><div class="flex" style="justify-content:flex-end;"><button type="button" class="btn btn-out" onclick="closeModal()">बंद</button><button type="button" class="btn btn-green" onclick="closeModal();viewFullResult('${escJs(mid)}')">📊 View Result</button><button type="button" class="btn btn-amber" onclick="closeModal();reattemptFull('${escJs(mid)}')">🔁 Re-attempt</button></div>`);
@@ -6075,6 +6274,7 @@ setInterval(() => autoBgCheck_(false), 90000);
     try {
       const r = await rpc('startSundayExam', PROF.RegNo, PROF.Password, mid, !!cached, !!allowRe);
       showLoader(false);
+      if (r && r.paidRequired) return window.v1719OpenPaidModal(r.error);
       if (!r || !r.ok) {
         if (r && r.alreadyAttempted) {
           const fm = getFA();
@@ -6087,8 +6287,9 @@ setInterval(() => autoBgCheck_(false), 90000);
       if (r.questionsSkipped && cached) { fq = cached.questions; if (!sa.length) sa = cached.subjects || []; }
       else if (!fq) {
         showLoader(true);
-        const qr = await rpc('getSafeFullMockQuestions', r.roll.MockId);
+        const qr = await rpc('getSafeFullMockQuestions', r.roll.MockId, PROF.RegNo || '');
         showLoader(false);
+        if (qr && qr.paidRequired) return window.v1719OpenPaidModal(qr.error);
         if (!qr || !qr.ok) return alert('यह टेस्ट अभी उपलब्ध नहीं है।');
         fq = qr.questions; if (!sa.length) sa = qr.subjects || [];
       }
@@ -6298,7 +6499,1168 @@ setInterval(() => autoBgCheck_(false), 90000);
   if (typeof _v1718OrigAdm === 'function') {
     window.renderAdminDashboard = function() { _v1718OrigAdm(); mountUniversalAiUi_(); };
   }
-  setTimeout(mountUniversalAiUi_, 400);
+  // v17.20: mountUniversalAiUi_ runs synchronously inside renderAdminDashboard
 })();
 
-// === END OF RANKNAGAR MASTER app.js (v17.18 Future-Proof Universal AI Master — Custom Gemini Model + Paid Tier + ChatGPT/OpenAI/Groq/DeepSeek/OpenRouter UI) ===
+// =========================================================================
+// v17.20 CLEAN REVISED MASTER FRONTEND MODULE
+// 1) Visual Solution Diagram CSS (.rn1720-sol-fig) for ALL Bhartis & ALL Tests
+// 2) Full-App Bilingual Engine (Registration + Top Bar + Drawer + Home + Exam Controls + Results)
+// 3) Full-Background Subtle Logo Watermark (Visible on Home + Active Exam + Everywhere)
+// 4) Clean Exam Top Bar (Timer LEFT, Palette + Submit RIGHT, No Title/Post)
+// 5) Clean Student Tests View (No Top Tabs Bar, No Back/Breadcrumb Line)
+// 6) Admin Folders & Exact Ordering:
+//    - Syllabus Tab: Bharti-Wise Folders (Zero Duplicate Bars/Buttons)
+//    - AI Tab: API/Universal AI -> Generator -> Auto-Schedule -> Difficulty Folders (VERY BOTTOM)
+//    - Settings Tab: Admin Settings -> Security & Query Desk -> Paid Control -> Email Logs -> Notifications Folders (VERY BOTTOM)
+// 7) Unlimited Multi-PDF Upload for CA PDFs (with File Counter & Safe Pacing)
+// 8) Student Query / Help Desk (Admin Live / Off Toggle)
+// 9) Paid Version / Subscription UI (localStorage persistence + UPI Deep-Link + UTR + VIP Grant)
+// 10) Screenshot Protection Shield (Website + Android FLAG_SECURE Bridge + Admin Toggle)
+// =========================================================================
+(function() {
+  let ADM_SYL_BHARTI = '';
+  let ADM_DIFF_ROOT_OPEN = false;
+  let ADM_DIFF_BHARTI = '';
+  let ADM_NOTIF_ROOT_OPEN = false;
+  let ADM_NOTIF_BHARTI = '';
+  let PAID_STATUS = null;
+
+  const paidKey_ = () => 'ps1720_paid_' + ownTag();
+  function loadCachedPaid_() {
+    try { return JSON.parse(localStorage.getItem(paidKey_()) || 'null'); } catch (e) { return null; }
+  }
+  function saveCachedPaid_(st) {
+    PAID_STATUS = st || null;
+    try {
+      if (st) localStorage.setItem(paidKey_(), JSON.stringify(st));
+      else localStorage.removeItem(paidKey_());
+    } catch (e) {}
+  }
+
+  function getAppLang_() {
+    const v = (PROF && PROF.PrefLang) || getExamLang_();
+    return (v === 'hi' || v === 'en' || v === 'both') ? v : 'both';
+  }
+  function tr_(hi, en) {
+    const l = getAppLang_();
+    if (l === 'en') return en;
+    if (l === 'hi') return hi;
+    return hi + ' / ' + en;
+  }
+
+  window.v1720OnCaFilesPick = function(inp) {
+    const badge = $('v1720_ca_fcnt');
+    if (!badge) return;
+    const cnt = (inp && inp.files) ? inp.files.length : 0;
+    if (cnt > 0) {
+      badge.style.display = 'inline-block';
+      badge.textContent = `📎 ${cnt} PDF चयनित`;
+    } else {
+      badge.style.display = 'none';
+    }
+  };
+
+  window.v1719ClientPaidBlocked_ = function() {
+    if (!PROF) return false;
+    const cfg = (PUB && PUB.paidConfigPublic) || {};
+    if (!cfg.enabled) return false;
+    const isBhartiPaid = cfg.scope !== 'CUSTOM_BHARTI' || (Array.isArray(cfg.bhartis) && cfg.bhartis.indexOf(PROF.Bharti) !== -1);
+    if (!isBhartiPaid) return false;
+    const st = PAID_STATUS || loadCachedPaid_();
+    if (st && st.active) return false;
+    const used = Object.keys(getDA()).length + Object.keys(getFA()).length;
+    return used >= Number(cfg.freePreviewCount || 0);
+  };
+
+  window.v1719SetAppLang = function(lang) {
+    const lg = (lang === 'hi' || lang === 'en' || lang === 'both') ? lang : 'both';
+    setExamLanguage(lg);
+    if (PROF) {
+      PROF.PrefLang = lg;
+      saveProf(PROF);
+      rpc('updateStudentLang', PROF.RegNo, lg).catch(() => {});
+    }
+    syncAppUi_();
+    applyExamButtonLang_();
+    if (!$('dailyMenuCard').classList.contains('hidden')) renderDailyCards();
+    if (!$('fullMenuCard').classList.contains('hidden')) renderFullMocksList();
+    if (typeof window.v1719RerenderInst_ === 'function') window.v1719RerenderInst_();
+  };
+
+  function injectV1719Css_() {
+    if ($('rn1719MasterCss')) return;
+    const st = document.createElement('style');
+    st.id = 'rn1719MasterCss';
+    st.textContent = [
+      /* Full-Background Subtle Logo Watermark — Visible on Home Screen, Exam Hall & Everywhere */
+      '#rn1719BgWm{position:fixed;inset:0;z-index:15;pointer-events:none;display:flex;align-items:center;justify-content:center;overflow:hidden;mix-blend-mode:multiply;}',
+      '#rn1719BgWm img{width:min(70vw,410px);height:min(70vw,410px);object-fit:contain;opacity:0.068;user-select:none;-webkit-user-drag:none;}',
+
+      /* Visual Solution Diagram Box (Shown ONLY in Result / Answer Key Solution — NEVER during Exam!) */
+      '.rn1720-sol-fig{margin-top:9px;padding:9px;background:#ffffff;border:1.5px solid #93c5fd;border-radius:10px;text-align:center;}',
+      '.rn1720-sol-fig-lbl{font-size:11.5px;font-weight:800;color:#1e3a8a;margin-bottom:6px;text-align:left;}',
+
+      /* Hide Top Student Tabs Bar & Student Breadcrumb/Back Line across ALL Student Tests */
+      '#studentTabsBar{display:none!important;}',
+      '#studentPortalView .ps11-bar{display:none!important;}',
+
+      /* Exam Hall Top Bar: Timer LEFT, Palette + Submit RIGHT, Title/Post Removed */
+      '#dailyHallCard #dlHallTitle,#cbtHallCard #cbtTitle,#cbtHallCard #cbtMeta,#cbtHallCard #cbtNegBadge{display:none!important;}',
+      '#dailyHallCard .ps163-top-hdr,#cbtHallCard .ps163-top-hdr{align-items:center!important;padding-bottom:8px!important;margin-bottom:6px!important;}',
+      '#dlTimer,#cbtTimer{font-size:15px!important;font-weight:900!important;padding:5px 13px!important;border-radius:999px!important;background:#dc2626!important;color:#fff!important;letter-spacing:0.4px;}',
+
+      /* App Bar Language Selector */
+      '.rn1719-lang-sel{background:rgba(255,255,255,0.18);color:#fff;border:1px solid rgba(255,255,255,0.45);border-radius:999px;padding:4px 8px;font-size:11.5px;font-weight:800;cursor:pointer;outline:none;}',
+      '.rn1719-lang-sel option{color:#0f172a;background:#fff;}',
+
+      /* Admin Folder Cards Grid */
+      '.rn1719-fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:10px;margin-top:8px;}',
+      '.rn1719-fcard{text-align:left;background:#fff;border:1.5px solid #cbd5e1;border-radius:12px;padding:12px;cursor:pointer;transition:transform .12s,border-color .15s;box-shadow:0 2px 6px rgba(15,23,42,.04);width:100%;}',
+      '.rn1719-fcard:hover{border-color:#2563eb;transform:translateY(-1px);}',
+
+      /* Screenshot Protection Shield (Active ONLY for Students when Admin enables it) */
+      'body.rn1719-ss-block,body.rn1719-ss-block *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;}',
+      'body.rn1719-ss-block input,body.rn1719-ss-block textarea,body.rn1719-ss-block select{-webkit-user-select:text!important;user-select:text!important;}',
+      '@media print{body.rn1719-ss-block *{display:none!important;}body.rn1719-ss-block::before{content:"Screenshots & Printing are disabled by RANKNAGAR Admin.";display:block;font-size:20px;padding:40px;text-align:center;}}',
+      '#rn1719SsVeil{position:fixed;inset:0;z-index:99999;background:#0f172a;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;}',
+      '#rn1719SsVeil.on{display:flex!important;}',
+      '#rn1719StuWm{position:fixed;inset:0;z-index:9000;pointer-events:none;display:none;align-items:flex-end;justify-content:center;padding-bottom:74px;opacity:0.15;font-size:11.5px;font-weight:800;color:#1e3a8a;letter-spacing:1px;}',
+      'body.rn1719-ss-block #rn1719StuWm{display:flex!important;}'
+    ].join('');
+    document.head.appendChild(st);
+
+    if (!$('rn1719BgWm')) {
+      const wm = document.createElement('div');
+      wm.id = 'rn1719BgWm';
+      wm.innerHTML = '<img src="./ranknagar-192.png" alt="" onerror="this.style.display=\'none\'">';
+      document.body.appendChild(wm);
+    }
+    if (!$('rn1719SsVeil')) {
+      const vl = document.createElement('div');
+      vl.id = 'rn1719SsVeil';
+      vl.innerHTML = '<div style="font-size:44px;margin-bottom:10px;">🔒</div><h3 style="margin:0 0 8px;">Screenshot / Screen Capture Blocked</h3><p style="font-size:13px;color:#cbd5e1;max-width:340px;">एडमिन द्वारा स्क्रीनशॉट व स्क्रीन कैप्चर बंद किया गया है।</p>';
+      document.body.appendChild(vl);
+    }
+    if (!$('rn1719StuWm')) {
+      const sw = document.createElement('div');
+      sw.id = 'rn1719StuWm';
+      document.body.appendChild(sw);
+    }
+  }
+
+  // --- SCREENSHOT PROTECTION ENGINE ---
+  function isScreenshotBlocked_() {
+    if ($('adminPortalView') && !$('adminPortalView').classList.contains('hidden')) return false;
+    return !!(PUB && PUB.screenshotBlocked === true);
+  }
+  function flashSsVeil_() {
+    const vl = $('rn1719SsVeil');
+    if (!vl) return;
+    vl.classList.add('on');
+    setTimeout(() => vl.classList.remove('on'), 2000);
+  }
+  function syncScreenshotShield_() {
+    injectV1719Css_();
+    const on = isScreenshotBlocked_();
+    document.body.classList.toggle('rn1719-ss-block', on);
+    const sw = $('rn1719StuWm');
+    if (sw) sw.textContent = PROF ? `${PROF.RegNo || ''} • ${PROF.Mobile || ''} • RANKNAGAR` : 'RANKNAGAR';
+    try {
+      if (window.AndroidApp && typeof window.AndroidApp.setSecureFlag === 'function') window.AndroidApp.setSecureFlag(on);
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.setSecureFlag) window.webkit.messageHandlers.setSecureFlag.postMessage(on);
+    } catch (e) {}
+  }
+
+  document.addEventListener('contextmenu', e => { if (isScreenshotBlocked_()) e.preventDefault(); });
+  document.addEventListener('keydown', e => {
+    if (!isScreenshotBlocked_()) return;
+    const k = String(e.key || '').toLowerCase();
+    const isPrintScr = k === 'printscreen' || e.keyCode === 44;
+    const isBlockedCombo = (e.ctrlKey && ['p', 's', 'u', 'c'].indexOf(k) !== -1) ||
+      (e.ctrlKey && e.shiftKey && ['s', 'i', 'j', 'c'].indexOf(k) !== -1) ||
+      (e.metaKey && e.shiftKey && ['3', '4', '5'].indexOf(k) !== -1) ||
+      k === 'f12';
+    if (isPrintScr || isBlockedCombo) {
+      e.preventDefault();
+      e.stopPropagation();
+      try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(''); } catch (err) {}
+      flashSsVeil_();
+    }
+  }, true);
+  window.addEventListener('blur', () => {
+    const inExam = ($('dailyHallCard') && !$('dailyHallCard').classList.contains('hidden')) || ($('cbtHallCard') && !$('cbtHallCard').classList.contains('hidden'));
+    if (isScreenshotBlocked_() && inExam) {
+      const vl = $('rn1719SsVeil'); if (vl) vl.classList.add('on');
+    }
+  });
+  window.addEventListener('focus', () => {
+    const vl = $('rn1719SsVeil'); if (vl) vl.classList.remove('on');
+  });
+
+  // --- REGISTRATION LANGUAGE SELECT ---
+  const _v1719OrigLogin = window.openUnifiedLogin;
+  if (typeof _v1719OrigLogin === 'function') {
+    window.openUnifiedLogin = function(tab) {
+      _v1719OrigLogin(tab);
+      if (tab === 'signup') {
+        const pw2 = $('su_pw2');
+        if (pw2 && !$('su_lang')) {
+          const div = document.createElement('div');
+          div.innerHTML =
+            '<label>8. पसंदीदा भाषा / Preferred Language *</label>' +
+            '<select id="su_lang">' +
+              '<option value="both">🌐 हिंदी + English (Bilingual)</option>' +
+              '<option value="hi">🇮🇳 केवल हिंदी (Hindi)</option>' +
+              '<option value="en">🇬🇧 Only English</option>' +
+            '</select>';
+          pw2.parentNode.insertAdjacentElement('afterend', div);
+        }
+      }
+    };
+  }
+
+  window.doOneTimeRegister = async function() {
+    const pw1 = ($('su_pw').value || '').trim(), pw2 = ($('su_pw2').value || '').trim();
+    const prefLang = ($('su_lang') ? $('su_lang').value : 'both') || 'both';
+    const form = {
+      name: ($('su_name').value || '').trim(),
+      mobile: ($('su_mob').value || '').trim(),
+      category: $('su_cat').value,
+      state: $('su_state').value,
+      email: ($('su_email').value || '').trim(),
+      password: pw1,
+      prefLang: prefLang
+    };
+    if (!form.name || form.mobile.replace(/\D/g, '').length !== 10 || !form.email) return alert('कृपया सही नाम, 10 अंकों का मोबाइल नंबर और Gmail ID भरें।');
+    if (pw1.length < 4) return alert('कृपया कम से कम 4 अक्षरों का पासवर्ड बनाएँ।');
+    if (pw1 !== pw2) return alert('दोनों पासवर्ड एक जैसे नहीं हैं।');
+    showLoader(true);
+    try {
+      const r = await rpc('registerStudent', form); showLoader(false);
+      if (!r || !r.ok) return alert(safeErr(r && r.error));
+      setExamLanguage(prefLang);
+      closeModal();
+      alert(`पंजीकरण सफल!\n\nछात्र ID: ${r.student.RegNo}\nअब आप मोबाइल या Gmail और पासवर्ड से लॉगिन कर सकते हैं।`);
+      await syncStudent(r.student.RegNo, pw1, '', '', false);
+    } catch (e) { showLoader(false); alert(e.message || 'कृपया थोड़ी देर बाद प्रयास करें।'); }
+  };
+
+  // --- FULL-APP LANGUAGE CHROME (TOP BAR, NAV, DRAWER, HOME TILES & EXAM CONTROLS) ---
+  function applyExamButtonLang_() {
+    const isEn = getAppLang_() === 'en';
+    const setTxt = (id, hi, en) => { const el = $(id); if (el) el.textContent = isEn ? en : hi; };
+    setTxt('v163_dl_topSub', '✅ सबमिट करें', '✅ Submit');
+    setTxt('v163_cbt_topSub', '✅ सबमिट करें', '✅ Submit');
+    document.querySelectorAll('#dailyHallCard button[onclick*="dlNav(-1)"], #cbtHallCard button[onclick*="cbtNav(-1)"]').forEach(b => {
+      b.textContent = isEn ? '⬅️ Previous' : '⬅️ पिछला';
+    });
+    document.querySelectorAll('#dailyHallCard button[onclick*="dlNav(1)"], #cbtHallCard button[onclick*="cbtNav(1)"]').forEach(b => {
+      b.textContent = isEn ? 'Next ➡️' : 'अगला ➡️';
+    });
+  }
+
+  function applyAppLanguageChrome_() {
+    const lg = getAppLang_(), isEn = lg === 'en';
+    const navMap = { home: isEn ? 'Home' : 'होम', tests: isEn ? 'Tests' : 'टेस्ट्स', results: isEn ? 'Results' : 'परिणाम', profile: isEn ? 'Profile' : 'प्रोफ़ाइल' };
+    document.querySelectorAll('#ps16PillNav .ps16-pnav-btn').forEach(b => {
+      const sp = b.querySelector('span:last-child');
+      if (sp && navMap[b.dataset.tab]) sp.textContent = navMap[b.dataset.tab];
+    });
+
+    // Translate Home Switcher header if present
+    const swHdr = document.querySelector('#ps1610HomeSwitch .between > span:first-child');
+    if (swHdr) swHdr.textContent = isEn ? '🔄 Select Exam & Post' : (lg === 'hi' ? '🔄 भर्ती व पोस्ट चुनें' : '🔄 भर्ती व पोस्ट चुनें (Switch Exam)');
+
+    const barR = $('ps16BarRight');
+    if (barR && isStuIn()) {
+      let sel = $('rn1719TopLang');
+      if (!sel) {
+        sel = document.createElement('select');
+        sel.id = 'rn1719TopLang';
+        sel.className = 'rn1719-lang-sel';
+        sel.title = 'Language / भाषा बदलें';
+        sel.innerHTML = '<option value="both">🌐 HI+EN</option><option value="hi">🇮🇳 हिंदी</option><option value="en">🇬🇧 EN</option>';
+        sel.onchange = () => window.v1719SetAppLang(sel.value);
+        barR.insertBefore(sel, barR.firstChild);
+      }
+      sel.value = lg;
+    }
+
+    const dr = $('ps16Drawer');
+    if (dr && isStuIn()) {
+      let dq = $('rn1719DrQuery');
+      if (PUB && PUB.querySystemOpen) {
+        if (!dq) {
+          dq = document.createElement('button');
+          dq.id = 'rn1719DrQuery';
+          dq.type = 'button';
+          dq.className = 'ps16-dr-item';
+          dq.onclick = () => { if (typeof ps16DrawerToggle === 'function') ps16DrawerToggle(false); window.v1719OpenStudentQueryModal(); };
+          dr.appendChild(dq);
+        }
+        dq.textContent = '💬 ' + tr_('सहायता / संदेश', 'Help / Query');
+      } else if (dq) dq.remove();
+
+      let dp = $('rn1719DrPaid');
+      if (PUB && PUB.paidConfigPublic && PUB.paidConfigPublic.enabled) {
+        if (!dp) {
+          dp = document.createElement('button');
+          dp.id = 'rn1719DrPaid';
+          dp.type = 'button';
+          dp.className = 'ps16-dr-item';
+          dp.onclick = () => { if (typeof ps16DrawerToggle === 'function') ps16DrawerToggle(false); window.v1719OpenPaidModal(); };
+          dr.appendChild(dp);
+        }
+        const st = PAID_STATUS || loadCachedPaid_();
+        dp.textContent = (st && st.active) ? ('👑 ' + tr_('PRO पास सक्रिय', 'PRO Pass Active')) : ('👑 ' + tr_('Paid पास अनलॉक करें', 'Unlock Paid Pass'));
+      } else if (dp) dp.remove();
+    }
+    applyExamButtonLang_();
+  }
+
+  const _v1719OrigHome = window.renderAppHomeGrid_;
+  if (typeof _v1719OrigHome === 'function') {
+    window.renderAppHomeGrid_ = function() {
+      _v1719OrigHome();
+      syncScreenshotShield_();
+      applyAppLanguageChrome_();
+
+      const grid = document.querySelector('#ps16AppHome .ps16-grid');
+      if (grid && isStuIn()) {
+        if (PUB && PUB.querySystemOpen && !grid.querySelector('[data-rn1719="query"]')) {
+          const qTile = document.createElement('div');
+          qTile.className = 'ps16-tile';
+          qTile.dataset.rn1719 = 'query';
+          qTile.onclick = () => window.v1719OpenStudentQueryModal();
+          qTile.innerHTML = `<div class="ps16-tile-ic" style="background:#e0f2fe;">💬</div><div class="ps16-tile-lbl">${tr_('सहायता / संदेश', 'Help / Query')}</div><div class="ps16-tile-sub">${tr_('एडमिन को संदेश भेजें', 'Message Admin')}</div>`;
+          grid.appendChild(qTile);
+        }
+        if (PUB && PUB.paidConfigPublic && PUB.paidConfigPublic.enabled && !grid.querySelector('[data-rn1719="paid"]')) {
+          const st = PAID_STATUS || loadCachedPaid_();
+          const isAct = !!(st && st.active);
+          const pTile = document.createElement('div');
+          pTile.className = 'ps16-tile';
+          pTile.dataset.rn1719 = 'paid';
+          pTile.onclick = () => window.v1719OpenPaidModal();
+          pTile.innerHTML = `<div class="ps16-tile-ic" style="background:#fef3c7;">👑</div><div class="ps16-tile-lbl">${isAct ? tr_('PRO सक्रिय', 'PRO Active') : tr_('Paid पास लें', 'Get Paid Pass')}</div><div class="ps16-tile-sub">${isAct ? ('वैध: ' + esc(st.validUntil)) : tr_('सभी भर्तियाँ अनलॉक', 'Unlock All Exams')}</div>`;
+          grid.appendChild(pTile);
+        }
+      }
+    };
+  }
+
+  const _v1720OrigDQ = window.renderDailyQ;
+  if (typeof _v1720OrigDQ === 'function') window.renderDailyQ = function() { _v1720OrigDQ(); applyExamButtonLang_(); };
+  const _v1720OrigCBT = window.renderCBT;
+  if (typeof _v1720OrigCBT === 'function') window.renderCBT = function() { _v1720OrigCBT(); applyExamButtonLang_(); };
+
+  // --- STUDENT QUERY / SUPPORT DESK MODAL ---
+  window.v1719OpenStudentQueryModal = async function() {
+    if (!isStuIn()) return openUnifiedLogin('student');
+    openModal('<div class="between mb"><h3 style="color:var(--navy);">💬 ' + tr_('छात्र सहायता डेस्क', 'Student Help Desk') + '</h3><button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button></div><div class="alert a-info">लोड हो रहा है...</div>');
+    try {
+      const r = await rpc('getStudentQueries', PROF.RegNo);
+      const list = (r && r.ok && Array.isArray(r.queries)) ? r.queries : [];
+      const rows = list.map(q =>
+        `<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px;margin-bottom:8px;">` +
+          `<div class="between"><b>${esc(q.Subject)}</b><span class="badge ${q.Status==='REPLIED'?'b-on':'b-warn'}">${esc(q.Status)}</span></div>` +
+          `<div style="font-size:12.5px;color:#334155;margin-top:4px;">${esc(q.Message)}</div>` +
+          (q.AdminReply ? `<div class="alert a-ok" style="margin:6px 0 0;font-size:12px;"><b>एडमिन का उत्तर:</b> ${esc(q.AdminReply)}</div>` : '') +
+          `<div style="font-size:11px;color:#64748b;margin-top:4px;">🕒 ${esc(q.CreatedAt || '')}</div>` +
+        `</div>`
+      ).join('') || '<div class="alert a-info">अभी आपने कोई संदेश नहीं भेजा है।</div>';
+
+      openModal(
+        `<div class="between mb"><h3 style="color:var(--navy);">💬 ${tr_('एडमिन को संदेश भेजें', 'Send Query to Admin')}</h3><button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button></div>` +
+        `<div class="grid mb">` +
+          `<div><label>${tr_('विषय', 'Subject')} *</label><input id="rn1719_qsub" placeholder="जैसे: मॉक टेस्ट / PDF / लॉगिन समस्या"></div>` +
+          `<div><label>${tr_('आपका संदेश', 'Your Message')} *</label><textarea id="rn1719_qmsg" rows="3" placeholder="अपनी समस्या विस्तार से लिखें..."></textarea></div>` +
+          `<button type="button" class="btn btn-blue w100" onclick="v1719SendStudentQuery()">📨 ${tr_('संदेश भेजें', 'Send Message')}</button>` +
+        `</div>` +
+        `<h4 class="mb">📜 ${tr_('मेरे पिछले संदेश', 'My Previous Queries')} (${list.length})</h4><div style="max-height:42vh;overflow-y:auto;">${rows}</div>`
+      );
+    } catch (e) { closeModal(); alert('सहायता डेस्क अभी लोड नहीं हो सका।'); }
+  };
+
+  window.v1719SendStudentQuery = async function() {
+    const sub = ($('rn1719_qsub').value || '').trim(), msg = ($('rn1719_qmsg').value || '').trim();
+    if (!sub || msg.length < 4) return alert('कृपया विषय और संदेश लिखें।');
+    showLoader(true);
+    try {
+      const r = await rpc('submitStudentQuery', PROF.RegNo, sub, msg);
+      showLoader(false);
+      if (!r || !r.ok) return alert(safeErr(r && r.error));
+      alert('✅ ' + r.message);
+      window.v1719OpenStudentQueryModal();
+    } catch (e) { showLoader(false); alert('कृपया थोड़ी देर बाद प्रयास करें।'); }
+  };
+
+  // --- STUDENT PAID VERSION MODAL (UPI DEEP-LINK + UTR SUBMIT) ---
+  window.v1719OpenPaidModal = function(customErr) {
+    if (!isStuIn()) return openUnifiedLogin('student');
+    const cfg = (PUB && PUB.paidConfigPublic) || { plans: [], upiId: '', upiName: 'RANKNAGAR' };
+    const plans = Array.isArray(cfg.plans) && cfg.plans.length ? cfg.plans : [{ id: 'P30', title: '1 Month All-Exam Pass', days: 30, price: 99 }];
+    const st = PAID_STATUS || loadCachedPaid_() || {};
+    const statusBanner = st.active
+      ? `<div class="alert a-ok">👑 आपका <b>${esc(st.planTitle)}</b> सक्रिय है — वैधता: <b>${esc(st.validUntil)}</b></div>`
+      : (st.pendingSubId ? `<div class="alert a-info">⏳ आपका पिछला भुगतान अनुरोध (<b>${esc(st.pendingSubId)}</b>) एडमिन की पुष्टि के लिए लंबित है।</div>` : '');
+
+    const planCards = plans.map((pl, idx) => {
+      const upiUrl = cfg.upiId
+        ? `upi://pay?pa=${encodeURIComponent(cfg.upiId)}&pn=${encodeURIComponent(cfg.upiName || 'RANKNAGAR')}&am=${encodeURIComponent(String(Number(pl.price || 0).toFixed(2)))}&cu=INR&tn=${encodeURIComponent('RANKNAGAR ' + (PROF.RegNo || '') + ' ' + pl.id)}`
+        : '';
+      return `<div style="border:1.5px solid ${idx===1?'#f59e0b':'#cbd5e1'};border-radius:12px;padding:11px;background:${idx===1?'#fffbeb':'#fff'};margin-bottom:8px;">` +
+        `<div class="between"><b>${esc(pl.title)}</b><span class="badge b-on" style="font-size:13px;">₹${esc(String(pl.price))} / ${esc(String(pl.days))} दिन</span></div>` +
+        `<div class="flex mt" style="gap:6px;flex-wrap:wrap;">` +
+          (upiUrl ? `<a href="${esc(upiUrl)}" class="btn btn-green btn-sm" style="text-decoration:none;">📱 UPI App से ₹${esc(String(pl.price))} भरें</a>` : '') +
+          (cfg.paymentLink ? `<a href="${esc(cfg.paymentLink)}" target="_blank" rel="noopener" class="btn btn-blue btn-sm" style="text-decoration:none;">💳 Payment Link खोलें</a>` : '') +
+          `<button type="button" class="btn btn-out btn-sm" onclick="$('rn1719_sub_plan').value='${escJs(pl.id)}'">इस प्लान को चुनें</button>` +
+        `</div>` +
+      `</div>`;
+    }).join('');
+
+    openModal(
+      `<div class="between mb"><h3 style="color:var(--navy);">👑 RANKNAGAR Paid Pass</h3><button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button></div>` +
+      (customErr ? `<div class="alert a-warn" style="margin-top:0;">${esc(customErr)}</div>` : '') +
+      statusBanner +
+      `<div style="font-size:12.5px;color:#334155;margin-bottom:10px;">${esc(cfg.benefits || '')}</div>` +
+      (cfg.upiId ? `<div class="alert a-info" style="font-size:12.5px;"><b>आधिकारिक UPI ID:</b> <code>${esc(cfg.upiId)}</code> (${esc(cfg.upiName || 'RANKNAGAR')})</div>` : '') +
+      planCards +
+      `<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px;margin-top:8px;">` +
+        `<b style="font-size:13px;">✅ भुगतान करने के बाद UTR / Transaction ID जमा करें:</b>` +
+        `<div class="grid g2 mt">` +
+          `<div><label>चुना हुआ प्लान</label><select id="rn1719_sub_plan">${plans.map(p => `<option value="${esc(p.id)}">${esc(p.title)} (₹${esc(String(p.price))})</option>`).join('')}</select></div>` +
+          `<div><label>12-अंकों का UPI UTR / Ref No. *</label><input id="rn1719_sub_utr" placeholder="जैसे: 434712345678"></div>` +
+        `</div>` +
+        `<button type="button" class="btn btn-green w100 mt" onclick="v1719SubmitPaidUtr()">🚀 भुगतान पुष्टि हेतु जमा करें</button>` +
+      `</div>`
+    );
+  };
+
+  window.v1719SubmitPaidUtr = async function() {
+    const pid = $('rn1719_sub_plan').value, utr = ($('rn1719_sub_utr').value || '').trim();
+    if (utr.length < 6) return alert('कृपया सही UPI UTR / Transaction ID लिखें।');
+    showLoader(true);
+    try {
+      const r = await rpc('submitPaidRequest', PROF.RegNo, pid, utr);
+      showLoader(false);
+      if (!r || !r.ok) return alert(safeErr(r && r.error));
+      alert('✅ ' + r.message);
+      closeModal();
+      const sr = await rpc('getStudentPaidStatus', PROF.RegNo);
+      if (sr && sr.ok) { saveCachedPaid_(sr.paidStatus); renderAppHomeGrid_(); }
+    } catch (e) { showLoader(false); alert('कृपया पुनः प्रयास करें।'); }
+  };
+
+  // --- MULTI-PDF UPLOAD FOR CA PDF MANAGER (UNLIMITED PDFs WITH SAFE SEQUENTIAL PACING) ---
+  window.v1613AdmUploadPdf = async function() {
+    const fEl = $('v1613_ufile');
+    const files = fEl && fEl.files ? Array.from(fEl.files) : [];
+    if (!files.length) return alert('कृपया कम से कम 1 PDF फाइल चुनें (आप एक साथ जितनी चाहें PDF चुन सकते हैं)।');
+    const fk = $('v1613_af').value, lg = $('v1613_al').value || 'HI', baseTtl = ($('v1613_at').value || '').trim();
+    const okList = [], errList = [];
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      if (f.size > 15 * 1024 * 1024) { errList.push(f.name + ' (>15 MB)'); continue; }
+      showLoader(true, `📤 CA PDF अपलोड (${i + 1}/${files.length}): "${f.name}"...`);
+      try {
+        const b64 = await readDataUrl_(f);
+        const ttl = files.length === 1 ? baseTtl : (baseTtl ? `${baseTtl} (${i + 1})` : '');
+        const r = await rpc('adminUploadCaPdf', ADM_PASS, fk, lg, ttl, f.name, b64);
+        if (r && r.ok) okList.push(f.name);
+        else errList.push(f.name + ': ' + ((r && r.error) || 'Failed'));
+      } catch (e) { errList.push(f.name + ': ' + (e.message || e)); }
+      if (i < files.length - 1) await sleep(400);
+    }
+    showLoader(false);
+    fEl.value = ''; $('v1613_at').value = '';
+    window.v1720OnCaFilesPick(fEl);
+    window.__RN_PDF_LIST = null;
+    alert(`📤 मल्टी-PDF अपलोड पूरा!\n✅ सफल: ${okList.length} PDF` + (errList.length ? `\n❌ असफल:\n${errList.join('\n')}` : ''));
+    refreshAdminData();
+  };
+
+  // --- ADMIN FOLDERS (SYLLABUS + DIFFICULTY AT BOTTOM + NOTIFICATIONS AT BOTTOM) ---
+  window.v1719OpenSylFolder = function(bId) { ADM_SYL_BHARTI = bId || ''; renderAdminSyllabusFolders_(); };
+  window.v1719OpenDiffRoot = function(open) { ADM_DIFF_ROOT_OPEN = !!open; if (!open) ADM_DIFF_BHARTI = ''; renderAdminDifficultyFolders_(); };
+  window.v1719OpenDiffFolder = function(bId) { ADM_DIFF_ROOT_OPEN = true; ADM_DIFF_BHARTI = bId || ''; renderAdminDifficultyFolders_(); };
+  window.v1719OpenNotifFolder = function(bId) { ADM_NOTIF_ROOT_OPEN = true; ADM_NOTIF_BHARTI = bId || ''; renderAdminNotifFolders_(); };
+  window.v1719CloseNotifRoot = function() { ADM_NOTIF_ROOT_OPEN = false; ADM_NOTIF_BHARTI = ''; renderAdminNotifFolders_(); };
+
+  function renderAdminSyllabusFolders_() {
+    const box = $('admBlueprintsTable');
+    if (!box || !ADM_DATA) return;
+    const bps = Array.isArray(ADM_DATA.blueprints) ? ADM_DATA.blueprints : [];
+    const cfg = ADM_DATA.bhartiConfig || {};
+    if (!bps.length) return;
+    const byB = {};
+    bps.forEach(bp => { const b = bp.Bharti || 'OTHER'; if (!byB[b]) byB[b] = []; byB[b].push(bp); });
+
+    const topBar = `<div id="v172ReanalyzeAllBar" class="between mb" style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:8px 10px;gap:8px;flex-wrap:wrap;">` +
+      `<span style="font-size:12px;color:#166534;"><b>📂 सिलेबस फ़ोल्डर (${Object.keys(byB).length} भर्तियाँ • ${bps.length} पोस्ट)</b></span>` +
+      `<button type="button" class="btn btn-green btn-sm" onclick="v172ReanalyzeAllBps()">🔄 सभी पुरानी भर्तियाँ री-चेक करें (${bps.length})</button>` +
+    `</div>`;
+
+    if (!ADM_SYL_BHARTI || !byB[ADM_SYL_BHARTI]) {
+      ADM_SYL_BHARTI = '';
+      const cards = Object.keys(byB).map(bId => {
+        const list = byB[bId], liveCnt = list.filter(x => x.isReady).length;
+        const lbl = (cfg[bId] && cfg[bId].label) || bId;
+        return `<button type="button" class="rn1719-fcard" onclick="v1719OpenSylFolder('${escJs(bId)}')">` +
+          `<div class="between"><span style="font-size:22px;">📁</span><span class="badge b-info">${list.length} पोस्ट</span></div>` +
+          `<div style="font-weight:800;font-size:13.5px;margin-top:6px;color:#0f172a;">${esc(lbl)}</div>` +
+          `<div style="font-size:11.5px;color:#475569;margin-top:3px;">✅ ${liveCnt} LIVE • ⏳ ${list.length - liveCnt} DRAFT</div>` +
+        `</button>`;
+      }).join('');
+      box.innerHTML = topBar + `<div class="rn1719-fgrid">${cards}</div>`;
+      return;
+    }
+
+    const bLbl = (cfg[ADM_SYL_BHARTI] && cfg[ADM_SYL_BHARTI].label) || ADM_SYL_BHARTI;
+    const rows = byB[ADM_SYL_BHARTI].map(bp => {
+      const papers = Array.isArray(bp.samplePapers) ? bp.samplePapers : [];
+      const df = bp.combinedDifficulty || { easy: 35, moderate: 45, hard: 20 };
+      const stB = bp.isReady ? `<span class="badge b-on">✅ LIVE (${papers.length} सैंपल)</span>` : `<span class="badge b-warn">⏳ DRAFT</span>`;
+      const caB = bp.hasCurrentAffairs ? `<span class="badge b-info" style="margin-left:4px;">📰 घटना चक्र</span>` : '';
+      const syl = bp.syllabusUploaded ? `<div style="font-size:12px;color:#166534;"><b>सिलेबस:</b> ${esc(bp.syllabusFile || 'OK')} (<b>${bp.totalQuestions}Q / ${bp.durationMinutes}m</b>)</div>` : `<div style="font-size:12px;color:#b91c1c;"><b>सिलेबस:</b> ❌ बाकी</div>`;
+      const tr = papers.length ? `<div style="font-size:12px;background:#eff6ff;padding:5px 7px;border-radius:6px;margin:5px 0;color:#1e3a8a;"><b>📊 संयुक्त ट्रेंड (${papers.length}):</b> सरल ${df.easy}% • मध्यम ${df.moderate}% • कठिन ${df.hard}%<br><small>${esc(bp.combinedTrendSummary || '')}</small></div>` : `<div style="font-size:12px;color:#b91c1c;"><b>सैंपल पेपर:</b> ❌ बाकी</div>`;
+      const smpList = papers.map((sp, i) => {
+        const sd = sp.difficulty || { easy: 35, moderate: 45, hard: 20 };
+        const nm = sp.driveUrl ? `<a href="${esc(sp.driveUrl)}" target="_blank" style="color:var(--blue);font-weight:700;text-decoration:none;">📄 ${i+1}. ${esc(sp.fileName)}</a>` : `<b>📄 ${i+1}. ${esc(sp.fileName)}</b>`;
+        return `<div class="between" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:4px 7px;margin-top:4px;font-size:11.5px;"><div>${nm} <span class="badge b-info">E:${sd.easy}% M:${sd.moderate}% H:${sd.hard}%</span></div><button type="button" class="btn btn-red btn-sm" onclick="admDelSingleSample('${escJs(bp.Bharti)}','${escJs(bp.PostFolder)}','${escJs(sp.id)}','${escJs(sp.fileName)}')">🗑️</button></div>`;
+      }).join('');
+      return `<tr><td><b>${esc(bp.PostFolder)}</b><div style="margin-top:4px;">${stB}${caB}</div></td><td>${syl}${tr}${smpList}</td><td><div class="flex" style="gap:5px;flex-wrap:wrap;">` +
+        `<button type="button" class="btn btn-blue btn-sm" onclick="v14OpenEditBharti('${escJs(bp.Bharti)}','${escJs(bp.PostFolder)}')">✏️ एडिट</button>` +
+        `<button type="button" class="btn btn-purp btn-sm ps1618-split-btn" onclick="v1618OpenSplitModal('${escJs(bp.Bharti)}','${escJs(bp.PostFolder)}')">⚖️ स्प्लिट</button>` +
+        `<button type="button" class="btn btn-green btn-sm ps172-recheck-btn" onclick="v172ReanalyzeOneBp('${escJs(bp.Bharti)}','${escJs(bp.PostFolder)}')">🔄 री-चेक</button>` +
+        `<button type="button" class="btn btn-red btn-sm" onclick="admDelBp('${escJs(bp.BlueprintKey)}','${escJs(bp.Bharti)}','${escJs(bp.PostFolder)}')">सब हटाएँ</button>` +
+      `</div></td></tr>`;
+    });
+    box.innerHTML = topBar +
+      `<div class="between mb"><button type="button" class="btn btn-out btn-sm" onclick="v1719OpenSylFolder('')">⬅️ सभी भर्ती फ़ोल्डर</button><b>📁 ${esc(bLbl)}</b></div>` +
+      tbl(['पोस्ट','सिलेबस, ट्रेंड व सैंपल पेपर्स','कार्रवाई'], rows, 'कोई पोस्ट नहीं।');
+  }
+
+  function renderAdminDifficultyFolders_() {
+    const aiTab = $('atab-ai'), dc = $('admDifficultyCard');
+    if (!aiTab || !dc || !ADM_DATA) return;
+    // ALWAYS place Difficulty Level Card at VERY BOTTOM of AI tab!
+    aiTab.appendChild(dc);
+
+    const cfg = ADM_DATA.bhartiConfig || {};
+    const dCfg = ADM_DATA.difficultyConfig || { level: 'MODERATE', labelHi: 'मध्यम (सिलेबस मानक स्तर)', easy: 25, moderate: 50, hard: 25, presets: [], rows: [] };
+    const presets = (Array.isArray(dCfg.presets) && dCfg.presets.length) ? dCfg.presets : [
+      { key: 'EASY', labelHi: '1. सरल (बुनियादी स्तर)', easy: 45, moderate: 40, hard: 15 },
+      { key: 'MODERATE', labelHi: '2. मध्यम (सिलेबस मानक स्तर)', easy: 25, moderate: 50, hard: 25 },
+      { key: 'HIGH', labelHi: '3. कठिन (उच्च परीक्षा स्तर)', easy: 10, moderate: 45, hard: 45 },
+      { key: 'VERY_HARD', labelHi: '4. अति कठिन (मेरिट डिसाइडर)', easy: 5, moderate: 30, hard: 65 },
+      { key: 'EXTREME', labelHi: '5. अल्ट्रा हार्ड (उच्चतम स्तर)', easy: 0, moderate: 20, hard: 80 }
+    ];
+    const mkSelOpts = curLv => presets.map(pr => `<option value="${pr.key}" ${pr.key===curLv?'selected':''}>${esc(pr.labelHi)} (${pr.easy}/${pr.moderate}/${pr.hard})</option>`).join('');
+    const lvBadge = lv => lv === 'EASY' ? 'b-on' : (lv === 'MODERATE' ? 'b-info' : (lv === 'HIGH' ? 'b-warn' : 'b-red'));
+
+    let allRows = Array.isArray(dCfg.rows) && dCfg.rows.length ? dCfg.rows : [];
+    if (!allRows.length) {
+      Object.keys(cfg).forEach(bId => {
+        const bObj = cfg[bId];
+        (bObj.posts || []).forEach(pN => {
+          allRows.push({ bharti: bId, bhartiLabel: bObj.label || bId, postFolder: pN, level: 'MODERATE', labelHi: 'मध्यम (सिलेबस मानक स्तर)', easy: 25, moderate: 50, hard: 25, isCustom: false });
+        });
+      });
+    }
+    const byB = {};
+    allRows.forEach(rw => { const b = rw.bharti || 'OTHER'; if (!byB[b]) byB[b] = []; byB[b].push(rw); });
+
+    const hdrHtml = `<div class="between mb" style="gap:8px;flex-wrap:wrap;"><h3 style="color:#9a3412;">🎚️ भर्ती-वार प्रश्न कठिनाई स्तर कंट्रोल (फ़ोल्डर अनुसार)</h3><span class="badge b-warn">${Object.keys(byB).length} भर्तियाँ</span></div>`;
+
+    if (!ADM_DIFF_ROOT_OPEN) {
+      dc.innerHTML = hdrHtml +
+        `<div class="rn1719-fgrid"><button type="button" class="rn1719-fcard" style="background:#fff7ed;border-color:#fb923c;" onclick="v1719OpenDiffRoot(true)">` +
+          `<div class="between"><span style="font-size:24px;">📁</span><span class="badge b-warn">${allRows.length + 1} सेटिंग्स</span></div>` +
+          `<div style="font-weight:800;font-size:14px;margin-top:6px;color:#9a3412;">🎚️ टेस्ट लेवल कंट्रोल फ़ोल्डर खोलें</div>` +
+          `<div style="font-size:11.5px;color:#475569;margin-top:3px;">सभी भर्तियों व CA PDF का कठिनाई स्तर सेट करें →</div>` +
+        `</button></div>`;
+      return;
+    }
+
+    if (!ADM_DIFF_BHARTI) {
+      const caCard = `<button type="button" class="rn1719-fcard" style="background:#eff6ff;border-color:#93c5fd;" onclick="v1719OpenDiffFolder('__CA__')">` +
+        `<div class="between"><span style="font-size:22px;">📰</span><span class="badge ${lvBadge(dCfg.level)}">${esc(dCfg.level)}</span></div>` +
+        `<div style="font-weight:800;font-size:13.5px;margin-top:6px;">दैनिक करंट अफेयर्स PDF</div>` +
+        `<div style="font-size:11.5px;color:#475569;margin-top:3px;">E ${dCfg.easy}% • M ${dCfg.moderate}% • H ${dCfg.hard}%</div>` +
+      `</button>`;
+      const bCards = Object.keys(byB).map(bId => {
+        const lbl = (cfg[bId] && cfg[bId].label) || bId;
+        return `<button type="button" class="rn1719-fcard" onclick="v1719OpenDiffFolder('${escJs(bId)}')">` +
+          `<div class="between"><span style="font-size:22px;">📂</span><span class="badge b-info">${byB[bId].length} पोस्ट</span></div>` +
+          `<div style="font-weight:800;font-size:13.5px;margin-top:6px;">${esc(lbl)}</div>` +
+          `<div style="font-size:11.5px;color:#475569;margin-top:3px;">लेवल सेट करने के लिए खोलें →</div>` +
+        `</button>`;
+      }).join('');
+      dc.innerHTML = hdrHtml +
+        `<div class="between mb"><button type="button" class="btn btn-out btn-sm" onclick="v1719OpenDiffRoot(false)">⬅️ फ़ोल्डर बंद करें</button><b>📁 भर्ती चुनें</b></div>` +
+        `<div class="rn1719-fgrid">${caCard}${bCards}</div>`;
+      return;
+    }
+
+    if (ADM_DIFF_BHARTI === '__CA__') {
+      dc.innerHTML = hdrHtml +
+        `<div class="between mb"><button type="button" class="btn btn-out btn-sm" onclick="v1719OpenDiffFolder('')">⬅️ सभी भर्ती फ़ोल्डर</button><b>📰 CA PDF लेवल</b></div>` +
+        `<div class="between" style="background:#eff6ff;padding:10px;border-radius:10px;flex-wrap:wrap;gap:8px;">` +
+          `<div><span class="badge ${lvBadge(dCfg.level)}">${esc(dCfg.labelHi)}</span> <small>E ${dCfg.easy}% • M ${dCfg.moderate}% • H ${dCfg.hard}%</small></div>` +
+          `<div class="flex" style="gap:5px;"><button type="button" class="btn btn-amber btn-sm" onclick="v178SetDiffLevel('DOWN','GLOBAL','')">➖</button><button type="button" class="btn btn-red btn-sm" onclick="v178SetDiffLevel('UP','GLOBAL','')">➕</button><select style="max-width:210px;font-size:11.5px;padding:4px 6px;" onchange="v178SetDiffLevel(this.value,'GLOBAL','')">${mkSelOpts(dCfg.level)}</select></div>` +
+        `</div>`;
+      return;
+    }
+
+    const list = byB[ADM_DIFF_BHARTI] || [];
+    const bLbl = (cfg[ADM_DIFF_BHARTI] && cfg[ADM_DIFF_BHARTI].label) || ADM_DIFF_BHARTI;
+    const rows = list.map(rw => {
+      const bJs = escJs(rw.bharti), pJs = escJs(rw.postFolder);
+      return `<tr><td><b>${esc(rw.postFolder)}</b></td><td><span class="badge ${lvBadge(rw.level)}">${esc(rw.labelHi)}</span><br><small>E ${rw.easy}% • M ${rw.moderate}% • H ${rw.hard}%</small></td>` +
+        `<td><div class="flex" style="gap:5px;flex-wrap:wrap;"><button type="button" class="btn btn-amber btn-sm" onclick="v178SetDiffLevel('DOWN','${bJs}','${pJs}')">➖</button><button type="button" class="btn btn-red btn-sm" onclick="v178SetDiffLevel('UP','${bJs}','${pJs}')">➕</button><select style="max-width:200px;font-size:11.5px;padding:4px 6px;" onchange="v178SetDiffLevel(this.value,'${bJs}','${pJs}')">${mkSelOpts(rw.level)}</select>${rw.isCustom ? `<button type="button" class="btn btn-out btn-sm" onclick="v178SetDiffLevel('RESET','${bJs}','${pJs}')">↺</button>` : ''}</div></td></tr>`;
+    });
+    dc.innerHTML = hdrHtml +
+      `<div class="between mb"><button type="button" class="btn btn-out btn-sm" onclick="v1719OpenDiffFolder('')">⬅️ सभी भर्ती फ़ोल्डर</button><b>📂 ${esc(bLbl)}</b></div>` +
+      tbl(['पोस्ट','कठिनाई स्तर','बदलें'], rows, 'कोई पोस्ट नहीं।');
+  }
+
+  function renderAdminNotifFolders_() {
+    const tab = $('atab-email'), card = $('v164AdmNotifCard');
+    if (!tab || !card || !ADM_DATA) return;
+    // ALWAYS place Notifications Card at VERY BOTTOM of Settings & Schedule Tab!
+    tab.appendChild(card);
+
+    const list = Array.isArray(ADM_DATA.notifications) ? ADM_DATA.notifications : [];
+    const cfg = ADM_DATA.bhartiConfig || {};
+    const byB = {};
+    list.forEach(n => { const k = n.Bharti || 'ALL'; if (!byB[k]) byB[k] = []; byB[k].push(n); });
+
+    let wrap = $('rn1719NotifFolderBox');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'rn1719NotifFolderBox';
+      const oldTbl = card.querySelector('.tbl-wrap') || card.querySelector('table');
+      if (oldTbl) oldTbl.replaceWith(wrap);
+      else card.appendChild(wrap);
+    } else {
+      card.querySelectorAll('.tbl-wrap').forEach(el => { if (!wrap.contains(el)) el.remove(); });
+    }
+
+    if (!ADM_NOTIF_ROOT_OPEN) {
+      wrap.innerHTML =
+        `<div class="rn1719-fgrid"><button type="button" class="rn1719-fcard" style="background:#eff6ff;border-color:#93c5fd;" onclick="v1719OpenNotifFolder('')">` +
+          `<div class="between"><span style="font-size:24px;">📁</span><span class="badge b-info">${list.length} नोटिफिकेशन</span></div>` +
+          `<div style="font-weight:800;font-size:14px;margin-top:6px;">🔔 भर्ती-वार नोटिफिकेशन फ़ोल्डर</div>` +
+          `<div style="font-size:11.5px;color:#475569;margin-top:3px;">${Object.keys(byB).length} भर्ती फ़ोल्डर खोलने के लिए क्लिक करें →</div>` +
+        `</button></div>`;
+      return;
+    }
+
+    if (!ADM_NOTIF_BHARTI || !byB[ADM_NOTIF_BHARTI]) {
+      const fCards = Object.keys(byB).map(bId => {
+        const lbl = bId === 'ALL' ? 'सभी भर्तियाँ / CA PDF (ALL)' : ((cfg[bId] && cfg[bId].label) || bId);
+        return `<button type="button" class="rn1719-fcard" onclick="v1719OpenNotifFolder('${escJs(bId)}')">` +
+          `<div class="between"><span style="font-size:22px;">📂</span><span class="badge b-on">${byB[bId].length}</span></div>` +
+          `<div style="font-weight:800;font-size:13px;margin-top:6px;">${esc(lbl)}</div>` +
+        `</button>`;
+      }).join('') || '<div class="alert a-info">अभी कोई नोटिफिकेशन नहीं है।</div>';
+      wrap.innerHTML =
+        `<div class="between mb mt"><button type="button" class="btn btn-out btn-sm" onclick="v1719CloseNotifRoot()">⬅️ फ़ोल्डर बंद करें</button><b>📁 भर्ती-वार नोटिफिकेशन फ़ोल्डर</b></div>` +
+        `<div class="rn1719-fgrid">${fCards}</div>`;
+      return;
+    }
+
+    const lbl = ADM_NOTIF_BHARTI === 'ALL' ? 'सभी भर्तियाँ / CA PDF' : ((cfg[ADM_NOTIF_BHARTI] && cfg[ADM_NOTIF_BHARTI].label) || ADM_NOTIF_BHARTI);
+    const rows = byB[ADM_NOTIF_BHARTI].map(n =>
+      `<tr><td><b>${esc(n.Title)}</b><br><small>${esc(n.Body)}</small></td><td>${esc(n.PostFolder || n.Bharti)}</td><td><small>${esc(n.CreatedAt || '')}</small></td><td><button type="button" class="btn btn-red btn-sm" onclick="v164AdmDelNotif('${escJs(n.NotifId)}')">🗑️</button></td></tr>`
+    );
+    wrap.innerHTML =
+      `<div class="between mb mt"><button type="button" class="btn btn-out btn-sm" onclick="v1719OpenNotifFolder('')">⬅️ भर्ती फ़ोल्डर</button><b>📂 ${esc(lbl)} (${byB[ADM_NOTIF_BHARTI].length})</b></div>` +
+      tbl(['शीर्षक / संदेश','पोस्ट','समय','हटाएँ'], rows, 'कोई नोटिफिकेशन नहीं।');
+  }
+
+  // --- ADMIN SECURITY (SCREENSHOT TOGGLE) + QUERY DESK + PAID VERSION CARDS + STRICT CARD ORDERING ---
+  function mountAdminControlCards_() {
+    const tab = $('atab-email');
+    if (!tab || !ADM_DATA) return;
+    const s = ADM_DATA.settings || {}, cfg = ADM_DATA.bhartiConfig || {};
+
+    let secCard = $('rn1719SecControlCard');
+    if (!secCard) {
+      secCard = document.createElement('div');
+      secCard.id = 'rn1719SecControlCard';
+      secCard.className = 'card';
+      secCard.style.borderColor = '#818cf8';
+      tab.appendChild(secCard);
+    }
+    const ssOn = String(s.screenshotBlocked || 'false') === 'true';
+    const qOn = String(s.querySystemOpen || 'false') === 'true';
+    const qList = Array.isArray(ADM_DATA.studentQueries) ? ADM_DATA.studentQueries : [];
+    const openQ = qList.filter(x => x.Status === 'OPEN').length;
+    const qRows = qList.slice(0, 30).map(q =>
+      `<tr><td><b>${esc(q.StudentName)}</b><br><small>${esc(q.RegNo)} • ${esc(q.Mobile)}</small></td>` +
+      `<td><b>${esc(q.Subject)}</b><div style="font-size:12px;">${esc(q.Message)}</div>${q.AdminReply ? `<div style="font-size:11.5px;color:#15803d;margin-top:3px;"><b>उत्तर:</b> ${esc(q.AdminReply)}</div>` : ''}</td>` +
+      `<td><span class="badge ${q.Status==='OPEN'?'b-warn':'b-on'}">${esc(q.Status)}</span></td>` +
+      `<td><button type="button" class="btn btn-blue btn-sm" onclick="v1719AdminReplyModal('${escJs(q.QueryId)}','${escJs(q.Subject)}')">↩️ उत्तर दें</button></td></tr>`
+    );
+
+    secCard.innerHTML =
+      `<h3 class="mb">🛡️ सुरक्षा कंट्रोल (Screenshot Lock) व 💬 छात्र सवाल डेस्क</h3>` +
+      `<div class="grid g2 mb">` +
+        `<div class="between" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px;gap:8px;flex-wrap:wrap;">` +
+          `<div><b>📸 स्क्रीनशॉट सुरक्षा (Website + App)</b><br><small>${ssOn ? '🔒 अभी छात्रों के लिए Screenshot बंद (Blocked) है' : '🔓 अभी Screenshot चालू (Allowed) है'}</small></div>` +
+          `<button type="button" class="btn ${ssOn?'btn-red':'btn-green'} btn-sm" onclick="v1719ToggleSetting('screenshotBlocked','${ssOn?'false':'true'}')">${ssOn?'🔓 Allow करें':'🔒 Block करें'}</button>` +
+        `</div>` +
+        `<div class="between" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px;gap:8px;flex-wrap:wrap;">` +
+          `<div><b>💬 छात्र Query / संदेश सेवा</b> <span class="badge b-warn">${openQ} नए</span><br><small>${qOn ? '✅ अभी LIVE है (छात्र संदेश भेज सकते हैं)' : '❌ अभी बंद है'}</small></div>` +
+          `<button type="button" class="btn ${qOn?'btn-red':'btn-green'} btn-sm" onclick="v1719ToggleSetting('querySystemOpen','${qOn?'false':'true'}')">${qOn?'⏹️ बंद करें':'🚀 Live करें'}</button>` +
+        `</div>` +
+      `</div>` +
+      `<details class="ps-folder"><summary><span>💬 छात्र संदेश बॉक्स (${qList.length} कुल • ${openQ} लंबित)</span><span class="badge b-info">खोलें</span></summary><div class="ps-folder-body">` +
+        tbl(['छात्र','विषय व संदेश','स्थिति','कार्रवाई'], qRows, 'अभी कोई छात्र संदेश नहीं आया है।') +
+      `</div></details>`;
+
+    let paidCard = $('rn1719PaidAdminCard');
+    if (!paidCard) {
+      paidCard = document.createElement('div');
+      paidCard.id = 'rn1719PaidAdminCard';
+      paidCard.className = 'card';
+      paidCard.style.cssText = 'background:linear-gradient(135deg,#fffbeb,#fefce8);border:1.5px solid #f59e0b;';
+      tab.appendChild(paidCard);
+    }
+    const pc = ADM_DATA.paidConfig || { enabled: false, scope: 'ALL_BHARTI', bhartis: [], freePreviewCount: 1, upiId: '', upiName: 'RANKNAGAR', paymentLink: '', benefits: '', plans: [] };
+    const p0 = (pc.plans && pc.plans[0]) || { id: 'P30', title: '1 Month All-Exam Pass', days: 30, price: 99 };
+    const p1 = (pc.plans && pc.plans[1]) || { id: 'P90', title: '3 Months All-Exam Pass', days: 90, price: 249 };
+    const p2 = (pc.plans && pc.plans[2]) || { id: 'P365', title: '1 Year All-Exam Pass', days: 365, price: 699 };
+    const subs = Array.isArray(ADM_DATA.subscriptions) ? ADM_DATA.subscriptions : [];
+    const pendSubs = subs.filter(x => x.Status === 'PENDING').length;
+    const subRows = subs.slice(0, 35).map(sb =>
+      `<tr><td><b>${esc(sb.StudentName)}</b><br><small>${esc(sb.RegNo)} • ${esc(sb.Mobile)}</small></td>` +
+      `<td><b>${esc(sb.PlanTitle)}</b><br><small>₹${esc(sb.AmountINR)} • ${esc(sb.DurationDays)}d • UTR: <code>${esc(sb.TxnRef)}</code></small></td>` +
+      `<td><span class="badge ${sb.Status==='ACTIVE'?'b-on':(sb.Status==='PENDING'?'b-warn':'b-red')}">${esc(sb.Status)}</span>${sb.ValidUntil ? `<br><small>वैध: ${esc(sb.ValidUntil)}</small>` : ''}</td>` +
+      `<td><div class="flex" style="gap:4px;flex-wrap:wrap;">` +
+        (sb.Status === 'PENDING' ? `<button type="button" class="btn btn-green btn-sm" onclick="v1719DecideSub('${escJs(sb.SubId)}','APPROVE')">✅ Approve</button><button type="button" class="btn btn-red btn-sm" onclick="v1719DecideSub('${escJs(sb.SubId)}','REJECT')">❌ Reject</button>` : '') +
+        (sb.Status === 'ACTIVE' ? `<button type="button" class="btn btn-red btn-sm" onclick="v1719DecideSub('${escJs(sb.SubId)}','REVOKE')">बंद करें</button>` : '') +
+      `</div></td></tr>`
+    );
+
+    const bChecks = Object.keys(cfg).map(k =>
+      `<label style="display:inline-flex;align-items:center;gap:4px;margin-right:10px;font-size:12px;"><input type="checkbox" class="rn1719-pb-chk" value="${esc(k)}" ${(pc.bhartis||[]).indexOf(k)!==-1?'checked':''}> ${esc(cfg[k].label || k)}</label>`
+    ).join('');
+
+    paidCard.innerHTML =
+      `<div class="between mb" style="gap:8px;flex-wrap:wrap;">` +
+        `<h3 style="color:#92400e;">👑 Paid Version व सब्सक्रिप्शन कंट्रोल (Zero Code Edit)</h3>` +
+        `<span class="badge ${pc.enabled?'b-on':'b-off'}">${pc.enabled ? '🟢 PAID VERSION LIVE' : '⚪ FREE MODE (बंद)'}</span>` +
+      `</div>` +
+      `<div class="grid g3 mb">` +
+        `<div><label>Paid Version स्थिति</label><select id="rn1719_pm_on"><option value="false" ${!pc.enabled?'selected':''}>⚪ FREE (सबके लिए मुफ्त)</option><option value="true" ${pc.enabled?'selected':''}>👑 PAID VERSION LIVE</option></select></div>` +
+        `<div><label>लागू क्षेत्र (Scope)</label><select id="rn1719_pm_scope"><option value="ALL_BHARTI" ${pc.scope!=='CUSTOM_BHARTI'?'selected':''}>सभी भर्तियाँ (All Bhartis)</option><option value="CUSTOM_BHARTI" ${pc.scope==='CUSTOM_BHARTI'?'selected':''}>चुनी हुई भर्तियाँ</option></select></div>` +
+        `<div><label>फ्री डेमो टेस्ट संख्या</label><input id="rn1719_pm_free" type="number" min="0" max="20" value="${esc(String(pc.freePreviewCount))}"></div>` +
+        `<div><label>UPI ID (भुगतान प्राप्त करने हेतु)</label><input id="rn1719_pm_upi" value="${esc(pc.upiId || '')}" placeholder="yourname@upi"></div>` +
+        `<div><label>UPI प्राप्तकर्ता नाम</label><input id="rn1719_pm_upin" value="${esc(pc.upiName || 'RANKNAGAR')}"></div>` +
+        `<div><label>Payment Link (वैकल्पिक — Razorpay आदि)</label><input id="rn1719_pm_link" type="url" value="${esc(pc.paymentLink || '')}" placeholder="https://rzp.io/..."></div>` +
+      `</div>` +
+      `<div style="margin-bottom:8px;font-size:12px;"><b>यदि "चुनी हुई भर्तियाँ" चुना हो:</b><div class="mt">${bChecks}</div></div>` +
+      `<div class="grid g3 mb">` +
+        `<div><label>प्लान 1 (₹ मूल्य / दिन)</label><div class="flex"><input id="rn1719_p0_pr" type="number" value="${p0.price}" style="width:90px;"><input id="rn1719_p0_dy" type="number" value="${p0.days}" style="width:80px;"></div></div>` +
+        `<div><label>प्लान 2 (₹ मूल्य / दिन)</label><div class="flex"><input id="rn1719_p1_pr" type="number" value="${p1.price}" style="width:90px;"><input id="rn1719_p1_dy" type="number" value="${p1.days}" style="width:80px;"></div></div>` +
+        `<div><label>प्लान 3 (₹ मूल्य / दिन)</label><div class="flex"><input id="rn1719_p2_pr" type="number" value="${p2.price}" style="width:90px;"><input id="rn1719_p2_dy" type="number" value="${p2.days}" style="width:80px;"></div></div>` +
+      `</div>` +
+      `<button type="button" class="btn btn-green mb" onclick="v1719SavePaidCfg()">💾 Paid Version सेटिंग सेव / Live करें</button>` +
+      `<div class="flex mb" style="background:#fff;border:1px solid #fcd34d;border-radius:8px;padding:8px;gap:6px;flex-wrap:wrap;">` +
+        `<b style="font-size:12px;">🎁 डायरेक्ट VIP Pass दें:</b>` +
+        `<input id="rn1719_vip_id" placeholder="छात्र ID या मोबाइल" style="max-width:170px;">` +
+        `<input id="rn1719_vip_days" type="number" value="30" style="max-width:80px;" title="दिन">` +
+        `<button type="button" class="btn btn-amber btn-sm" onclick="v1719GrantVip()">👑 सक्रिय करें</button>` +
+      `</div>` +
+      `<details class="ps-folder"><summary><span>💳 भुगतान अनुरोध व सक्रिय सदस्य (${subs.length} कुल • ${pendSubs} लंबित)</span><span class="badge b-warn">${pendSubs} Pending</span></summary><div class="ps-folder-body">` +
+        tbl(['छात्र','प्लान व UTR','स्थिति','कार्रवाई'], subRows, 'अभी कोई भुगतान अनुरोध नहीं है।') +
+      `</div></details>`;
+
+    // Enforce exact clean card order inside #atab-email:
+    // 1. Admin Settings (TOP) -> 2. Security/Query -> 3. Paid Control -> 4. Email Logs -> 5. Notifications (VERY BOTTOM)
+    const settingsCard = $('set_reg') ? $('set_reg').closest('.card') : null;
+    if (settingsCard && settingsCard.parentNode === tab) {
+      tab.insertBefore(settingsCard, tab.firstChild);
+      settingsCard.insertAdjacentElement('afterend', secCard);
+      secCard.insertAdjacentElement('afterend', paidCard);
+    }
+  }
+
+  window.v1719ToggleSetting = async function(key, val) {
+    const upd = {}; upd[key] = val;
+    const r = await admCall('सेटिंग अपडेट हो रही है...', 'adminSaveSettings', ADM_PASS, upd);
+    if (r && r.ok) { alert('✅ सेटिंग अपडेट हो गई!'); refreshAdminData(); }
+  };
+
+  window.v1719AdminReplyModal = function(qid, sub) {
+    openModal(
+      `<div class="between mb"><h3 style="color:var(--navy);">↩️ छात्र सवाल का उत्तर दें</h3><button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button></div>` +
+      `<div class="alert a-info" style="margin-top:0;"><b>विषय:</b> ${esc(sub)}</div>` +
+      `<div class="grid">` +
+        `<div><label>आपका उत्तर *</label><textarea id="rn1719_adm_rep_txt" rows="3" placeholder="छात्र के लिए स्पष्ट उत्तर लिखें..."></textarea></div>` +
+        `<div class="flex" style="justify-content:flex-end;gap:8px;"><button type="button" class="btn btn-out" onclick="closeModal()">रद्द</button><button type="button" class="btn btn-green" onclick="v1719SubmitAdminReply('${escJs(qid)}')">📤 उत्तर भेजें</button></div>` +
+      `</div>`
+    );
+    setTimeout(() => { const el = $('rn1719_adm_rep_txt'); if (el) el.focus(); }, 60);
+  };
+
+  window.v1719SubmitAdminReply = async function(qid) {
+    const rep = ($('rn1719_adm_rep_txt') ? $('rn1719_adm_rep_txt').value : '').trim();
+    if (!rep) return alert('कृपया उत्तर लिखें।');
+    closeModal();
+    const r = await admCall('उत्तर भेजा जा रहा है...', 'adminReplyQuery', ADM_PASS, qid, rep, 'REPLIED');
+    if (r && r.ok) { alert('✅ ' + r.message); refreshAdminData(); }
+  };
+
+  window.v1719SavePaidCfg = async function() {
+    const bhartis = Array.from(document.querySelectorAll('.rn1719-pb-chk:checked')).map(c => c.value);
+    const payload = {
+      enabled: $('rn1719_pm_on').value === 'true',
+      scope: $('rn1719_pm_scope').value,
+      bhartis: bhartis,
+      freePreviewCount: Number($('rn1719_pm_free').value || 0),
+      upiId: ($('rn1719_pm_upi').value || '').trim(),
+      upiName: ($('rn1719_pm_upin').value || 'RANKNAGAR').trim(),
+      paymentLink: ($('rn1719_pm_link').value || '').trim(),
+      plans: [
+        { id: 'P30',  title: '1 Month All-Exam Pass',  price: Number($('rn1719_p0_pr').value || 99),  days: Number($('rn1719_p0_dy').value || 30),  tag: 'Monthly' },
+        { id: 'P90',  title: '3 Months All-Exam Pass', price: Number($('rn1719_p1_pr').value || 249), days: Number($('rn1719_p1_dy').value || 90),  tag: 'Popular' },
+        { id: 'P365', title: '1 Year All-Exam Pass',   price: Number($('rn1719_p2_pr').value || 699), days: Number($('rn1719_p2_dy').value || 365), tag: 'Best Value' }
+      ]
+    };
+    const r = await admCall('Paid Version सेव हो रहा है...', 'adminSavePaidConfig', ADM_PASS, payload);
+    if (r && r.ok) { alert(r.message); refreshAdminData(); }
+  };
+
+  window.v1719DecideSub = async function(sid, act) {
+    const ok = await window.psConfirm(`क्या आप इस भुगतान अनुरोध (${sid}) को ${act} करना चाहते हैं?`, {
+      okText: act === 'APPROVE' ? '✅ हाँ, Approve करें' : '⚠️ हाँ, आगे बढ़ें',
+      cancelText: 'रद्द करें',
+      danger: act !== 'APPROVE'
+    });
+    if (!ok) return;
+    const r = await admCall('अपडेट हो रहा है...', 'adminDecideSubscription', ADM_PASS, sid, act, '');
+    if (r && r.ok) { alert(r.message); refreshAdminData(); }
+  };
+
+  window.v1719GrantVip = async function() {
+    const id = ($('rn1719_vip_id').value || '').trim(), days = Number($('rn1719_vip_days').value || 30);
+    if (!id) return alert('कृपया छात्र ID या मोबाइल नंबर लिखें।');
+    const r = await admCall('VIP Pass सक्रिय हो रहा है...', 'adminGrantManualSub', ADM_PASS, id, days, 'Admin VIP Pass');
+    if (r && r.ok) { alert(r.message); $('rn1719_vip_id').value = ''; refreshAdminData(); }
+  };
+
+  // --- HOOK LIFECYCLE CLEANLY ---
+  const _v1719OrigSync = window.applySync;
+  if (typeof _v1719OrigSync === 'function') {
+    window.applySync = function(res, pw) {
+      if (res && res.student && res.student.PrefLang) {
+        try { localStorage.setItem(LANG_KEY, res.student.PrefLang); } catch (e) {}
+      }
+      _v1719OrigSync(res, pw);
+      if (res && res.paidStatus) saveCachedPaid_(res.paidStatus);
+      if (PUB && res) {
+        if (res.paidConfigPublic) PUB.paidConfigPublic = res.paidConfigPublic;
+        if (res.querySystemOpen !== undefined) PUB.querySystemOpen = res.querySystemOpen;
+        if (res.screenshotBlocked !== undefined) PUB.screenshotBlocked = res.screenshotBlocked;
+        savePub(PUB);
+      }
+      if (PROF && res && res.student && res.student.PrefLang) {
+        PROF.PrefLang = res.student.PrefLang;
+        saveProf(PROF);
+      }
+      renderAppHomeGrid_();
+      syncScreenshotShield_();
+    };
+  }
+
+  const _v1719OrigAdm = window.renderAdminDashboard;
+  if (typeof _v1719OrigAdm === 'function') {
+    window.renderAdminDashboard = function() {
+      _v1719OrigAdm();
+      const uEl = $('v1613_ufile');
+      if (uEl) uEl.setAttribute('multiple', 'multiple');
+      renderAdminSyllabusFolders_();
+      renderAdminDifficultyFolders_();
+      mountAdminControlCards_();
+      renderAdminNotifFolders_();
+      syncScreenshotShield_();
+    };
+  }
+
+  injectV1719Css_();
+  PAID_STATUS = loadCachedPaid_();
+  setTimeout(syncScreenshotShield_, 300);
+})();
+
+// =========================================================================
+// v17.22 ADMIN MOCK STUDIO UI: PDF -> MOCK CONVERTER & MANUAL MCQ BUILDER
+// Supports Daily Mini Mock, Full CBT Mock & Current Affairs (All Bhartis!)
+// =========================================================================
+(function() {
+  let STUDIO_TAB = 'pdf';
+  let MANUAL_QS = [];
+
+  function fillStudioPosts_() {
+    const bSel = $('rn1722_b'), pSel = $('rn1722_p');
+    if (!bSel || !pSel || !ADM_DATA) return;
+    const cfg = ADM_DATA.bhartiConfig || {}, b = bSel.value;
+    const ps = (cfg[b] && cfg[b].posts) || [];
+    pSel.innerHTML = ps.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+    fillStudioSubs_();
+  }
+
+  function fillStudioSubs_() {
+    const bSel = $('rn1722_b'), pSel = $('rn1722_p'), sSel = $('rn1722_s'), mSel = $('rn1722_m');
+    if (!bSel || !pSel || !sSel || !ADM_DATA) return;
+    const mode = mSel ? mSel.value : 'DAILY';
+    if (mode === 'CA_DAILY') {
+      sSel.innerHTML = '<option value="current_affairs">📰 समसामयिकी / करंट अफेयर्स (Current Affairs)</option>';
+      return;
+    }
+    const bps = Array.isArray(ADM_DATA.blueprints) ? ADM_DATA.blueprints : [];
+    const bp = bps.find(x => x.Bharti === bSel.value && x.PostFolder === pSel.value);
+    const subs = (bp && Array.isArray(bp.subjects) && bp.subjects.length)
+      ? bp.subjects
+      : [{ key: 'gk', name: 'सामान्य ज्ञान (GK)' }, { key: 'math', name: 'गणित (Math)' }, { key: 'reasoning', name: 'तर्कशक्ति (Reasoning)' }, { key: 'hindi', name: 'हिंदी (Hindi)' }, { key: 'current_affairs', name: 'समसामयिकी (CA)' }];
+    sSel.innerHTML = (mode === 'FULL' ? '<option value="">ऑटो (सभी सेक्शन PDF अनुसार)</option>' : '') +
+      subs.map(s => `<option value="${esc(s.key)}">${esc(s.name)}</option>`).join('');
+  }
+
+  window.v1722OnBhartiChange = fillStudioPosts_;
+  window.v1722OnPostOrModeChange = fillStudioSubs_;
+  window.v1722SwitchStudioTab = function(t) { STUDIO_TAB = t === 'manual' ? 'manual' : 'pdf'; renderStudioCard_(); };
+
+  window.v1722ConvertPdfToMock = async function() {
+    const fEl = $('rn1722_pdf_file'), f = fEl && fEl.files ? fEl.files[0] : null;
+    if (!f) return alert('कृपया प्रश्न-पत्र की PDF फाइल चुनें।');
+    if (f.size > 15 * 1024 * 1024) return alert('PDF फाइल 15 MB से कम होनी चाहिए।');
+    const mode = $('rn1722_m').value, b = $('rn1722_b').value, p = $('rn1722_p').value;
+    const subKey = $('rn1722_s').value, dt = $('rn1722_dt').value || (PUB && PUB.today) || '';
+    const title = ($('rn1722_ttl').value || '').trim();
+    showLoader(true, `📄 "${f.name}" से सभी MCQ, 4-विकल्प व्याख्या व चित्र सहित हल निकाले जा रहे हैं...`);
+    try {
+      const b64 = await readDataUrl_(f);
+      const r = await rpc('adminConvertPdfToMock', ADM_PASS, mode, b, p, subKey, dt, f.name, b64, title);
+      showLoader(false);
+      if (!r || !r.ok) return alert('❌ ' + ((r && r.error) || 'कन्वर्ट नहीं हो सका।'));
+      fEl.value = ''; $('rn1722_ttl').value = '';
+      alert(r.message);
+      refreshAdminData();
+    } catch (e) { showLoader(false); alert('❌ ' + (e.message || e)); }
+  };
+
+  window.v1722AddManualQ = function() {
+    const q = ($('rn1722_mq').value || '').trim();
+    const o0 = ($('rn1722_mo0').value || '').trim(), o1 = ($('rn1722_mo1').value || '').trim();
+    const o2 = ($('rn1722_mo2').value || '').trim(), o3 = ($('rn1722_mo3').value || '').trim();
+    const ans = Number($('rn1722_mans').value || 0);
+    const sol = ($('rn1722_msol').value || '').trim();
+    if (!q || !o0 || !o1 || !o2 || !o3) return alert('कृपया प्रश्न और चारों विकल्प (A, B, C, D) भरें।');
+    const optExp = [
+      ($('rn1722_me0').value || '').trim(), ($('rn1722_me1').value || '').trim(),
+      ($('rn1722_me2').value || '').trim(), ($('rn1722_me3').value || '').trim()
+    ];
+    MANUAL_QS.push({
+      q, q_en: ($('rn1722_mqen').value || '').trim(),
+      o: [o0, o1, o2, o3], ans,
+      sol: sol || `सही उत्तर (${String.fromCharCode(65 + ans)}) है।`,
+      opt_exp: optExp.some(Boolean) ? optExp : null,
+      extra_facts: ($('rn1722_mext').value || '').trim(),
+      sol_svg: ($('rn1722_msvg').value || '').trim()
+    });
+    ['rn1722_mq','rn1722_mqen','rn1722_mo0','rn1722_mo1','rn1722_mo2','rn1722_mo3','rn1722_msol','rn1722_me0','rn1722_me1','rn1722_me2','rn1722_me3','rn1722_mext','rn1722_msvg'].forEach(id => { if ($(id)) $(id).value = ''; });
+    renderManualList_();
+  };
+
+  window.v1722RemoveManualQ = function(idx) {
+    MANUAL_QS.splice(idx, 1);
+    renderManualList_();
+  };
+
+  window.v1722PublishManualMock = async function() {
+    if (!MANUAL_QS.length) return alert('कृपया पहले कम से कम 1 प्रश्न सूची में जोड़ें।');
+    const mode = $('rn1722_m').value, b = $('rn1722_b').value, p = $('rn1722_p').value;
+    const subKey = $('rn1722_s').value, dt = $('rn1722_dt').value || (PUB && PUB.today) || '';
+    const title = ($('rn1722_ttl').value || '').trim();
+    const r = await admCall('मैनुअल मॉक टेस्ट सेव व पब्लिश हो रहा है...', 'adminSaveManualMock', ADM_PASS, mode, b, p, subKey, dt, MANUAL_QS, title);
+    if (r && r.ok) {
+      MANUAL_QS = [];
+      alert(r.message);
+      refreshAdminData();
+    }
+  };
+
+  function renderManualList_() {
+    const box = $('rn1722_mlist');
+    if (!box) return;
+    if (!MANUAL_QS.length) { box.innerHTML = '<div class="alert a-info" style="margin:6px 0;">अभी 0 प्रश्न जुड़े हैं। ऊपर प्रश्न भरकर "➕ सूची में जोड़ें" दबाएँ।</div>'; return; }
+    box.innerHTML = MANUAL_QS.map((q, i) =>
+      `<div class="between" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:7px 9px;margin-top:6px;font-size:12px;">` +
+        `<div><b>Q${i + 1}.</b> ${esc(q.q.slice(0, 95))} <span class="badge b-on">उत्तर: ${String.fromCharCode(65 + q.ans)}</span></div>` +
+        `<button type="button" class="btn btn-red btn-sm" onclick="v1722RemoveManualQ(${i})">🗑️</button>` +
+      `</div>`
+    ).join('');
+  }
+
+  function renderStudioCard_() {
+    const aiTab = $('atab-ai');
+    if (!aiTab || !ADM_DATA) return;
+    let card = $('rn1722MockStudioCard');
+    if (!card) {
+      card = document.createElement('div');
+      card.id = 'rn1722MockStudioCard';
+      card.className = 'card';
+      card.style.cssText = 'background:linear-gradient(135deg,#f0fdf4,#eff6ff);border:1.5px solid #22c55e;';
+      const diffCard = $('admDifficultyCard');
+      if (diffCard && diffCard.parentNode === aiTab) aiTab.insertBefore(card, diffCard);
+      else aiTab.appendChild(card);
+    }
+
+    const cfg = ADM_DATA.bhartiConfig || {};
+    const bOpts = Object.keys(cfg).map(k => `<option value="${k}">${esc(cfg[k].label || k)}</option>`).join('');
+    const defDt = (PUB && PUB.today) || new Date().toISOString().slice(0, 10);
+
+    const bodyHtml = STUDIO_TAB === 'pdf'
+      ? `<div style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:11px;">` +
+          `<div class="alert a-ok" style="margin-top:0;font-size:12px;">कोई भी प्रश्न-पत्र PDF (किसी भी भर्ती या Current Affairs की) अपलोड करें — AI उससे सभी प्रश्न, 4-विकल्प विस्तृत व्याख्या, इतिहास/तथ्य व चित्र सहित हल निकालकर सीधे LIVE मॉक टेस्ट बना देगा!</div>` +
+          `<div class="flex" style="gap:8px;flex-wrap:wrap;align-items:center;">` +
+            `<input id="rn1722_pdf_file" type="file" accept="application/pdf" style="max-width:290px;">` +
+            `<button type="button" class="btn btn-green" onclick="v1722ConvertPdfToMock()">🚀 PDF को LIVE मॉक टेस्ट में बदलें</button>` +
+          `</div>` +
+        `</div>`
+      : `<div style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:11px;">` +
+          `<div class="grid g2 mb">` +
+            `<div><label>प्रश्न (हिंदी) *</label><textarea id="rn1722_mq" rows="2" placeholder="यहाँ प्रश्न लिखें..."></textarea></div>` +
+            `<div><label>Question (English — वैकल्पिक)</label><textarea id="rn1722_mqen" rows="2" placeholder="Optional English translation..."></textarea></div>` +
+          `</div>` +
+          `<div class="grid g2 mb">` +
+            `<div><label>विकल्प (A) *</label><input id="rn1722_mo0" placeholder="Option A"></div>` +
+            `<div><label>विकल्प (B) *</label><input id="rn1722_mo1" placeholder="Option B"></div>` +
+            `<div><label>विकल्प (C) *</label><input id="rn1722_mo2" placeholder="Option C"></div>` +
+            `<div><label>विकल्प (D) *</label><input id="rn1722_mo3" placeholder="Option D"></div>` +
+          `</div>` +
+          `<div class="grid g2 mb">` +
+            `<div><label>सही उत्तर *</label><select id="rn1722_mans"><option value="0">(A)</option><option value="1">(B)</option><option value="2">(C)</option><option value="3">(D)</option></select></div>` +
+            `<div><label>मुख्य विस्तृत हल (Solution) *</label><input id="rn1722_msol" placeholder="सही उत्तर की स्पष्ट व्याख्या..."></div>` +
+          `</div>` +
+          `<details class="ps-folder mb"><summary><span>🔍 चारों विकल्पों की व्याख्या + अतिरिक्त इतिहास/तथ्य + चित्र SVG (वैकल्पिक)</span><span class="badge b-info">खोलें</span></summary><div class="ps-folder-body">` +
+            `<div class="grid g2 mb">` +
+              `<div><label>(A) की व्याख्या</label><input id="rn1722_me0" placeholder="विकल्प A के बारे में..."></div>` +
+              `<div><label>(B) की व्याख्या</label><input id="rn1722_me1" placeholder="विकल्प B के बारे में..."></div>` +
+              `<div><label>(C) की व्याख्या</label><input id="rn1722_me2" placeholder="विकल्प C के बारे में..."></div>` +
+              `<div><label>(D) की व्याख्या</label><input id="rn1722_me3" placeholder="विकल्प D के बारे में..."></div>` +
+            `</div>` +
+            `<div class="mb"><label>📚 अतिरिक्त जानकारी / इतिहास / ट्रिक</label><textarea id="rn1722_mext" rows="2" placeholder="जैसे नदी का उद्गम, लंबाई, सहायक नदियाँ व पूरा इतिहास..."></textarea></div>` +
+            `<div><label>📐 Solution Diagram SVG (वैकल्पिक)</label><textarea id="rn1722_msvg" rows="2" placeholder="<svg viewBox='0 0 320 185' ...>...</svg>"></textarea></div>` +
+          `</div></details>` +
+          `<div class="flex mb" style="gap:8px;flex-wrap:wrap;">` +
+            `<button type="button" class="btn btn-blue" onclick="v1722AddManualQ()">➕ प्रश्न सूची में जोड़ें</button>` +
+            `<button type="button" class="btn btn-green" onclick="v1722PublishManualMock()">💾 सभी जुड़े प्रश्नों को LIVE मॉक सेव करें</button>` +
+          `</div>` +
+          `<div id="rn1722_mlist"></div>` +
+        `</div>`;
+
+    card.innerHTML =
+      `<div class="between mb" style="gap:8px;flex-wrap:wrap;">` +
+        `<h3 style="color:#166534;">📝 एडमिन मॉक स्टूडियो: PDF से मॉक बनाएँ या मैनुअल MCQ टाइप करें (सभी भर्तियाँ + CA)</h3>` +
+        `<div class="flex" style="gap:6px;">` +
+          `<button type="button" class="btn btn-sm ${STUDIO_TAB==='pdf'?'btn-green':'btn-out'}" onclick="v1722SwitchStudioTab('pdf')">📄 PDF → मॉक</button>` +
+          `<button type="button" class="btn btn-sm ${STUDIO_TAB==='manual'?'btn-blue':'btn-out'}" onclick="v1722SwitchStudioTab('manual')">✍️ मैनुअल MCQ (${MANUAL_QS.length})</button>` +
+        `</div>` +
+      `</div>` +
+      `<div class="grid g3 mb">` +
+        `<div><label>मॉक प्रकार (Mode)</label><select id="rn1722_m" onchange="v1722OnPostOrModeChange()"><option value="DAILY">⚡ दैनिक मिनी मॉक (Daily Mini)</option><option value="CA_DAILY">📰 करंट अफेयर्स मॉक (CA Quiz)</option><option value="FULL">💻 साप्ताहिक फुल CBT मॉक</option></select></div>` +
+        `<div><label>भर्ती चुनें</label><select id="rn1722_b" onchange="v1722OnBhartiChange()">${bOpts}</select></div>` +
+        `<div><label>पोस्ट चुनें</label><select id="rn1722_p" onchange="v1722OnPostOrModeChange()"></select></div>` +
+        `<div><label>विषय (Subject)</label><select id="rn1722_s"></select></div>` +
+        `<div><label>तारीख (Date)</label><input id="rn1722_dt" type="date" value="${esc(defDt)}"></div>` +
+        `<div><label>शीर्षक (वैकल्पिक)</label><input id="rn1722_ttl" placeholder="खाली छोड़ने पर ऑटो शीर्षक"></div>` +
+      `</div>` +
+      bodyHtml;
+
+    fillStudioPosts_();
+    if (STUDIO_TAB === 'manual') renderManualList_();
+  }
+
+  const _v1722OrigAdm = window.renderAdminDashboard;
+  if (typeof _v1722OrigAdm === 'function') {
+    window.renderAdminDashboard = function() {
+      _v1722OrigAdm();
+      renderStudioCard_();
+      const aiTab = $('atab-ai'), dc = $('admDifficultyCard');
+      if (aiTab && dc) aiTab.appendChild(dc);
+    };
+  }
+})();
+
+// =========================================================================
+// v17.25 SILENT SCREEN WAKE LOCK (EXAM + CA PDF READING — ZERO VISIBLE BADGE!)
+// Keeps screen always ON silently while student is giving a test OR reading CA PDF.
+// Auto-reacquires on visibilitychange, cleanly releases on exam/PDF exit!
+// =========================================================================
+(function() {
+  let wakeSentinel = null;
+  let wakeWanted = false;
+
+  function isScreenStayOnNeeded_() {
+    const dh = $('dailyHallCard'), ch = $('cbtHallCard'), pdfOv = $('ps1614PdfOverlay');
+    return !!(
+      (dh && !dh.classList.contains('hidden')) ||
+      (ch && !ch.classList.contains('hidden')) ||
+      (pdfOv && pdfOv.classList.contains('open'))
+    );
+  }
+
+  async function acquireSilentWakeLock_() {
+    wakeWanted = true;
+    if (!('wakeLock' in navigator) || !navigator.wakeLock || typeof navigator.wakeLock.request !== 'function') return;
+    if (document.visibilityState !== 'visible') return;
+    if (wakeSentinel && !wakeSentinel.released) return;
+    try {
+      wakeSentinel = await navigator.wakeLock.request('screen');
+      wakeSentinel.addEventListener('release', () => { wakeSentinel = null; });
+    } catch (e) {}
+  }
+
+  async function releaseSilentWakeLock_() {
+    wakeWanted = false;
+    if (wakeSentinel) {
+      try { await wakeSentinel.release(); } catch (e) {}
+      wakeSentinel = null;
+    }
+  }
+
+  function syncSilentWakeLock_() {
+    if (isScreenStayOnNeeded_()) acquireSilentWakeLock_();
+    else if (wakeWanted || wakeSentinel) releaseSilentWakeLock_();
+  }
+
+  window.v1724AcquireWakeLock = acquireSilentWakeLock_;
+  window.v1724ReleaseWakeLock = releaseSilentWakeLock_;
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && (wakeWanted || isScreenStayOnNeeded_())) {
+      acquireSilentWakeLock_();
+    }
+  });
+
+  ['openDailyHall', 'openFullHall_', 'submitDaily', 'submitCBT', 'syncAppUi_', 'v1613OpenPdfExplorer', 'v1613PreviewPdf', 'v1614CloseAllPdf', 'v1614StepBack'].forEach(fnName => {
+    const orig = window[fnName];
+    if (typeof orig !== 'function') return;
+    window[fnName] = function(...args) {
+      const r = orig.apply(this, args);
+      if (r && typeof r.then === 'function') {
+        return r.then(val => { syncSilentWakeLock_(); return val; }, err => { syncSilentWakeLock_(); throw err; });
+      }
+      syncSilentWakeLock_();
+      return r;
+    };
+  });
+})();
+
+// === END OF RANKNAGAR MASTER app.js (v17.25 Admin CA Count + CA PDF Auto-Checker + Silent Wake Lock Master) ===
