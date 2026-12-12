@@ -1,6 +1,6 @@
 /**
- * RANKNAGAR — MASTER SINGLE-FILE app.js (v17.5 Complete Error-Free Single-File Master)
- * 100% Deduplicated | 100% Complete Single File — Replace entire app.js (Matches Code.gs v17.5 Master)
+ * RANKNAGAR — MASTER SINGLE-FILE app.js (v17.18 Future-Proof Universal AI Master — Custom Gemini Model + Paid Tier + ChatGPT/OpenAI/Groq/DeepSeek/OpenRouter UI)
+ * 100% Deduplicated | 100% Complete Single File — Replace entire app.js (Matches Code.gs v17.18 Master)
  * Includes: RWA-Style App UI (Blue Bar + Drawer + Banner + 3x3 Cards + Floating Pill Nav),
  * RANKNAGAR Logo, 100% Hidden Admin Login (5-Tap / Alt+Shift+A / #ps-admin),
  * Single Login Button, Custom Password + Gmail OTP Reset, Drill-Down Subject Folders,
@@ -177,11 +177,16 @@ function injectMasterCss_() {
     '.ps16-dr-item:hover{background:#f8fafc;}' +
     /* Drill-Down Folder Cards & Filters */
     '.ps11-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));}' +
-    '.ps11-fcard{background:linear-gradient(145deg,#ffffff,#eff6ff);border:1.5px solid #bfdbfe;border-radius:12px;padding:14px;text-align:left;cursor:pointer;transition:transform .12s,box-shadow .12s,border-color .12s;display:flex;flex-direction:column;gap:7px;width:100%;}' +
-    '.ps11-fcard:hover,.ps11-fcard:focus-visible{transform:translateY(-2px);border-color:#2563eb;box-shadow:0 6px 16px rgba(37,99,235,.14);outline:none;}' +
-    '.ps11-fcard-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}' +
-    '.ps11-ficon{font-size:28px;line-height:1;}.ps11-fname{font-size:15px;font-weight:800;color:#0f172a;line-height:1.3;}' +
-    '.ps11-fmeta{font-size:12px;color:#475569;}.ps11-fcta{font-size:12px;font-weight:700;color:#1d4ed8;margin-top:auto;padding-top:4px;}' +
+    '.ps11-fcard{position:relative;overflow:hidden;background:linear-gradient(155deg,#ffffff 0%,#f0f7ff 62%,#e0edff 100%);border:1.5px solid #93c5fd;border-radius:4px 16px 16px 16px;padding:20px 14px 13px;text-align:left;cursor:pointer;transition:transform .15s,box-shadow .15s,border-color .15s;display:flex;flex-direction:column;gap:7px;width:100%;box-shadow:0 4px 14px rgba(30,58,138,.08);margin-top:7px;}' +
+    '.ps11-fcard::before{content:"";position:absolute;top:0;left:0;width:48%;height:6px;background:linear-gradient(90deg,#1565c0,#2563eb,#38bdf8);border-radius:0 0 8px 0;}' +
+    '.ps11-fcard::after{content:"";position:absolute;right:-10px;bottom:-10px;width:74px;height:74px;background:url(./ranknagar-192.png) center/contain no-repeat;opacity:.10;pointer-events:none;border-radius:50%;}' +
+    '.ps11-fcard:hover,.ps11-fcard:focus-visible{transform:translateY(-3px);border-color:#1d4ed8;box-shadow:0 10px 24px rgba(29,78,216,.18);outline:none;}' +
+    '.ps11-fcard-top{display:flex;justify-content:space-between;align-items:center;gap:8px;position:relative;z-index:1;}' +
+    '.rn-flogo-wrap{position:relative;width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#1e3a8a,#2563eb);padding:3px;box-shadow:0 3px 10px rgba(30,58,138,.25);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}' +
+    '.rn-flogo-img{width:100%;height:100%;border-radius:9px;object-fit:cover;background:#fff;display:block;}' +
+    '.rn-flogo-ic{position:absolute;right:-6px;bottom:-5px;width:21px;height:21px;border-radius:50%;background:#ffffff;border:1.5px solid #bfdbfe;display:flex;align-items:center;justify-content:center;font-size:12px;box-shadow:0 2px 5px rgba(15,23,42,.15);}' +
+    '.ps11-ficon{font-size:26px;line-height:1;}.ps11-fname{font-size:14.5px;font-weight:800;color:#0f172a;line-height:1.3;position:relative;z-index:1;}' +
+    '.ps11-fmeta{font-size:12px;color:#475569;position:relative;z-index:1;}.ps11-fcta{font-size:12px;font-weight:800;color:#1d4ed8;background:rgba(255,255,255,.85);border:1px solid #bfdbfe;border-radius:999px;padding:4px 11px;width:fit-content;margin-top:auto;position:relative;z-index:1;}' +
     '.ps11-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:9px 12px;margin-bottom:12px;}' +
     '.ps11-bc ol{display:flex;flex-wrap:wrap;align-items:center;list-style:none;margin:0;padding:0;gap:4px;font-size:13px;}' +
     '.ps11-bc li:not(:last-child)::after{content:"›";margin-left:6px;color:#64748b;font-weight:700;}' +
@@ -478,54 +483,91 @@ function ps16TileClick(act) {
   if (act === 'full') { psAppTab = 'tests'; syncAppUi_(); showStudentTab('full'); stuFullOpen = true; renderFullMocksList(); return; }
   if (act === 'daily' || act === 'folders') { psAppTab = 'tests'; syncAppUi_(); showStudentTab('daily'); stuDailySub = ''; renderDailyCards(); return; }
   if (act === 'ca') {
+    if (!curPostHasCA_()) {
+      alert(`आपकी चुनी हुई भर्ती (${PROF.PostFolder}) के सिलेबस में Current Affairs शामिल नहीं है।`);
+      return;
+    }
     psAppTab = 'tests'; syncAppUi_(); showStudentTab('daily');
     const subs = getSubsFor(PROF.Bharti, PROF.PostFolder, '');
-    const caSub = subs.find(s => s.key === 'current_affairs' || /(समसामयिक|घटना\s*चक्र|current\s*affairs)/i.test(s.name || ''));
+    const caSub = subs.find(s => s.key === 'current_affairs' || /(समसामयिक|घटना\s*चक्र|current\s*affairs)/i.test((s.name || '') + ' ' + (s.topics || '')))
+      || subs.find(s => /(सामान्य\s*(ज्ञान|अध्ययन|जागरूकता)|general\s*(knowledge|awareness|studies)|\bgk\b|\bgs\b)/i.test(s.name || ''));
     if (caSub) { v11OpenDailyFolder(caSub.key); return; }
     stuDailySub = ''; renderDailyCards();
-    alert('इस चुनी हुई भर्ती के सिलेबस में अलग घटना चक्र फ़ोल्डर नहीं है। अन्य विषय फ़ोल्डर नीचे देखें।');
     return;
   }
   if (act === 'syllabus') {
     const pat = getPat(PROF.Bharti, PROF.PostFolder);
     if (!pat) return alert('इस पोस्ट का सिलेबस विवरण अभी अपडेट हो रहा है।');
-    const rows = (pat.subjects || []).map(s => `<tr><td><b>${esc(s.name)}</b></td><td>${s.fullCount}Q</td><td>${s.miniCount}Q (${s.miniMinutes}m)</td></tr>`).join('');
-    openModal(`<div class="between mb"><h3 style="color:var(--navy);">📋 सिलेबस पैटर्न — ${esc(PROF.PostFolder)}</h3><button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button></div><div class="alert a-info">कुल प्रश्न: <b>${pat.totalQuestions}</b> • समय: <b>${pat.durationMinutes} मिनट</b> • नेगेटिव: <b>-${pat.negativeMarking}</b></div>${tbl(['विषय','फुल मॉक','मिनी मॉक'], rows, 'कोई विषय नहीं')}`);
+    const rows = (pat.subjects || []).map(s => {
+      const tpHtml = s.topics ? `<div style="font-size:11.5px;color:#475569;margin-top:3px;line-height:1.45;"><b>अध्याय:</b> ${esc(s.topics)}</div>` : '';
+      const spHtml = (Array.isArray(s.subParts) && s.subParts.length >= 2) ? `<div style="font-size:11px;color:#1e40af;margin-top:3px;"><b>उप-भाग:</b> ${s.subParts.map(x => esc(x.name)).join(' + ')}</div>` : '';
+      return `<tr><td><b>${esc(s.name)}</b>${tpHtml}${spHtml}</td><td>${s.fullCount}Q</td><td>${s.miniCount}Q (${s.miniMinutes}m)</td></tr>`;
+    }).join('');
+    openModal(`<div class="between mb"><h3 style="color:var(--navy);">📋 आधिकारिक सिलेबस पैटर्न — ${esc(PROF.PostFolder)}</h3><button type="button" class="btn btn-out btn-sm" onclick="closeModal()">✕</button></div><div class="alert a-info">कुल प्रश्न: <b>${pat.totalQuestions}</b> • समय: <b>${pat.durationMinutes} मिनट</b> • नेगेटिव: <b>-${pat.negativeMarking}</b></div><div style="max-height:62vh;overflow-y:auto;">${tbl(['विषय व आधिकारिक अध्याय','फुल मॉक','मिनी मॉक'], rows, 'कोई विषय नहीं')}</div>`);
   }
+}
+
+function curPostHasCA_() {
+  if (!isStuIn()) return true;
+  const pat = getPat(PROF.Bharti, PROF.PostFolder);
+  if (pat && typeof pat.hasCurrentAffairs === 'boolean') return pat.hasCurrentAffairs;
+  const subs = getSubsFor(PROF.Bharti, PROF.PostFolder, '');
+  if (subs.some(s => s.key === 'current_affairs' || /(समसामयिक|घटना\s*चक्र|current\s*affairs)/i.test((s.name || '') + ' ' + (s.topics || '')))) return true;
+  return false;
+}
+
+function getHomeSlides_() {
+  const loggedIn = isStuIn(), showCA = curPostHasCA_();
+  const slides = [
+    { bg: 'linear-gradient(135deg,#0f172a,#1e3a8a,#1d4ed8)', tag: '100% निःशुल्क पोर्टल', title: 'RANKNAGAR — डेली मिनी व फुल CBT मॉक', sub: 'द्विभाषी (हिंदी + English), सिलेबस आधारित प्रश्न व तुरंत लाइव रैंक विश्लेषण।', cta: loggedIn ? 'टेस्ट शुरू करें →' : 'छात्र लॉगिन करें →', act: 'daily' },
+    { bg: 'linear-gradient(135deg,#7c2d12,#c2410c,#ea580c)', tag: 'हर रविवार • फुल पैटर्न', title: 'रविवार साप्ताहिक फुल CBT मॉक टेस्ट', sub: 'असली परीक्षा जैसा टाइमर, सेक्शन टैब, पाई-चार्ट रिजल्ट व विस्तृत हल।', cta: 'फुल टेस्ट देखें →', act: 'full' }
+  ];
+  if (showCA) {
+    slides.splice(1, 0, { bg: 'linear-gradient(135deg,#064e3b,#047857,#059669)', tag: 'समसामयिकी • सिलेबस अनुसार', title: 'समसामयिकी / करंट अफेयर्स (Current Affairs)', sub: 'मिनी मॉक में 1–4 प्रश्न, फुल मॉक में 5–10 प्रश्न व दैनिक करंट अफेयर्स PDF।', cta: 'करंट अफेयर्स खोलें →', act: 'ca' });
+  }
+  return slides;
+}
+
+function updateHomeBannerOnly_() {
+  const slot = $('ps16BannerSlot'), dSlot = $('ps16DotsSlot');
+  if (!slot || !dSlot) return;
+  const slides = getHomeSlides_(), cur = psSlideIdx % slides.length, sl = slides[cur];
+  slot.innerHTML =
+    '<div class="ps16-banner" style="background:' + sl.bg + ';">' +
+      '<span class="ps16-b-tag">' + sl.tag + '</span>' +
+      '<div class="ps16-b-title">' + sl.title + '</div>' +
+      '<div class="ps16-b-sub">' + sl.sub + '</div>' +
+      '<button type="button" class="ps16-b-cta" onclick="ps16TileClick(\'' + sl.act + '\')">' + sl.cta + '</button>' +
+    '</div>';
+  dSlot.innerHTML = slides.map((_, idx) => '<span class="ps16-dot ' + (idx === cur ? 'act' : '') + '"></span>').join('');
 }
 
 function renderAppHomeGrid_() {
   const home = $('ps16AppHome'); if (!home) return;
-  const loggedIn = isStuIn();
-  const slides = [
-    { bg: 'linear-gradient(135deg,#0f172a,#1e3a8a,#1d4ed8)', tag: '100% निःशुल्क पोर्टल', title: 'RANKNAGAR — डेली मिनी व फुल CBT मॉक', sub: 'द्विभाषी (हिंदी + English), आकृति-आधारित प्रश्न व तुरंत लाइव रैंक विश्लेषण।', cta: loggedIn ? 'टेस्ट शुरू करें →' : 'छात्र लॉगिन करें →', act: 'daily' },
-    { bg: 'linear-gradient(135deg,#064e3b,#047857,#059669)', tag: 'समसामयिकी • 10 प्रश्न रोज़', title: 'समसामयिकी / घटना चक्र (Current Affairs)', sub: 'सिलेबस आधारित ताज़ा राष्ट्रीय व अंतरराष्ट्रीय घटना चक्र के दैनिक मिनी मॉक।', cta: 'घटना चक्र खोलें →', act: 'ca' },
-    { bg: 'linear-gradient(135deg,#7c2d12,#c2410c,#ea580c)', tag: 'हर रविवार • फुल पैटर्न', title: 'रविवार साप्ताहिक फुल CBT मॉक टेस्ट', sub: 'असली परीक्षा जैसा टाइमर, सेक्शन टैब, पाई-चार्ट रिजल्ट व विस्तृत हल।', cta: 'फुल टेस्ट देखें →', act: 'full' }
-  ];
-  const sl = slides[psSlideIdx % slides.length];
+  const loggedIn = isStuIn(), showCA = curPostHasCA_();
   const tiles = [
     { ic: '⏱️', bg: '#eff6ff', lbl: 'Daily Mini Mock', sub: 'दैनिक विषय टेस्ट', act: 'daily' },
-    { ic: '📅', bg: '#ecfdf5', lbl: 'Free Weekly Test', sub: 'रविवार फुल CBT', act: 'full' },
-    { ic: '📰', bg: '#fef3c7', lbl: 'Current Affairs', sub: 'घटना चक्र (10Q)', act: 'ca' },
+    { ic: '📅', bg: '#ecfdf5', lbl: 'Free Weekly Test', sub: 'रविवार फुल CBT', act: 'full' }
+  ];
+  if (showCA) {
+    tiles.push({ ic: '📰', bg: '#fef3c7', lbl: 'Current Affairs', sub: 'मिनी 1–4Q • फुल 5–10Q', act: 'ca' });
+  }
+  tiles.push(
     { ic: '📂', bg: '#f3e8ff', lbl: 'Subject Folders', sub: 'विषयवार फ़ोल्डर', act: 'folders' },
     { ic: '📊', bg: '#dcfce7', lbl: 'Answer Key & Rank', sub: 'स्कोर व हल देखें', act: 'results' },
     { ic: '🏆', bg: '#fef9c3', lbl: 'Final Merit', sub: 'फाइनल मेरिट लिस्ट', act: 'merit' },
     { ic: '📋', bg: '#ffedd5', lbl: 'Syllabus Pattern', sub: 'परीक्षा पैटर्न', act: 'syllabus' },
     { ic: '🔄', bg: '#e0e7ff', lbl: 'Switch Exam', sub: 'भर्ती / पोस्ट बदलें', act: 'switch' },
     { ic: psIsInstalled ? '👤' : '📲', bg: '#fce7f3', lbl: psIsInstalled ? 'My Profile' : 'Install Free App', sub: psIsInstalled ? 'छात्र प्रोफ़ाइल' : '1-क्लिक मोबाइल ऐप', act: psIsInstalled ? 'profile' : 'install' }
-  ];
+  );
 
   home.innerHTML =
-    '<div class="ps16-banner" style="background:' + sl.bg + ';">' +
-      '<span class="ps16-b-tag">' + sl.tag + '</span>' +
-      '<div class="ps16-b-title">' + sl.title + '</div>' +
-      '<div class="ps16-b-sub">' + sl.sub + '</div>' +
-      '<button type="button" class="ps16-b-cta" onclick="ps16TileClick(\'' + sl.act + '\')">' + sl.cta + '</button>' +
-    '</div>' +
-    '<div class="ps16-dots">' + slides.map((_, idx) => '<span class="ps16-dot ' + (idx === (psSlideIdx % slides.length) ? 'act' : '') + '"></span>').join('') + '</div>' +
+    '<div id="ps16BannerSlot"></div>' +
+    '<div id="ps16DotsSlot" class="ps16-dots"></div>' +
     '<div class="ps16-grid">' +
       tiles.map(t => '<div class="ps16-tile" onclick="ps16TileClick(\'' + t.act + '\')"><div class="ps16-tile-ic" style="background:' + t.bg + ';">' + t.ic + '</div><div class="ps16-tile-lbl">' + t.lbl + '</div><div class="ps16-tile-sub">' + t.sub + '</div></div>').join('') +
     '</div>';
+  updateHomeBannerOnly_();
 
   const pill = $('ps16ExamPill');
   if (pill) pill.textContent = (loggedIn && PROF.PostFolder ? PROF.PostFolder : 'All Exams') + ' ⌄';
@@ -533,8 +575,7 @@ function renderAppHomeGrid_() {
   const barR = $('ps16BarRight');
   if (barR) {
     barR.innerHTML = loggedIn
-      ? '<button type="button" class="ps16-iconbtn" onclick="ps16TileClick(\'ca\')" title="समसामयिकी">🔔</button>' +
-        '<button type="button" class="ps16-iconbtn" onclick="ps16SwitchNav(\'tests\')" title="मेरे टेस्ट">📁</button>' +
+      ? '<button type="button" class="ps16-iconbtn" onclick="ps16SwitchNav(\'tests\')" title="मेरे टेस्ट">📁</button>' +
         '<button type="button" class="ps16-iconbtn" onclick="ps16SwitchNav(\'profile\')" title="प्रोफ़ाइल">👤</button>'
       : '<button type="button" class="ps16-login-pill" onclick="openUnifiedLogin(\'student\')">🔐 छात्र लॉगिन</button>';
   }
@@ -542,6 +583,8 @@ function renderAppHomeGrid_() {
   if (drSub) drSub.textContent = loggedIn ? `${PROF.Name} • ${PROF.PostFolder}` : 'छात्र लॉगिन खुला है';
   const drInst = $('ps16DrInstall');
   if (drInst) drInst.style.display = (psIsInstalled && !extAppUrl_()) ? 'none' : '';
+  const drCa = document.querySelector('#ps16Drawer button[onclick*="\'ca\'"]');
+  if (drCa) drCa.style.display = showCA ? '' : 'none';
 }
 
 function syncAppUi_() {
@@ -847,7 +890,7 @@ function onSwitchPostChange() {
   if (!PROF) return;
   const nb = $('sw_bharti').value, np = $('sw_post').value;
   PROF.Bharti = nb; PROF.PostFolder = np; saveProf(PROF);
-  renderDailyCards(); renderFullMocksList(); syncAppUi_();
+  renderDailyCards(); renderFullMocksList(); syncAppUi_(); if (typeof window.v1711SyncPushTags === 'function') window.v1711SyncPushTags();
   const seq = ++swSeq;
   rpc('switchStudentPost', PROF.RegNo, nb, np).then(r => { if (seq === swSeq && r && r.ok) applySync(r, PROF.Password); }).catch(() => {});
 }
@@ -921,6 +964,9 @@ function syncPostReset_() {
 function filterBarHtml_(cur, total, pend, done, fn) {
   return `<div class="ps11-filters" role="group"><button type="button" class="ps11-fbtn" aria-pressed="${cur==='all'?'true':'false'}" onclick="${fn}('all')">📋 सभी (${total})</button><button type="button" class="ps11-fbtn f-pend" aria-pressed="${cur==='pending'?'true':'false'}" onclick="${fn}('pending')">⏳ Pending (${pend})</button><button type="button" class="ps11-fbtn f-done" aria-pressed="${cur==='completed'?'true':'false'}" onclick="${fn}('completed')">✅ Completed (${done})</button></div>`;
 }
+function rnFolderLogo_(iconEmoji) {
+  return `<span class="rn-flogo-wrap"><img src="./ranknagar-192.png" alt="RANKNAGAR" class="rn-flogo-img" onerror="this.style.display='none'"><span class="rn-flogo-ic">${iconEmoji || '📁'}</span></span>`;
+}
 function breadcrumbHtml_(backFn, items) {
   const lis = items.map((it, idx) => idx === items.length - 1 ? `<li aria-current="page"><span class="ps11-bc-cur">${esc(it.label)}</span></li>` : `<li><button type="button" class="ps11-bc-btn" onclick="${it.onclick}">${esc(it.label)}</button></li>`).join('');
   return `<div class="ps11-bar"><div class="flex" style="gap:8px;"><button type="button" class="btn btn-out btn-sm" onclick="${backFn}">⬅️ वापस</button><nav aria-label="Breadcrumb" class="ps11-bc"><ol>${lis}</ol></nav></div></div>`;
@@ -960,7 +1006,7 @@ function renderDailyCards() {
       const items = getSubItems(s), done = items.filter(x => !!x.att).length, pend = items.length - done;
       const metaTxt = (s.miniCount && s.miniMinutes) ? `${s.miniCount} प्रश्न • ${s.miniMinutes} मिनट` : 'दैनिक मिनी मॉक';
       const icon = s.key === 'current_affairs' ? '📰' : '📁';
-      return `<button type="button" class="ps11-fcard" onclick="v11OpenDailyFolder('${escJs(s.key)}')"><div class="ps11-fcard-top"><span class="ps11-ficon">${icon}</span><span class="badge b-info">${items.length} टेस्ट</span></div><div class="ps11-fname">${esc(s.name)}</div><div class="ps11-fmeta">${esc(metaTxt)}</div><div class="flex" style="gap:5px;"><span class="badge b-warn">⏳ ${pend} Pending</span><span class="badge b-on">✅ ${done} पूर्ण</span></div><div class="ps11-fcta">फ़ोल्डर खोलें →</div></button>`;
+      return `<button type="button" class="ps11-fcard" onclick="v11OpenDailyFolder('${escJs(s.key)}')"><div class="ps11-fcard-top">${rnFolderLogo_(icon)}<span class="badge b-info">${items.length} टेस्ट</span></div><div class="ps11-fname">${esc(s.name)}</div><div class="ps11-fmeta">${esc(metaTxt)}</div><div class="flex" style="gap:5px;"><span class="badge b-warn">⏳ ${pend} Pending</span><span class="badge b-on">✅ ${done} पूर्ण</span></div><div class="ps11-fcta">फ़ोल्डर खोलें →</div></button>`;
     }).join('') + `</div>`;
     if (td) preDaily(b, p, td);
     return;
@@ -1002,7 +1048,7 @@ function renderFullMocksList() {
   const fA = getFA(), doneCnt = mks.filter(m => !!fA[m.MockId]).length, pendCnt = mks.length - doneCnt;
   if (!stuFullOpen) {
     $('fullHeading').textContent = `💻 फुल CBT मॉक — ${p} (फ़ोल्डर खोलें)`;
-    box.innerHTML = `<div class="ps11-grid"><button type="button" class="ps11-fcard" onclick="v11OpenFullFolder()"><div class="ps11-fcard-top"><span class="ps11-ficon">📁</span><span class="badge b-info">${mks.length} फुल मॉक</span></div><div class="ps11-fname">${esc(p)} — फुल मॉक टेस्ट</div><div class="ps11-fmeta">${esc(metaTxt)} • नवीनतम: ${esc(fmtDateIN_(mks[0].ExamDate))}</div><div class="flex" style="gap:5px;"><span class="badge b-warn">⏳ ${pendCnt} Pending</span><span class="badge b-on">✅ ${doneCnt} पूर्ण</span></div><div class="ps11-fcta">फ़ोल्डर खोलें →</div></button></div>`;
+    box.innerHTML = `<div class="ps11-grid"><button type="button" class="ps11-fcard" onclick="v11OpenFullFolder()"><div class="ps11-fcard-top">${rnFolderLogo_('💻')}<span class="badge b-info">${mks.length} फुल मॉक</span></div><div class="ps11-fname">${esc(p)} — फुल मॉक टेस्ट</div><div class="ps11-fmeta">${esc(metaTxt)} • नवीनतम: ${esc(fmtDateIN_(mks[0].ExamDate))}</div><div class="flex" style="gap:5px;"><span class="badge b-warn">⏳ ${pendCnt} Pending</span><span class="badge b-on">✅ ${doneCnt} पूर्ण</span></div><div class="ps11-fcta">फ़ोल्डर खोलें →</div></button></div>`;
     return;
   }
 
@@ -1026,15 +1072,21 @@ function renderFullMocksList() {
 
 function openDailyHall(res, subKey) {
   const b = PROF.Bharti, p = PROF.PostFolder, dur = Number(res.durationMinutes || 25);
+  const tdNow = (PUB && PUB.today) || '';
   const exp = Number(res.expectedCount || (res.questions && res.questions.length) || 0);
-  if (!Array.isArray(res.questions) || !res.questions.length || (exp > 0 && res.questions.length < exp)) {
+  if (!Array.isArray(res.questions) || !res.questions.length || (tdNow && res.dateKey === tdNow && exp > 0 && res.questions.length < exp)) {
     return alert('⚠️ यह मिनी मॉक अभी पूरा तैयार नहीं है। कृपया थोड़ी देर बाद प्रयास करें।');
   }
   const sm = getSubsFor(b, p, '').find(x => x.key === subKey);
-  DAILY = { subject: subKey, subName: res.subjectName || (sm ? sm.name : subKey), dateKey: res.dateKey, bharti: b, postFolder: p, questions: res.questions, qIdx: 0, responses: {}, objections: {}, secondsLeft: dur * 60 };
+  const patNow = getPat(b, p);
+  const negR = (res.negativeMarking !== undefined && !isNaN(Number(res.negativeMarking)))
+    ? Number(res.negativeMarking)
+    : ((patNow && patNow.negativeMarking !== undefined && !isNaN(Number(patNow.negativeMarking))) ? Number(patNow.negativeMarking) : 0);
+  DAILY = { subject: subKey, subName: res.subjectName || (sm ? sm.name : subKey), dateKey: res.dateKey, bharti: b, postFolder: p, neg: negR, durationMinutes: dur, questions: res.questions, qIdx: 0, responses: {}, objections: {}, marked: {}, secondsLeft: dur * 60 };
   $('dailyMenuCard').classList.add('hidden'); $('dailyResultCard').classList.add('hidden');
   $('dailyHallCard').classList.remove('hidden'); $('studentTabsBar').classList.add('hidden');
-  $('dlHallTitle').textContent = `⚡ ${p} — ${DAILY.subName} (${res.questions.length}Q / ${dur}m)`;
+  const negLbl = negR > 0 ? `नेगेटिव: -${negR}` : 'नेगेटिव: 0';
+  $('dlHallTitle').textContent = `⚡ ${p} — ${DAILY.subName} (${res.questions.length}Q • ${dur}m • +1 / ${negLbl})`;
   $('dlTimer').textContent = `${String(dur).padStart(2,'0')}:00`;
   $('dlPalTitle').textContent = `प्रश्न पैलेट (1–${DAILY.questions.length})`;
   syncAppUi_();
@@ -1088,6 +1140,28 @@ function buildSecs(qObj, subArr) {
   return keys.map(k => ({ key: k, name: nm[k] || fb[k] || k.toUpperCase() }));
 }
 
+function openFullHall_(pl) {
+  const { r, fq, secs, dur, allowRe } = pl;
+  const negR = Number(r.negativeMarking || 0);
+  CBT = { roll: r.roll, student: r.student, mockTitle: r.mockTitle, neg: negR, isReattempt: !!(allowRe || r.isReattempt), questions: fq, secs, secIdx: 0, qIdx: 0, responses: {}, marked: {}, secondsLeft: dur * 60 };
+  $('fullMenuCard').classList.add('hidden'); $('fullDoneCard').classList.add('hidden');
+  $('cbtHallCard').classList.remove('hidden'); $('studentTabsBar').classList.add('hidden');
+  $('cbtTitle').textContent = `${CBT.mockTitle} (${CBT.roll.MockId})`;
+  $('cbtMeta').textContent = `${CBT.student.Name} • ${CBT.student.PostFolder}`;
+  $('cbtNegBadge').textContent = CBT.neg > 0 ? `+1 / नेगेटिव: -${CBT.neg}` : '+1 / नेगेटिव: 0';
+  $('cbtTimer').textContent = `${String(dur).padStart(2,'0')}:00`;
+  syncAppUi_();
+  renderCBT();
+  if (typeof window.v163TogglePalette === 'function') window.v163TogglePalette('cbt', false);
+  clearInterval(CBT_TMR);
+  CBT_TMR = setInterval(() => {
+    CBT.secondsLeft--;
+    const m = Math.floor(CBT.secondsLeft / 60), s = CBT.secondsLeft % 60;
+    $('cbtTimer').textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    if (CBT.secondsLeft <= 0) { clearInterval(CBT_TMR); submitCBT(); }
+  }, 1000);
+}
+
 async function startFullMock(mid, allowRe) {
   if (!PROF) return;
   if (!allowRe && getFA()[mid]) {
@@ -1112,22 +1186,7 @@ async function startFullMock(mid, allowRe) {
     FULL_MEM[r.roll.MockId] = { questions: fq, subjects: sa };
     const secs = buildSecs(fq, sa); if (!secs.length) return alert('यह टेस्ट अभी उपलब्ध नहीं है।');
     const dur = Number(r.durationMinutes || 120);
-    CBT = { roll: r.roll, student: r.student, mockTitle: r.mockTitle, neg: r.negativeMarking, isReattempt: !!(allowRe || r.isReattempt), questions: fq, secs, secIdx: 0, qIdx: 0, responses: {}, marked: {}, secondsLeft: dur * 60 };
-    $('fullMenuCard').classList.add('hidden'); $('fullDoneCard').classList.add('hidden');
-    $('cbtHallCard').classList.remove('hidden'); $('studentTabsBar').classList.add('hidden');
-    $('cbtTitle').textContent = `${CBT.mockTitle} (${CBT.roll.MockId})`;
-    $('cbtMeta').textContent = `${CBT.student.Name} • ${CBT.student.PostFolder}`;
-    $('cbtNegBadge').textContent = CBT.neg > 0 ? `नेगेटिव: -${CBT.neg}` : 'नेगेटिव: 0';
-    $('cbtTimer').textContent = `${String(dur).padStart(2,'0')}:00`;
-    syncAppUi_();
-    renderCBT();
-    clearInterval(CBT_TMR);
-    CBT_TMR = setInterval(() => {
-      CBT.secondsLeft--;
-      const m = Math.floor(CBT.secondsLeft / 60), s = CBT.secondsLeft % 60;
-      $('cbtTimer').textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-      if (CBT.secondsLeft <= 0) { clearInterval(CBT_TMR); submitCBT(); }
-    }, 1000);
+    openFullHall_({ r, fq, secs, dur, allowRe });
   } catch (e) { showLoader(false); }
 }
 
@@ -1250,20 +1309,29 @@ function submitDaily() {
   clearInterval(DL_TMR);
   let c = 0, w = 0;
   DAILY.questions.forEach((q, i) => { if (q.bonus === true) c++; else if (DAILY.responses[i] !== undefined) { if (Number(DAILY.responses[i]) === Number(q.ans)) c++; else w++; } });
-  DAILY.summary = { correct: c, wrong: w }; DAILY.rankInfo = null; dViewMode = 'split';
+  const patNow = getPat(DAILY.bharti, DAILY.postFolder);
+  const negR = (DAILY.neg !== undefined && !isNaN(Number(DAILY.neg))) ? Number(DAILY.neg) : ((patNow && patNow.negativeMarking !== undefined) ? Number(patNow.negativeMarking) : 0);
+  const negMarks = Number((w * negR).toFixed(2));
+  const netScore = Number((c - negMarks).toFixed(2));
+  DAILY.neg = negR;
+  DAILY.summary = { correct: c, wrong: w, negativeMarks: negMarks, score: netScore }; DAILY.rankInfo = null; dViewMode = 'split';
   const snap = { dateKey: DAILY.dateKey, subject: DAILY.subject, bharti: DAILY.bharti, postFolder: DAILY.postFolder };
   const atts = getDA();
-  atts[dKey(snap.dateKey, snap.bharti, snap.postFolder, snap.subject)] = { dateKey: snap.dateKey, subject: snap.subject, bharti: snap.bharti, postFolder: snap.postFolder, correct: c, wrong: w, score: c, total: DAILY.questions.length, responses: Object.assign({}, DAILY.responses), objections: Object.assign({}, DAILY.objections || {}), submittedAt: new Date().toLocaleString('en-IN') };
+  atts[dKey(snap.dateKey, snap.bharti, snap.postFolder, snap.subject)] = { dateKey: snap.dateKey, subject: snap.subject, bharti: snap.bharti, postFolder: snap.postFolder, correct: c, wrong: w, negativeMarks: negMarks, score: netScore, total: DAILY.questions.length, responses: Object.assign({}, DAILY.responses), objections: Object.assign({}, DAILY.objections || {}), submittedAt: new Date().toLocaleString('en-IN') };
   setDA(atts);
   $('dailyHallCard').classList.add('hidden'); $('studentTabsBar').classList.remove('hidden');
   renderDailyResult(); syncAppUi_();
-  rpc('submitDailyMiniTest', { regNo: PROF.RegNo, studentName: PROF.Name, dateKey: snap.dateKey, subject: snap.subject, bharti: snap.bharti, postFolder: snap.postFolder, correct: c, wrong: w, score: c, total: DAILY.questions.length, responses: DAILY.responses })
-    .then(() => fetchDailyRankBg_(snap, c)).catch(() => fetchDailyRankBg_(snap, c));
+  rpc('submitDailyMiniTest', { regNo: PROF.RegNo, studentName: PROF.Name, dateKey: snap.dateKey, subject: snap.subject, bharti: snap.bharti, postFolder: snap.postFolder, correct: c, wrong: w, negativeMarks: negMarks, score: netScore, total: DAILY.questions.length, responses: DAILY.responses })
+    .then(() => fetchDailyRankBg_(snap, netScore)).catch(() => fetchDailyRankBg_(snap, netScore));
 }
 
 function renderDailyResult() {
   injectMasterCss_(); if (!DAILY) return;
   const c = DAILY.summary.correct, w = DAILY.summary.wrong, tot = DAILY.questions.length, u = Math.max(0, tot - c - w);
+  const patNow = getPat(DAILY.bharti, DAILY.postFolder);
+  const negR = (DAILY.neg !== undefined && !isNaN(Number(DAILY.neg))) ? Number(DAILY.neg) : ((patNow && patNow.negativeMarking !== undefined) ? Number(patNow.negativeMarking) : 0);
+  const negMarks = DAILY.summary.negativeMarks !== undefined ? Number(DAILY.summary.negativeMarks) : Number((w * negR).toFixed(2));
+  const netScore = DAILY.summary.score !== undefined ? Number(DAILY.summary.score) : Number((c - negMarks).toFixed(2));
   const mkId = `DAILY|${DAILY.dateKey}|${DAILY.bharti}|${DAILY.postFolder}`;
   const items = DAILY.questions.map((q, i) => {
     const ch = DAILY.responses[i], hasCh = ch !== undefined && ch !== null && ch !== '';
@@ -1272,9 +1340,9 @@ function renderDailyResult() {
   });
   $('dailyResultCard').innerHTML = langBarHtml_() +
     `<div class="between mb"><h3>📊 मिनी मॉक परिणाम — ${esc(DAILY.subName)} (${esc(DAILY.dateKey)})</h3><div class="flex no-print"><button type="button" class="btn btn-out btn-sm" onclick="backToDaily()">⬅️ वापस</button><button type="button" class="btn btn-amber btn-sm" onclick="reattemptDaily('${escJs(DAILY.subject)}','${escJs(DAILY.dateKey)}')">🔁 Re-attempt</button></div></div>` +
-    buildPieChartsHtml_(c, w, u, c, tot, DAILY.rankInfo, 0) + renderSplitLayout_(items, dViewMode, 'dailyResultCard', 'v12SetDailyView');
+    buildPieChartsHtml_(c, w, u, netScore, tot, DAILY.rankInfo, negMarks) + renderSplitLayout_(items, dViewMode, 'dailyResultCard', 'v12SetDailyView');
   $('dailyResultCard').classList.remove('hidden');
-  if (!DAILY.rankInfo) fetchDailyRankBg_(DAILY, c);
+  if (!DAILY.rankInfo) fetchDailyRankBg_(DAILY, netScore);
 }
 
 async function viewDailyResult(subKey, dtOpt) {
@@ -1290,7 +1358,16 @@ async function viewDailyResult(subKey, dtOpt) {
   }
   const resp = att.responses || {}; let c = 0, w = 0;
   data.questions.forEach((q, i) => { if (q.bonus === true) c++; else if (resp[i] != null && resp[i] !== '') { if (Number(resp[i]) === Number(q.ans)) c++; else w++; } });
-  DAILY = { subject: subKey, subName: data.subjectName || subKey, dateKey: data.dateKey || dt, bharti: b, postFolder: p, questions: data.questions, qIdx: 0, responses: resp, objections: att.objections || {}, summary: { correct: Object.keys(resp).length ? c : att.correct, wrong: Object.keys(resp).length ? w : att.wrong }, secondsLeft: 0 };
+  const patNow = getPat(b, p);
+  const negR = (data.negativeMarking !== undefined && !isNaN(Number(data.negativeMarking))) ? Number(data.negativeMarking) : ((patNow && patNow.negativeMarking !== undefined) ? Number(patNow.negativeMarking) : 0);
+  const hasBonus = data.questions.some(q => q && q.bonus === true), useCalc = Object.keys(resp).length > 0 || hasBonus;
+  const finalC = useCalc ? c : Number(att.correct || 0), finalW = useCalc ? w : Number(att.wrong || 0);
+  const finalNeg = Number((finalW * negR).toFixed(2)), finalScore = Number((finalC - finalNeg).toFixed(2));
+  if (finalScore !== Number(att.score) || finalW !== Number(att.wrong)) {
+    const allDA = getDA(), dkNow = dKey(dt, b, p, subKey);
+    if (allDA[dkNow]) { allDA[dkNow].score = finalScore; allDA[dkNow].correct = finalC; allDA[dkNow].wrong = finalW; allDA[dkNow].negativeMarks = finalNeg; setDA(allDA); }
+  }
+  DAILY = { subject: subKey, subName: data.subjectName || subKey, dateKey: data.dateKey || dt, bharti: b, postFolder: p, neg: negR, questions: data.questions, qIdx: 0, responses: resp, objections: att.objections || {}, summary: { correct: finalC, wrong: finalW, negativeMarks: finalNeg, score: finalScore }, secondsLeft: 0 };
   $('dailyMenuCard').classList.add('hidden'); $('dailyHallCard').classList.add('hidden'); renderDailyResult();
 }
 
@@ -1376,7 +1453,7 @@ async function submitObj(mid, sec, qi, offAns, isD) {
     const b64 = await readDataUrl_(file);
     const r = await rpc('raiseObjection', { mockId: mid, rollNo: PROF.RegNo, regNo: PROF.RegNo, studentName: PROF.Name, section: sec, qIndex: qi, officialAns: offAns, claimedAns: clmIdx, officialText: qIt ? optPlain_(qIt, offAns) : String.fromCharCode(65 + Number(offAns)), claimedText: qIt ? optPlain_(qIt, clmIdx) : String.fromCharCode(65 + clmIdx), nature: $('ob_nat').value, remarks: rem, proofName: file.name, proofMime: file.type || 'application/octet-stream', proofData: b64 });
     showLoader(false); if (!r || !r.ok) return alert(safeErr(r && r.error));
-    closeModal(); alert(`आपत्ति प्रमाण सहित दर्ज हो गई (${r.objId})${r.note || ''}`);
+    closeModal(); alert(r.message || `आपत्ति प्रमाण सहित दर्ज हो गई (${r.objId})${r.note || ''}`);
     if (isD && DAILY) { DAILY.objections[qi] = r.objId; const m = getDA(), dk = dKey(DAILY.dateKey, DAILY.bharti, DAILY.postFolder, DAILY.subject); if (m[dk]) { m[dk].objections = Object.assign({}, DAILY.objections); setDA(m); } renderDailyResult(); }
     else if (LAST_KEY) viewFullResult(LAST_KEY.attempt.MockId);
   } catch (e) { showLoader(false); alert('कृपया थोड़ी देर बाद प्रयास करें।'); }
@@ -1437,14 +1514,14 @@ function renderAdminFolders_() {
       if (admDailyPostKey && !byP[admDailyPostKey]) { admDailyPostKey = ''; admDailySubKey = ''; }
       if (admDailyPostKey && admDailySubKey && !byP[admDailyPostKey].subs[admDailySubKey]) admDailySubKey = '';
       if (!admDailyPostKey) {
-        dBox.innerHTML = `<div class="ps11-grid">` + Object.keys(byP).sort().map(pk => { const g = byP[pk]; return `<button type="button" class="ps11-fcard" onclick="v11AdmDailyGo('${escJs(pk)}','')"><div class="ps11-fcard-top"><span class="ps11-ficon">📁</span><span class="badge b-info">${g.total} मिनी मॉक</span></div><div class="ps11-fname">${esc(g.p)}</div><div class="ps11-fmeta">${esc(g.bLbl)} • ${Object.keys(g.subs).length} विषय</div><div class="ps11-fcta">खोलें →</div></button>`; }).join('') + `</div>`;
+        dBox.innerHTML = `<div class="ps11-grid">` + Object.keys(byP).sort().map(pk => { const g = byP[pk]; return `<button type="button" class="ps11-fcard" onclick="v11AdmDailyGo('${escJs(pk)}','')"><div class="ps11-fcard-top">${rnFolderLogo_('📂')}<span class="badge b-info">${g.total} मिनी मॉक</span></div><div class="ps11-fname">${esc(g.p)}</div><div class="ps11-fmeta">${esc(g.bLbl)} • ${Object.keys(g.subs).length} विषय</div><div class="ps11-fcta">खोलें →</div></button>`; }).join('') + `</div>`;
       } else if (!admDailySubKey) {
         const g = byP[admDailyPostKey], bc = breadcrumbHtml_("v11AdmDailyGo('','')", [{ label: 'सभी भर्तियाँ', onclick: "v11AdmDailyGo('','')" }, { label: `📁 ${g.p}` }]);
-        dBox.innerHTML = bc + `<div class="ps11-grid">` + Object.keys(g.subs).map(sk => { const s = g.subs[sk]; s.rows.sort((x, y) => cmpDateDesc_(x.DateKey, y.DateKey)); return `<button type="button" class="ps11-fcard" onclick="v11AdmDailyGo('${escJs(admDailyPostKey)}','${escJs(sk)}')"><div class="ps11-fcard-top"><span class="ps11-ficon">📁</span><span class="badge b-on">${s.rows.length} टेस्ट</span></div><div class="ps11-fname">${esc(s.name)}</div><div class="ps11-fmeta">नवीनतम: ${esc(fmtDateIN_(s.rows[0].DateKey))}</div><div class="ps11-fcta">देखें →</div></button>`; }).join('') + `</div>`;
+        dBox.innerHTML = bc + `<div class="ps11-grid">` + Object.keys(g.subs).map(sk => { const s = g.subs[sk]; s.rows.sort((x, y) => cmpDateDesc_(x.DateKey, y.DateKey)); return `<button type="button" class="ps11-fcard" onclick="v11AdmDailyGo('${escJs(admDailyPostKey)}','${escJs(sk)}')"><div class="ps11-fcard-top">${rnFolderLogo_('📘')}<span class="badge b-on">${s.rows.length} टेस्ट</span></div><div class="ps11-fname">${esc(s.name)}</div><div class="ps11-fmeta">नवीनतम: ${esc(fmtDateIN_(s.rows[0].DateKey))}</div><div class="ps11-fcta">देखें →</div></button>`; }).join('') + `</div>`;
       } else {
         const g = byP[admDailyPostKey], s = g.subs[admDailySubKey]; s.rows.sort((x, y) => cmpDateDesc_(x.DateKey, y.DateKey));
         const bc = breadcrumbHtml_(`v11AdmDailyGo('${escJs(admDailyPostKey)}','')`, [{ label: 'सभी भर्तियाँ', onclick: "v11AdmDailyGo('','')" }, { label: g.p, onclick: `v11AdmDailyGo('${escJs(admDailyPostKey)}','')` }, { label: `📁 ${s.name}` }]);
-        dBox.innerHTML = bc + `<div class="ps11-list">` + s.rows.map(r => `<div class="ps11-row"><div class="flex" style="gap:8px;"><span class="ps11-dpill">📅 ${esc(fmtDateIN_(r.DateKey))}</span><div><div style="font-weight:700;">${esc(s.name)}</div><div style="font-size:11.5px;color:#475569;">${esc(r.CreatedAt || '-')}</div></div></div><button type="button" class="btn btn-red btn-sm" onclick="v11AdmDelDailyExact('${escJs(r.DateKey)}','${escJs(r.Subject)}','${escJs(r.Bharti)}','${escJs(r.PostFolder)}')">🗑️</button></div>`).join('') + `</div>`;
+        dBox.innerHTML = bc + `<div class="ps11-list">` + s.rows.map(r => `<div class="ps11-row"><div class="flex" style="gap:8px;"><span class="ps11-dpill">📅 ${esc(fmtDateIN_(r.DateKey))}</span><div><div style="font-weight:700;">${esc(s.name)}</div><div style="font-size:11.5px;color:#475569;">${esc(r.CreatedAt || '-')} • <span class="badge ${Number(r.attemptCount||0)>0?'b-on':'b-off'}">👥 ${Number(r.attemptCount||0)} अटेम्प्ट</span></div></div></div><button type="button" class="btn btn-red btn-sm" onclick="v11AdmDelDailyExact('${escJs(r.DateKey)}','${escJs(r.Subject)}','${escJs(r.Bharti)}','${escJs(r.PostFolder)}')">🗑️</button></div>`).join('') + `</div>`;
       }
     }
   }
@@ -1456,11 +1533,11 @@ function renderAdminFolders_() {
       mks.forEach(m => { const b = m.Bharti || 'OTHER', p = m.PostFolder || b, pk = `${b}||${p}`; if (!byP[pk]) byP[pk] = { b, p, bLbl: (cfg[b] && cfg[b].label) || b, rows: [] }; byP[pk].rows.push(m); });
       if (admFullPostKey && !byP[admFullPostKey]) admFullPostKey = '';
       if (!admFullPostKey) {
-        fBox.innerHTML = `<div class="ps11-grid">` + Object.keys(byP).sort().map(pk => { const g = byP[pk]; g.rows.sort((x, y) => cmpDateDesc_(x.ExamDate, y.ExamDate)); return `<button type="button" class="ps11-fcard" onclick="v11AdmFullGo('${escJs(pk)}')"><div class="ps11-fcard-top"><span class="ps11-ficon">📁</span><span class="badge b-info">${g.rows.length} फुल मॉक</span></div><div class="ps11-fname">${esc(g.p)}</div><div class="ps11-fmeta">${esc(g.bLbl)} • नवीनतम: ${esc(fmtDateIN_(g.rows[0].ExamDate))}</div><div class="ps11-fcta">खोलें →</div></button>`; }).join('') + `</div>`;
+        fBox.innerHTML = `<div class="ps11-grid">` + Object.keys(byP).sort().map(pk => { const g = byP[pk]; g.rows.sort((x, y) => cmpDateDesc_(x.ExamDate, y.ExamDate)); return `<button type="button" class="ps11-fcard" onclick="v11AdmFullGo('${escJs(pk)}')"><div class="ps11-fcard-top">${rnFolderLogo_('💻')}<span class="badge b-info">${g.rows.length} फुल मॉक</span></div><div class="ps11-fname">${esc(g.p)}</div><div class="ps11-fmeta">${esc(g.bLbl)} • नवीनतम: ${esc(fmtDateIN_(g.rows[0].ExamDate))}</div><div class="ps11-fcta">खोलें →</div></button>`; }).join('') + `</div>`;
       } else {
         const g = byP[admFullPostKey]; g.rows.sort((x, y) => cmpDateDesc_(x.ExamDate, y.ExamDate));
         const bc = breadcrumbHtml_("v11AdmFullGo('')", [{ label: 'सभी भर्तियाँ', onclick: "v11AdmFullGo('')" }, { label: `📁 ${g.p}` }]);
-        fBox.innerHTML = bc + `<div class="ps11-list">` + g.rows.map(m => `<div class="ps11-row"><div class="flex" style="gap:8px;"><span class="ps11-dpill">📅 ${esc(fmtDateIN_(m.ExamDate))}</span><div><div style="font-weight:700;">${esc(m.Title)}</div><div style="font-size:11.5px;color:#475569;">कोड: <b>${esc(m.MockId)}</b></div></div></div><button type="button" class="btn btn-red btn-sm" onclick="admDelFull('${escJs(m.MockId)}')">🗑️</button></div>`).join('') + `</div>`;
+        fBox.innerHTML = bc + `<div class="ps11-list">` + g.rows.map(m => `<div class="ps11-row"><div class="flex" style="gap:8px;"><span class="ps11-dpill">📅 ${esc(fmtDateIN_(m.ExamDate))}</span><div><div style="font-weight:700;">${esc(m.Title)}</div><div style="font-size:11.5px;color:#475569;">कोड: <b>${esc(m.MockId)}</b> • <span class="badge ${Number(m.attemptCount||0)>0?'b-on':'b-off'}">👥 ${Number(m.attemptCount||0)} अटेम्प्ट</span></div></div></div><button type="button" class="btn btn-red btn-sm" onclick="admDelFull('${escJs(m.MockId)}')">🗑️</button></div>`).join('') + `</div>`;
       }
     }
   }
@@ -1507,6 +1584,70 @@ function renderAdminDashboard() {
   }
   const aiTab = $('atab-ai');
   if (aiTab) {
+    let dc = $('admDifficultyCard');
+    if (!dc) {
+      dc = document.createElement('div');
+      dc.id = 'admDifficultyCard';
+      dc.className = 'card';
+      dc.style.cssText = 'background:linear-gradient(135deg,#fff7ed,#fef2f2);border:1.5px solid #fb923c;';
+      aiTab.insertBefore(dc, aiTab.firstChild);
+    }
+    const defPresets = [
+      { key: 'EASY', labelHi: '1. सरल (45/40/15)', easy: 45, moderate: 40, hard: 15 },
+      { key: 'MODERATE', labelHi: '2. मध्यम / ट्रेड्समैन (25/50/25)', easy: 25, moderate: 50, hard: 25 },
+      { key: 'HIGH', labelHi: '3. कठिन / 2026 परीक्षा (10/45/45)', easy: 10, moderate: 45, hard: 45 },
+      { key: 'VERY_HARD', labelHi: '4. अति कठिन (5/30/65)', easy: 5, moderate: 30, hard: 65 },
+      { key: 'EXTREME', labelHi: '5. अल्ट्रा हार्ड / Mains (0/20/80)', easy: 0, moderate: 20, hard: 80 }
+    ];
+    const dCfg = d.difficultyConfig || { level: (s.questionDifficultyLevel || 'HIGH').toUpperCase(), labelHi: 'कठिन (2026 असली परीक्षा)', easy: 10, moderate: 45, hard: 45, presets: defPresets, rows: [] };
+    const presets = (Array.isArray(dCfg.presets) && dCfg.presets.length) ? dCfg.presets : defPresets;
+    const lvBadge = lv => lv === 'EASY' ? 'b-on' : (lv === 'MODERATE' ? 'b-info' : (lv === 'HIGH' ? 'b-warn' : 'b-red'));
+    const mkSelOpts = curLv => presets.map(pr => `<option value="${pr.key}" ${pr.key===curLv?'selected':''}>${esc(pr.labelHi)} (${pr.easy}/${pr.moderate}/${pr.hard})</option>`).join('');
+
+    let postRows = Array.isArray(dCfg.rows) && dCfg.rows.length ? dCfg.rows : [];
+    if (!postRows.length) {
+      Object.keys(cfg).forEach(bId => {
+        const bObj = cfg[bId];
+        (bObj.posts || []).forEach(pN => {
+          const isLow = /(tradesm[ae]n|constable|kitchen|cook|driver|group\s*d|mts|peon)/i.test(`${bId} ${pN}`);
+          const lv = isLow ? 'MODERATE' : 'HIGH';
+          postRows.push({ bharti: bId, bhartiLabel: bObj.label || bId, postFolder: pN, level: lv, labelHi: isLow ? 'मध्यम (ट्रेड्समैन/कांस्टेबल)' : 'कठिन (2026 असली परीक्षा)', easy: isLow ? 25 : 10, moderate: isLow ? 50 : 45, hard: isLow ? 25 : 45, isCustom: false });
+        });
+      });
+    }
+
+    const rowHtmlList = [
+      `<tr style="background:#eff6ff;">` +
+        `<td><b>📰 दैनिक करंट अफेयर्स PDF (CA MCQs)</b><br><small style="color:#475569;">सभी दैनिक / मासिक CA PDF प्रश्न</small></td>` +
+        `<td><span class="badge ${lvBadge(dCfg.level)}">${esc(dCfg.labelHi)}</span><br><small>सरल ${dCfg.easy}% • मध्यम ${dCfg.moderate}% • कठिन ${dCfg.hard}%</small></td>` +
+        `<td><div class="flex" style="gap:5px;flex-wrap:wrap;align-items:center;">` +
+          `<button type="button" class="btn btn-amber btn-sm" onclick="v178SetDiffLevel('DOWN','GLOBAL','')" title="लेवल घटाएँ">➖</button>` +
+          `<button type="button" class="btn btn-red btn-sm" onclick="v178SetDiffLevel('UP','GLOBAL','')" title="लेवल बढ़ाएँ">➕</button>` +
+          `<select style="max-width:210px;font-size:11.5px;padding:4px 6px;" onchange="v178SetDiffLevel(this.value,'GLOBAL','')">${mkSelOpts(dCfg.level)}</select>` +
+        `</div></td>` +
+      `</tr>`
+    ].concat(postRows.map(rw => {
+      const bJs = escJs(rw.bharti), pJs = escJs(rw.postFolder);
+      return `<tr>` +
+        `<td><b>${esc(rw.postFolder)}</b><br><small style="color:#475569;">${esc(rw.bhartiLabel || rw.bharti)}</small> ${rw.isCustom ? '<span class="badge b-on" style="font-size:10px;">कस्टम</span>' : '<span class="badge b-off" style="font-size:10px;">स्मार्ट डिफ़ॉल्ट</span>'}</td>` +
+        `<td><span class="badge ${lvBadge(rw.level)}">${esc(rw.labelHi)}</span><br><small>सरल ${rw.easy}% • मध्यम ${rw.moderate}% • कठिन ${rw.hard}%</small></td>` +
+        `<td><div class="flex" style="gap:5px;flex-wrap:wrap;align-items:center;">` +
+          `<button type="button" class="btn btn-amber btn-sm" onclick="v178SetDiffLevel('DOWN','${bJs}','${pJs}')" title="लेवल घटाएँ">➖</button>` +
+          `<button type="button" class="btn btn-red btn-sm" onclick="v178SetDiffLevel('UP','${bJs}','${pJs}')" title="लेवल बढ़ाएँ">➕</button>` +
+          `<select style="max-width:210px;font-size:11.5px;padding:4px 6px;" onchange="v178SetDiffLevel(this.value,'${bJs}','${pJs}')">${mkSelOpts(rw.level)}</select>` +
+          (rw.isCustom ? `<button type="button" class="btn btn-out btn-sm" onclick="v178SetDiffLevel('RESET','${bJs}','${pJs}')" title="स्मार्ट डिफ़ॉल्ट पर रीसेट">↺</button>` : '') +
+        `</div></td>` +
+      `</tr>`;
+    }));
+
+    dc.innerHTML =
+      `<div class="between mb" style="gap:8px;flex-wrap:wrap;">` +
+        `<h3 style="color:#9a3412;">🎚️ भर्ती-वार प्रश्न कठिनाई स्तर कंट्रोल (Per-Bharti / Post Level Control)</h3>` +
+        `<span class="badge b-warn" style="font-size:11.5px;">ट्रेड्समैन = मध्यम | ग्रेजुएट/अधिकारी = कठिन (1-क्लिक बदलाव)</span>` +
+      `</div>` +
+      `<div style="font-size:12.5px;color:#475569;margin-bottom:9px;">हर भर्ती और पोस्ट का अलग कठिनाई स्तर सेट करें — एक भर्ती का लेवल बढ़ाने या घटाने से दूसरी भर्ती का लेवल नहीं बदलेगा।</div>` +
+      tbl(['भर्ती / पोस्ट', 'वर्तमान कठिनाई स्तर (E/M/H%)', 'लेवल घटाएँ / बढ़ाएँ / चुनें'], rowHtmlList, 'कोई भर्ती नहीं मिली।');
+
     let tc = $('admAutoTriggerCard');
     if (!tc) { tc = document.createElement('div'); tc.id = 'admAutoTriggerCard'; tc.className = 'card'; tc.style.background = 'linear-gradient(135deg,#f5f3ff,#eff6ff)'; tc.style.borderColor = '#a78bfa'; aiTab.appendChild(tc); }
     const trList = Array.isArray(d.activeTriggers) ? d.activeTriggers : [];
@@ -1551,8 +1692,8 @@ function buildEditSubRow_(s) {
   return `<div class="v14-sub-item" data-key="${esc((s && s.key) || '')}" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:8px;margin-bottom:8px;">
     <div style="display:grid;grid-template-columns:2fr 70px 70px auto;gap:6px;align-items:center;">
       <input type="text" class="v14-s-name" value="${esc((s && s.name) || '')}" placeholder="विषय का नाम">
-      <input type="number" class="v14-s-mini" value="${esc(String((s && s.miniCount) || 20))}" min="5" max="100" title="मिनी मॉक प्रश्न">
-      <input type="number" class="v14-s-full" value="${esc(String((s && s.fullCount) || 25))}" min="5" max="150" title="फुल मॉक प्रश्न">
+      <input type="number" class="v14-s-mini" value="${esc(String((s && s.miniCount) || 20))}" min="1" max="100" title="मिनी मॉक प्रश्न">
+      <input type="number" class="v14-s-full" value="${esc(String((s && s.fullCount) || 25))}" min="1" max="150" title="फुल मॉक प्रश्न">
       <button type="button" class="btn btn-red btn-sm" onclick="this.closest('.v14-sub-item').remove()">🗑️</button>
     </div>
     <input type="text" class="v14-s-topics" value="${esc((s && s.topics) || '')}" placeholder="मुख्य टॉपिक..." style="margin-top:5px;font-size:12px;">
@@ -1564,7 +1705,7 @@ function v14AddCA() {
   const box = $('v14_sub_list'); if (!box) return;
   if (Array.from(box.querySelectorAll('.v14-sub-item')).some(el => el.dataset.key === 'current_affairs')) return alert('✅ घटना चक्र फ़ोल्डर पहले से जुड़ा है!');
   const a = box.querySelector('.alert'); if (a) a.remove();
-  box.insertAdjacentHTML('beforeend', buildEditSubRow_({ key: 'current_affairs', name: 'समसामयिकी / घटना चक्र (Current Affairs)', miniCount: 10, fullCount: 8, topics: 'राष्ट्रीय व अंतरराष्ट्रीय समसामयिकी घटना चक्र, योजनाएँ, पुरस्कार, खेल, नियुक्तियाँ, बजट व सूचकांक' }));
+  box.insertAdjacentHTML('beforeend', buildEditSubRow_({ key: 'current_affairs', name: 'समसामयिकी / घटना चक्र (Current Affairs)', miniCount: 4, fullCount: 7, topics: 'राष्ट्रीय व अंतरराष्ट्रीय समसामयिकी घटना चक्र, योजनाएँ, पुरस्कार, खेल, नियुक्तियाँ, बजट व सूचकांक' }));
 }
 
 async function v14OpenEditBharti(bKey, pName) {
@@ -1581,11 +1722,13 @@ async function v14OpenEditBharti(bKey, pName) {
         <div class="grid g2" style="margin-bottom:10px;">
           <div><label>भर्ती का नाम</label><input id="v14_ed_blabel" type="text" value="${esc(r.bhartiLabel)}"></div>
           <div><label>पोस्ट का नाम</label><input id="v14_ed_post" type="text" value="${esc(r.postFolder)}"></div>
+          <div><label>नेगेटिव मार्किंग (सिलेबस अनुसार, जैसे 0, 0.25, 0.33, 0.5)</label><input id="v14_ed_neg" type="number" step="0.01" min="0" max="2" value="${esc(String(r.negativeMarking !== undefined ? r.negativeMarking : 0.25))}"></div>
+          <div><label>फुल मॉक कुल समय (मिनट)</label><input id="v14_ed_dur" type="number" min="15" max="300" value="${esc(String(r.durationMinutes || 120))}"></div>
         </div>
         <div class="mb"><label>सिलेबस विवरण (समसामयिकी घटना चक्र लिखने पर फ़ोल्डर स्वतः जुड़ेगा)</label><textarea id="v14_ed_lvl" rows="3">${esc(r.levelSummary)}</textarea></div>
         <div class="mb"><label>सैंपल पेपर पैटर्न</label><textarea id="v14_ed_smp" rows="2">${esc(r.sampleSummary)}</textarea></div>
         <div class="between mb" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 10px;">
-          <div><b style="font-size:13px;color:#1e3a8a;">📰 समसामयिकी / घटना चक्र फ़ोल्डर</b><div style="font-size:11.5px;color:#475569;">मिनी 10Q • फुल 8Q (7–10)</div></div>
+          <div><b style="font-size:13px;color:#1e3a8a;">📰 समसामयिकी / घटना चक्र फ़ोल्डर</b><div style="font-size:11.5px;color:#475569;">मिनी 1–4Q • फुल 5–10Q (केवल CA सिलेबस वाली भर्तियों हेतु)</div></div>
           <button type="button" class="btn btn-blue btn-sm" onclick="v14AddCA()">${hasCA ? '✅ जुड़ा है' : '➕ घटना चक्र जोड़ें'}</button>
         </div>
         <div class="between mb"><b style="font-size:13px;color:var(--navy);">📚 विषय सूची (विषय / मिनी Q / फुल Q)</b><button type="button" class="btn btn-green btn-sm" onclick="$('v14_sub_list').insertAdjacentHTML('beforeend',v16EmptySubRow())">➕ नया विषय</button></div>
@@ -1607,7 +1750,7 @@ async function v14SaveEdit(bKey, oldPost) {
   });
   const btn = $('v14_save_btn'); if (btn) { btn.disabled = true; btn.textContent = 'सेव हो रहा है...'; }
   try {
-    const r = await rpc('adminUpdateBhartiAndSyllabus', ADM_PASS, { bhartiKey: bKey, bhartiLabel: ($('v14_ed_blabel') || {}).value.trim(), oldPostFolder: oldPost, newPostFolder: (($('v14_ed_post') || {}).value || oldPost).trim(), levelSummary: ($('v14_ed_lvl') || {}).value.trim(), sampleSummary: ($('v14_ed_smp') || {}).value.trim(), subjects });
+    const r = await rpc('adminUpdateBhartiAndSyllabus', ADM_PASS, { bhartiKey: bKey, bhartiLabel: ($('v14_ed_blabel') || {}).value.trim(), oldPostFolder: oldPost, newPostFolder: (($('v14_ed_post') || {}).value || oldPost).trim(), negativeMarking: $('v14_ed_neg') ? Number($('v14_ed_neg').value) : undefined, durationMinutes: $('v14_ed_dur') ? Number($('v14_ed_dur').value) : undefined, levelSummary: ($('v14_ed_lvl') || {}).value.trim(), sampleSummary: ($('v14_ed_smp') || {}).value.trim(), subjects });
     if (!r || !r.ok) { if (btn) { btn.disabled = false; btn.textContent = '💾 सेव करें'; } return alert('❌ ' + ((r && r.error) || 'त्रुटि')); }
     closeModal(); alert(r.message);
     refreshAdminData();
@@ -1652,6 +1795,7 @@ async function admUploadPdf() {
 }
 
 async function admSaveApiKey() { const r = await admCall('सेव हो रहा है...', 'adminSaveSettings', ADM_PASS, { geminiApiKey: $('adm_api_key').value.trim(), geminiModel: $('adm_api_model').value }); if (r && r.ok) alert('✅ API Key व मॉडल सेव हो गया।'); }
+async function v178SetDiffLevel(lvl, bOpt, pOpt) { const r = await admCall('भर्ती कठिनाई स्तर अपडेट हो रहा है...', 'adminSetDifficultyLevel', ADM_PASS, lvl, bOpt || 'GLOBAL', pOpt || ''); if (r && r.ok) { if (ADM_DATA && r.difficultyConfig) ADM_DATA.difficultyConfig = r.difficultyConfig; alert(r.message); renderAdminDashboard(); } }
 
 async function admGenDaily(force) {
   const b = $('adm_ai_b').value, p = $('adm_ai_p').value;
@@ -1756,13 +1900,14 @@ setInterval(() => autoBgCheck_(false), 90000);
   checkSecretHash_();
   if (!psSlideTimer) {
     psSlideTimer = setInterval(() => {
-      if (psAppTab === 'home' && !isExamOrAdmin_()) { psSlideIdx++; renderAppHomeGrid_(); }
+      if (psAppTab === 'home' && !isExamOrAdmin_()) { psSlideIdx++; updateHomeBannerOnly_(); }
     }, 4500);
   }
 
   rpc('getPublicState').then(st => {
     if (st && st.portalName) {
       savePub(st);
+      if (st.oneSignalAppId && typeof window.v179InitOneSignal === 'function') window.v179InitOneSignal(st.oneSignalAppId);
       if (!$('publicHomeView').classList.contains('hidden')) renderPublicHome();
       if (isStuIn() && !isAdmOpen()) { renderStudentHeader(); renderDailyCards(); renderFullMocksList(); }
     }
@@ -2040,13 +2185,22 @@ setInterval(() => autoBgCheck_(false), 90000);
     };
   }
 
-  const _origStartFM = window.startFullMock;
-  if (typeof _origStartFM === 'function') {
-    window.startFullMock = async function(mid, allowRe) {
-      await _origStartFM(mid, allowRe);
+  const _origOpenFH = window.openFullHall_;
+  if (typeof _origOpenFH === 'function') {
+    window.openFullHall_ = function(pl) {
+      _origOpenFH(pl);
       if (!inPop && isVis_('cbtHallCard')) pushSnap_('cbt_hall');
     };
   }
+  window.v162PopActiveHall = function() {
+    if (navIdx > 0 && navStack[navIdx] && (navStack[navIdx].ov === 'daily_hall' || navStack[navIdx].ov === 'cbt_hall')) {
+      skipPop = true;
+      navIdx = Math.max(0, navIdx - 1);
+      navStack = navStack.slice(0, navIdx + 1);
+      try { history.back(); } catch (e) { skipPop = false; }
+      setTimeout(() => { skipPop = false; }, 80);
+    }
+  };
 
   const _origSubmitCBT = window.submitCBT;
   if (typeof _origSubmitCBT === 'function') {
@@ -2503,12 +2657,12 @@ setInterval(() => autoBgCheck_(false), 90000);
     };
   }
 
-  // Hook startFullMock to keep CBT palette collapsed initially
-  const _v163OrigStartFM = window.startFullMock;
-  if (typeof _v163OrigStartFM === 'function') {
-    window.startFullMock = async function(mid, allowRe) {
+  // Hook openFullHall_ to setup CBT top-right layout & keep palette collapsed initially
+  const _v163OrigOpenFH = window.openFullHall_;
+  if (typeof _v163OrigOpenFH === 'function') {
+    window.openFullHall_ = function(pl) {
       setupCbtHallLayout_();
-      await _v163OrigStartFM(mid, allowRe);
+      _v163OrigOpenFH(pl);
       closeAllPalettes_();
     };
   }
@@ -2617,13 +2771,21 @@ setInterval(() => autoBgCheck_(false), 90000);
     document.head.appendChild(st);
   }
 
-  // Filter out any notification that was seen >= 24 hours ago
+  // Filter out expired (>24h seen), other-Bharti, and CA notifications if active post has NO Current Affairs!
   function getActiveNotifs_() {
     const seen = loadMap_(seenKey_()), now = Date.now(), active = [];
+    const curB = isStuIn() ? String(PROF.Bharti || '') : '';
+    const curP = isStuIn() ? String(PROF.PostFolder || '') : '';
+    const allowCA = typeof curPostHasCA_ === 'function' ? curPostHasCA_() : true;
     (NOTIFS || []).forEach(n => {
       if (!n || !n.NotifId) return;
       const seenAt = Number(seen[n.NotifId] || 0);
-      if (seenAt > 0 && (now - seenAt) >= EXPIRE_MS) return; // Auto-removed after 24 hr of seen
+      if (seenAt > 0 && (now - seenAt) >= EXPIRE_MS) return;
+      const isCaNtf = String(n.Type || '').toUpperCase() === 'CA_PDF' || String(n.TargetKey || '').toUpperCase() === 'PDF_DAILY' || /(करंट\s*अफेयर्स|समसामयिकी|घटना\s*चक्र|current\s*affairs)/i.test(String(n.Title || ''));
+      if (isCaNtf && !allowCA) return;
+      const nB = String(n.Bharti || 'ALL'), nP = String(n.PostFolder || 'ALL');
+      if (curB && nB !== 'ALL' && nB !== curB) return;
+      if (curP && nB !== 'ALL' && nP !== 'ALL' && nP !== curP) return;
       active.push(Object.assign({}, n, {
         _seenAt: seenAt,
         _isUnread: !seenAt,
@@ -2648,18 +2810,22 @@ setInterval(() => autoBgCheck_(false), 90000);
     const barR = $('ps16BarRight');
     if (barR) {
       let bell = $('ps164BellBtn');
-      if (!bell) {
-        const oldBell = Array.from(barR.querySelectorAll('button')).find(b => (b.textContent || '').indexOf('🔔') !== -1);
-        bell = oldBell || document.createElement('button');
-        bell.id = 'ps164BellBtn';
-        bell.type = 'button';
-        bell.className = 'ps16-iconbtn ps164-bell-btn';
-        bell.title = 'नोटिफिकेशन';
-        bell.setAttribute('aria-label', 'Notifications');
-        bell.onclick = () => window.v164OpenNotifCenter();
-        if (!oldBell) barR.insertBefore(bell, barR.firstChild);
+      if (!isStuIn()) {
+        if (bell) bell.remove();
+      } else {
+        if (!bell) {
+          const oldBell = Array.from(barR.querySelectorAll('button')).find(b => (b.textContent || '').indexOf('🔔') !== -1);
+          bell = oldBell || document.createElement('button');
+          bell.id = 'ps164BellBtn';
+          bell.type = 'button';
+          bell.className = 'ps16-iconbtn ps164-bell-btn';
+          bell.title = 'नोटिफिकेशन';
+          bell.setAttribute('aria-label', 'Notifications');
+          bell.onclick = () => window.v164OpenNotifCenter();
+          if (!oldBell) barR.insertBefore(bell, barR.firstChild);
+        }
+        bell.innerHTML = '🔔<span class="ps164-badge ' + (unreadCnt ? '' : 'zero') + '">' + (unreadCnt > 9 ? '9+' : unreadCnt) + '</span>';
       }
-      bell.innerHTML = '🔔<span class="ps164-badge ' + (unreadCnt ? '' : 'zero') + '">' + (unreadCnt > 9 ? '9+' : unreadCnt) + '</span>';
     }
 
     const dr = $('ps16Drawer');
@@ -2723,68 +2889,178 @@ setInterval(() => autoBgCheck_(false), 90000);
     saveMap_(alertedKey_(), alerted);
   }
 
-  // Optional Free OneSignal Web Push SDK v16 (loads ONLY if Admin sets OneSignal App ID)
-  function syncOneSignalTags_() {
-    if (!OS_READY || !window.OneSignalDeferred || !isStuIn()) return;
-    window.OneSignalDeferred.push(async function(OneSignal) {
-      try {
-        if (PROF.RegNo) await OneSignal.login(String(PROF.RegNo));
-        await OneSignal.User.addTags({
-          bharti: String(PROF.Bharti || 'OTHER'),
-          post: String(PROF.PostFolder || '')
-        });
-      } catch (e) {}
+  // True Background Web Push via OneSignal Web SDK v16 (Race-Free OS_INIT_PROMISE — Works when App is CLOSED!)
+  let OS_SUBSCRIBED = false;
+  let OS_INSTANCE = null;
+  let OS_INIT_PROMISE = null;
+
+  function ensureOneSignalReady_(appId) {
+    const id = String(appId || (PUB && PUB.oneSignalAppId) || '').trim();
+    if (!id) return Promise.resolve(null);
+    if (OS_READY && OS_INSTANCE) return Promise.resolve(OS_INSTANCE);
+    if (OS_INIT_PROMISE) return OS_INIT_PROMISE;
+    OS_LOADING = true;
+
+    const isGhSub = /\.github\.io$/i.test(location.hostname) && location.pathname.split('/').filter(Boolean).length >= 1;
+    const prefix = isGhSub ? ('/' + location.pathname.split('/').filter(Boolean)[0] + '/') : '/';
+    const swPath = prefix.replace(/^\//, '') + 'push/onesignal/OneSignalSDKWorker.js';
+    const swScope = prefix + 'push/onesignal/';
+
+    OS_INIT_PROMISE = new Promise(resolve => {
+      let settled = false;
+      const done = inst => { if (!settled) { settled = true; OS_LOADING = false; resolve(inst || null); } };
+      const timer = setTimeout(() => done(OS_INSTANCE), 12000);
+
+      window.OneSignalDeferred = window.OneSignalDeferred || [];
+      window.OneSignalDeferred.push(async function(OneSignal) {
+        try {
+          OS_INSTANCE = OneSignal;
+          await OneSignal.init({
+            appId: id,
+            serviceWorkerPath: swPath,
+            serviceWorkerParam: { scope: swScope },
+            allowLocalhostAsSecureOrigin: true
+          });
+          OS_READY = true;
+          OS_SUBSCRIBED = !!(OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.optedIn);
+          try {
+            OneSignal.User.PushSubscription.addEventListener('change', ev => {
+              OS_SUBSCRIBED = !!(ev && ev.current && ev.current.optedIn);
+              renderBgPushPromptBanner_();
+            });
+          } catch (ce) {}
+          clearTimeout(timer);
+          done(OneSignal);
+        } catch (e) {
+          clearTimeout(timer);
+          OS_INIT_PROMISE = null;
+          done(null);
+        }
+      });
+
+      if (!document.querySelector('script[src*="OneSignalSDK.page.js"]')) {
+        const sc = document.createElement('script');
+        sc.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';
+        sc.defer = true;
+        sc.onerror = () => { clearTimeout(timer); OS_INIT_PROMISE = null; done(null); };
+        document.head.appendChild(sc);
+      }
     });
+    return OS_INIT_PROMISE;
+  }
+
+  async function syncOneSignalTags_() {
+    if (!isStuIn()) return;
+    const id = String((PUB && PUB.oneSignalAppId) || '').trim();
+    if (!id) return;
+    const OneSignal = await ensureOneSignalReady_(id);
+    if (!OneSignal) return;
+    try {
+      if (PROF.RegNo) await OneSignal.login(String(PROF.RegNo));
+      await OneSignal.User.addTags({
+        bharti: String(PROF.Bharti || 'OTHER'),
+        post: String(PROF.PostFolder || ''),
+        has_ca: (typeof curPostHasCA_ === 'function' && curPostHasCA_()) ? 'true' : 'false'
+      });
+      OS_SUBSCRIBED = !!(OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.optedIn);
+      if (!OS_SUBSCRIBED && ('Notification' in window) && Notification.permission === 'granted') {
+        try {
+          await OneSignal.User.PushSubscription.optIn();
+          OS_SUBSCRIBED = !!(OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.optedIn);
+        } catch (oe) {}
+      }
+      renderBgPushPromptBanner_();
+    } catch (e) {}
+  }
+
+  function renderBgPushPromptBanner_() {
+    const home = $('ps16AppHome');
+    if (!home) return;
+    const old = $('ps178BgPushBanner');
+    const hasOsAppId = !!String((PUB && PUB.oneSignalAppId) || '').trim();
+    const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+    const isFullyActive = hasOsAppId ? (perm === 'granted' && OS_SUBSCRIBED) : (perm === 'granted');
+    if (!isStuIn() || !('Notification' in window) || perm === 'denied' || isFullyActive) {
+      if (old) old.remove();
+      return;
+    }
+    let bar = old;
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'ps178BgPushBanner';
+      bar.style.cssText = 'background:linear-gradient(135deg,#ecfdf5,#dbeafe);border:1.5px solid #3b82f6;border-radius:12px;padding:9px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;';
+      home.insertBefore(bar, home.firstChild);
+    }
+    const pLabel = (PROF && PROF.PostFolder) ? PROF.PostFolder : 'आपकी चुनी हुई भर्ती';
+    const caBit = (typeof curPostHasCA_ === 'function' && curPostHasCA_()) ? ' व Daily CA PDF' : '';
+    bar.innerHTML =
+      '<div style="font-size:12px;color:#1e3a8a;flex:1;min-width:170px;"><b>🔔 ' + esc(pLabel) + ' अलर्ट चालू करें</b><div style="font-size:11px;color:#334155;">ऐप बंद होने पर भी केवल आपकी सक्रिय भर्ती के नए टेस्ट' + caBit + ' आते ही फोन पर अलर्ट मिलेगा।</div></div>' +
+      '<button type="button" class="btn btn-green btn-sm" onclick="v164EnablePhoneAlerts()">✅ अभी चालू करें</button>';
   }
 
   function initOneSignalIfConfigured_(appId) {
     const id = String(appId || (PUB && PUB.oneSignalAppId) || '').trim();
-    if (!id || OS_READY || OS_LOADING) { if (OS_READY) syncOneSignalTags_(); return; }
-    OS_LOADING = true;
-    const baseDir = location.pathname.replace(/[^/]*$/, '');
-    const swPath = (baseDir.replace(/^\//, '')) + 'push/onesignal/OneSignalSDKWorker.js';
-    const swScope = baseDir + 'push/onesignal/';
-
-    window.OneSignalDeferred = window.OneSignalDeferred || [];
-    window.OneSignalDeferred.push(async function(OneSignal) {
-      try {
-        await OneSignal.init({
-          appId: id,
-          serviceWorkerPath: swPath,
-          serviceWorkerParam: { scope: swScope }
-        });
-        OS_READY = true;
-        syncOneSignalTags_();
-      } catch (e) {} finally { OS_LOADING = false; }
+    if (!id) return;
+    ensureOneSignalReady_(id).then(OneSignal => {
+      if (!OneSignal) return;
+      if (isStuIn()) syncOneSignalTags_();
+      else renderBgPushPromptBanner_();
     });
-    const sc = document.createElement('script');
-    sc.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';
-    sc.defer = true;
-    document.head.appendChild(sc);
   }
+  window.v179InitOneSignal = initOneSignalIfConfigured_;
+  window.v1711SyncPushTags = function() { LAST_FETCH_KEY = ''; syncOneSignalTags_(); updateBellBadge_(); };
+
+  window.v179OnStudentLogout = function() {
+    NOTIFS = [];
+    LAST_FETCH_KEY = '';
+    const bnr = $('ps178BgPushBanner');
+    if (bnr) bnr.remove();
+    updateBellBadge_();
+    if (OS_READY && OS_INSTANCE && typeof OS_INSTANCE.logout === 'function') {
+      try { OS_INSTANCE.logout(); } catch (e) {}
+    }
+  };
 
   window.v164EnablePhoneAlerts = async function() {
     if (!('Notification' in window)) {
       const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
       return alert(isIOS
-        ? 'iPhone पर नोटिफिकेशन के लिए पहले Safari में Share → Add to Home Screen से ऐप इंस्टॉल करें, फिर होम स्क्रीन आइकन से खोलकर चालू करें।'
+        ? 'iPhone पर बैकग्राउंड नोटिफिकेशन के लिए पहले Safari में Share → Add to Home Screen से ऐप इंस्टॉल करें, फिर होम स्क्रीन आइकन से खोलकर चालू करें।'
         : 'आपका ब्राउज़र सिस्टम नोटिफिकेशन सपोर्ट नहीं करता, लेकिन ऐप के अंदर 🔔 बेल पर सभी अलर्ट मिलते रहेंगे।');
     }
     try {
-      const perm = await Notification.requestPermission();
-      if (perm === 'granted') {
-        if (OS_READY && window.OneSignalDeferred) {
-          window.OneSignalDeferred.push(async OneSignal => {
-            try { await OneSignal.User.PushSubscription.optIn(); syncOneSignalTags_(); } catch (e) {}
-          });
+      const osId = String((PUB && PUB.oneSignalAppId) || '').trim();
+      let OneSignal = osId ? await ensureOneSignalReady_(osId) : null;
+      let perm = Notification.permission;
+      if (perm !== 'granted') {
+        if (OneSignal && OneSignal.Notifications && typeof OneSignal.Notifications.requestPermission === 'function') {
+          try { await OneSignal.Notifications.requestPermission(); } catch (e) {}
+          perm = Notification.permission;
         }
+        if (perm !== 'granted') perm = await Notification.requestPermission();
+      }
+      if (perm === 'granted') {
+        if (osId) {
+          if (!OneSignal) OneSignal = await ensureOneSignalReady_(osId);
+          if (OneSignal) {
+            try {
+              await OneSignal.User.PushSubscription.optIn();
+              OS_SUBSCRIBED = !!(OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.optedIn);
+              if (isStuIn()) {
+                if (PROF.RegNo) await OneSignal.login(String(PROF.RegNo));
+                await OneSignal.User.addTags({ bharti: String(PROF.Bharti || 'OTHER'), post: String(PROF.PostFolder || ''), has_ca: (typeof curPostHasCA_ === 'function' && curPostHasCA_()) ? 'true' : 'false' });
+              }
+            } catch (e) {}
+          }
+        }
+        renderBgPushPromptBanner_();
         try {
           const swReg = ('serviceWorker' in navigator) ? await navigator.serviceWorker.ready : null;
-          const opts = { body: 'अब आपकी चुनी हुई भर्ती के नए मिनी मॉक व फुल मॉक तैयार होते ही अलर्ट मिलेगा!', icon: './ranknagar-192.png' };
+          const opts = { body: OS_SUBSCRIBED ? 'बैकग्राउंड Push चालू! अब ऐप बंद होने पर भी नए टेस्ट व Daily CA PDF आते ही अलर्ट मिलेगा।' : 'फोन नोटिफिकेशन अनुमति चालू हो गई है!', icon: './ranknagar-192.png' };
           if (swReg && swReg.showNotification) swReg.showNotification('🔔 RANKNAGAR अलर्ट चालू!', opts);
           else new Notification('🔔 RANKNAGAR अलर्ट चालू!', opts);
         } catch (e) {}
-        window.v164OpenNotifCenter(true);
+        if (!$('modalBg').classList.contains('hidden')) window.v164OpenNotifCenter(true);
       } else {
         alert('नोटिफिकेशन की अनुमति बंद है। चालू करने के लिए फोन/ब्राउज़र की Site Settings → Notifications में Allow करें।');
       }
@@ -2831,9 +3107,10 @@ setInterval(() => autoBgCheck_(false), 90000);
     }
 
     const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
-    const permHtml = perm === 'granted'
-      ? '<span class="badge b-on">✅ फोन अलर्ट चालू है</span>'
-      : '<button type="button" class="btn btn-green btn-sm" onclick="v164EnablePhoneAlerts()">🔔 फोन अलर्ट चालू करें</button>';
+    const hasOs = !!String((PUB && PUB.oneSignalAppId) || '').trim();
+    const permHtml = (perm === 'granted' && (!hasOs || OS_SUBSCRIBED))
+      ? (hasOs ? '<span class="badge b-on">✅ बैकग्राउंड Push चालू (ऐप बंद होने पर भी आएगा)</span>' : '<span class="badge b-warn">⚠️ केवल इन-ऐप अलर्ट (एडमिन OneSignal सेट करें)</span>')
+      : '<button type="button" class="btn btn-green btn-sm" onclick="v164EnablePhoneAlerts()">🔔 बैकग्राउंड अलर्ट चालू करें</button>';
 
     const listHtml = active.length
       ? active.map(n => {
@@ -2841,9 +3118,12 @@ setInterval(() => autoBgCheck_(false), 90000);
           const seenTs = Number(seenMap[n.NotifId] || now);
           const remMs = Math.max(0, EXPIRE_MS - (now - seenTs));
           const typeIc = n.Type === 'FULL' ? '💻' : (n.Type === 'DAILY' ? '⚡' : '📢');
-          const actBtn = (n.Type === 'DAILY' || n.Type === 'FULL')
-            ? `<button type="button" class="btn btn-blue btn-sm" onclick="v164NotifAction('${escJs(n.Type)}','${escJs(n.TargetKey || '')}')">🚀 टेस्ट खोलें →</button>`
-            : '';
+          const isPdfNotif = String(n.TargetKey || '') === 'PDF_DAILY';
+          const actBtn = isPdfNotif
+            ? `<button type="button" class="btn btn-green btn-sm" onclick="v164NotifAction('PDF','PDF_DAILY')">📄 PDF खोलें →</button>`
+            : ((n.Type === 'DAILY' || n.Type === 'FULL')
+                ? `<button type="button" class="btn btn-blue btn-sm" onclick="v164NotifAction('${escJs(n.Type)}','${escJs(n.TargetKey || '')}')">🚀 टेस्ट खोलें →</button>`
+                : '');
           return `<div class="ps164-item ${wasUnread ? 'unread' : 'seen'}">
             <div class="between" style="align-items:flex-start;">
               <b style="font-size:13.5px;color:#0f172a;">${typeIc} ${esc(n.Title)}</b>
@@ -2923,7 +3203,16 @@ setInterval(() => autoBgCheck_(false), 90000);
     const r = await admCall('OneSignal सेटिंग सेव हो रही है...', 'adminSaveSettings', ADM_PASS, {
       oneSignalAppId: appId, oneSignalApiKey: apiKey
     });
-    if (r && r.ok) alert('✅ OneSignal Web Push सेटिंग सेव हो गई!');
+    if (r && r.ok) {
+      if (PUB) { PUB.oneSignalAppId = appId; savePub(PUB); }
+      alert('✅ OneSignal Web Push सेटिंग सेव हो गई! अब नीचे "टेस्ट Background Push भेजें" दबाकर ऐप बंद करके जाँच लें।');
+      refreshAdminData();
+    }
+  };
+
+  window.v178TestBackgroundPush = async function() {
+    const r = await admCall('OneSignal के ज़रिए टेस्ट Background Push भेजा जा रहा है...', 'adminTestBackgroundPush', ADM_PASS);
+    if (r && r.ok) alert(r.message);
   };
 
   function renderAdminNotifCard_() {
@@ -2982,6 +3271,7 @@ setInterval(() => autoBgCheck_(false), 90000);
     window.renderAppHomeGrid_ = function() {
       _v164OrigGrid();
       updateBellBadge_();
+      renderBgPushPromptBanner_();
     };
   }
 
@@ -3037,6 +3327,10 @@ setInterval(() => autoBgCheck_(false), 90000);
     if (!isStuIn()) { openUnifiedLogin('student'); return; }
     const parts = String(targetKey || '').split('|');
     const mainKey = parts[0] || '';
+    if (type === 'PDF' || mainKey === 'PDF_DAILY') {
+      if (typeof window.v1613OpenPdfExplorer === 'function') window.v1613OpenPdfExplorer('DAILY');
+      return;
+    }
     if (type === 'FULL') {
       ps16TileClick('full');
     } else if (type === 'DAILY') {
@@ -3091,10 +3385,12 @@ setInterval(() => autoBgCheck_(false), 90000);
         '</div>' +
         '<button type="button" class="btn btn-blue btn-sm mt" onclick="v164AdmSendNotif()">📢 कस्टम सूचना भेजें</button>' +
       '</div></details>' +
-      '<details class="ps-folder mt"><summary><span>🚀 वैकल्पिक: ऐप बंद होने पर भी फ्री Background Push (OneSignal)</span><span class="badge b-info">Optional</span></summary><div class="ps-folder-body">' +
+      '<div style="background:linear-gradient(135deg,#ecfdf5,#eff6ff);border:1.5px solid #3b82f6;border-radius:10px;padding:11px;margin-top:10px;">' +
+        '<div class="between mb"><b>🚀 बैकग्राउंड Push (ऐप बंद होने पर भी फोन पर नोटिफिकेशन — 100% Free OneSignal Web Push)</b><span class="badge ' + ((s.oneSignalAppId && s.oneSignalApiKey) ? 'b-on' : 'b-red') + '">' + ((s.oneSignalAppId && s.oneSignalApiKey) ? '✅ लिंक है' : '❌ सेट करना ज़रूरी') + '</span></div>' +
+        '<div style="font-size:12px;color:#334155;margin-bottom:8px;">ऐप बंद होने पर नोटिफिकेशन भेजने के लिए: (1) GitHub में <code>push/onesignal/OneSignalSDKWorker.js</code> अपलोड करें, (2) OneSignal (Free: 10,000 Web Subscribers) से App ID व REST API Key नीचे सेव करें।</div>' +
         '<div class="grid g2"><div><label>OneSignal App ID</label><input id="v164_os_id" value="' + esc(s.oneSignalAppId || '') + '" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></div><div><label>OneSignal REST API Key</label><input id="v164_os_key" type="password" value="' + esc(s.oneSignalApiKey || '') + '" placeholder="os_v2_app_..."></div></div>' +
-        '<button type="button" class="btn btn-green btn-sm mt" onclick="v164SaveOneSignal()">💾 OneSignal सेव करें</button>' +
-      '</div></details>';
+        '<div class="flex mt" style="gap:8px;flex-wrap:wrap;"><button type="button" class="btn btn-green btn-sm" onclick="v164SaveOneSignal()">💾 OneSignal सेव करें</button><button type="button" class="btn btn-purp btn-sm" onclick="v178TestBackgroundPush()">🧪 टेस्ट Background Push भेजें</button></div>' +
+      '</div>';
   }
 
   const _v165OrigAdm = window.renderAdminDashboard;
@@ -3276,6 +3572,7 @@ setInterval(() => autoBgCheck_(false), 90000);
       if (typeof syncAppUi_ === 'function') syncAppUi_();
       if (typeof renderFullMocksList === 'function') renderFullMocksList();
     }
+    if (typeof window.v162PopActiveHall === 'function') window.v162PopActiveHall();
   }
 
   // 1. Override BOTH window.alert AND window.confirm globally (ZERO native domain popups possible!)
@@ -3340,9 +3637,17 @@ setInterval(() => autoBgCheck_(false), 90000);
     if (!ok) return;
     bypassConfirm = true;
     try {
+      clearInterval(DL_TMR); clearInterval(CBT_TMR);
+      DAILY = null; CBT = null; LAST_KEY = null;
+      DAILY_MEM = {}; FULL_MEM = {};
+      if ($('dailyHallCard')) $('dailyHallCard').classList.add('hidden');
+      if ($('cbtHallCard')) $('cbtHallCard').classList.add('hidden');
+      if (typeof window.v1715CloseInstructions === 'function' && $('rn1715InstOverlay') && $('rn1715InstOverlay').classList.contains('open')) window.v1715CloseInstructions();
+      if (typeof window.v1614CloseAllPdf === 'function' && $('ps1614PdfOverlay') && $('ps1614PdfOverlay').classList.contains('open')) window.v1614CloseAllPdf();
       PROF = null;
       psAppTab = 'home';
       try { localStorage.removeItem(K_PROF); } catch (e) {}
+      if (typeof window.v179OnStudentLogout === 'function') window.v179OnStudentLogout();
       if (typeof setView === 'function') setView('public');
       if (typeof renderPublicHome === 'function') renderPublicHome();
     } finally {
@@ -3680,9 +3985,9 @@ setInterval(() => autoBgCheck_(false), 90000);
   if (typeof _v1610OrigOpenDH === 'function') {
     window.openDailyHall = function(res, subKey) { _v1610OrigOpenDH(res, subKey); applyExamFocusAndHomeSwitch_(); };
   }
-  const _v1610OrigStartFM = window.startFullMock;
-  if (typeof _v1610OrigStartFM === 'function') {
-    window.startFullMock = async function(mid, allowRe) { await _v1610OrigStartFM(mid, allowRe); applyExamFocusAndHomeSwitch_(); };
+  const _v1610OrigOpenFH = window.openFullHall_;
+  if (typeof _v1610OrigOpenFH === 'function') {
+    window.openFullHall_ = function(pl) { _v1610OrigOpenFH(pl); applyExamFocusAndHomeSwitch_(); };
   }
   const _v1610OrigSubD = window.submitDaily;
   if (typeof _v1610OrigSubD === 'function') {
@@ -3694,14 +3999,19 @@ setInterval(() => autoBgCheck_(false), 90000);
   }
 
   // Admin 1-Click Repair Existing Broken Published Mocks + Tomorrow Pre-Ready Status
-  window.v1610RepairOldMocks = async function() {
+  window.v1610RepairOldMocks = async function(modeOpt) {
+    const mode = modeOpt || 'SAFE';
+    const isRebAll = mode === 'REBUILD_UNATTEMPTED_ALL';
+    const msg = isRebAll
+      ? '0-Attempt वाले सभी पुराने पब्लिश टेस्ट (जिन्हें किसी छात्र ने अभी तक नहीं दिया है) हटाकर नए 100% सिलेबस-फर्स्ट इंजन से दोबारा बनाएँ?\n(छात्रों द्वारा दिए जा चुके टेस्ट 100% सुरक्षित रहेंगे!)'
+      : 'पहले से पब्लिश टेस्ट का सुरक्षित ऑडिट करें?\n• छात्रों द्वारा दिए जा चुके टेस्ट: खराब प्रश्नों पर BONUS + सभी छात्रों के स्कोर/रैंक ऑटो-अपडेट\n• 0-Attempt वाले खराब टेस्ट: हटाकर नए सिलेबस से दोबारा जनरेट';
     const ok = await (typeof window.psConfirm === 'function'
-      ? window.psConfirm('पहले से पब्लिश टेस्ट में खराब आकृति/DI डेटा ठीक करें, अधूरे/गलत मॉक हटाकर दोबारा जनरेट करें और कल के मॉक प्री-रेडी करें?', { okText: '🔧 हाँ, रिपेयर करें', cancelText: 'रद्द करें' })
+      ? window.psConfirm(msg, { okText: isRebAll ? '🔄 हाँ, 0-Attempt रीबिल्ड करें' : '🔧 हाँ, सुरक्षित सुधार करें', cancelText: 'रद्द करें' })
       : Promise.resolve(true));
     if (!ok) return;
-    showLoader(true, 'पुराने टेस्ट की जाँच, रिपेयर व री-पब्लिश हो रहा है... कृपया प्रतीक्षा करें');
+    showLoader(true, isRebAll ? '0-Attempt वाले पुराने टेस्ट हटाकर नए सिलेबस से तैयार हो रहे हैं...' : 'पब्लिश टेस्ट का सुरक्षित ऑडिट, BONUS व स्कोर री-कैलकुलेट हो रहा है...');
     try {
-      const r = await rpc('adminRepairBrokenMocksNow', ADM_PASS);
+      const r = await rpc('adminRepairBrokenMocksNow', ADM_PASS, mode);
       showLoader(false);
       if (!r || !r.ok) return alert('❌ ' + ((r && r.error) || 'रिपेयर असफल।'));
       alert(r.message);
@@ -3728,9 +4038,20 @@ setInterval(() => autoBgCheck_(false), 90000);
       rb.id = 'v1610RepairBtn';
       rb.type = 'button';
       rb.className = 'btn btn-blue';
-      rb.textContent = '🔧 पुराने खराब टेस्ट रिपेयर + री-पब्लिश करें';
-      rb.onclick = () => window.v1610RepairOldMocks();
+      rb.textContent = '🔧 पब्लिश टेस्ट सुरक्षित सुधार (Bonus + स्कोर अपडेट)';
+      rb.onclick = () => window.v1610RepairOldMocks('SAFE');
       btnRow.appendChild(rb);
+    }
+    if (btnRow && !$('v1714RebuildZeroBtn')) {
+      const zCnt = (Array.isArray(ADM_DATA.dailyBanks) ? ADM_DATA.dailyBanks.filter(x => Number(x.attemptCount || 0) === 0).length : 0)
+        + (Array.isArray(ADM_DATA.mocks) ? ADM_DATA.mocks.filter(x => Number(x.attemptCount || 0) === 0).length : 0);
+      const zb = document.createElement('button');
+      zb.id = 'v1714RebuildZeroBtn';
+      zb.type = 'button';
+      zb.className = 'btn btn-red';
+      zb.textContent = `🔄 0-Attempt पब्लिश टेस्ट नए सिलेबस से रीबिल्ड (${zCnt})`;
+      zb.onclick = () => window.v1610RepairOldMocks('REBUILD_UNATTEMPTED_ALL');
+      btnRow.appendChild(zb);
     }
   }
 
@@ -3781,19 +4102,29 @@ setInterval(() => autoBgCheck_(false), 90000);
   }
 
   function syncPdfListFromState_() {
-    if (PUB && Array.isArray(PUB.pdfLibrary)) { PDF_LIST = PUB.pdfLibrary; PDF_LOADED = true; }
+    if (Array.isArray(window.__RN_PDF_LIST)) { PDF_LIST = window.__RN_PDF_LIST; PDF_LOADED = true; }
+    else if (PUB && Array.isArray(PUB.pdfLibrary)) { PDF_LIST = PUB.pdfLibrary; PDF_LOADED = true; window.__RN_PDF_LIST = PDF_LIST; }
   }
 
   async function ensurePdfListLoaded_(force) {
     syncPdfListFromState_();
     if (PDF_LOADED && !force) return PDF_LIST;
     try {
-      const r = await rpc('getPdfLibrary', '', '');
-      if (r && r.ok && Array.isArray(r.pdfs)) {
-        PDF_LIST = r.pdfs;
-        PDF_LOADED = true;
-        if (PUB) { PUB.pdfLibrary = PDF_LIST; savePub(PUB); }
+      if (!force && window.__RN_PDF_INFLIGHT) {
+        const shared = await window.__RN_PDF_INFLIGHT;
+        if (Array.isArray(shared)) { PDF_LIST = shared; PDF_LOADED = true; return PDF_LIST; }
       }
+      const p = rpc('getPdfLibrary', '', '').then(r => {
+        if (r && r.ok && Array.isArray(r.pdfs)) {
+          window.__RN_PDF_LIST = r.pdfs;
+          if (PUB) { PUB.pdfLibrary = r.pdfs; savePub(PUB); }
+          return r.pdfs;
+        }
+        return null;
+      }).finally(() => { if (window.__RN_PDF_INFLIGHT === p) window.__RN_PDF_INFLIGHT = null; });
+      window.__RN_PDF_INFLIGHT = p;
+      const got = await p;
+      if (Array.isArray(got)) { PDF_LIST = got; PDF_LOADED = true; }
     } catch (e) {}
     return PDF_LIST;
   }
@@ -3807,36 +4138,45 @@ setInterval(() => autoBgCheck_(false), 90000);
     injectV1613Css_();
     syncPdfListFromState_();
     const totalPdf = (PDF_LIST || []).length;
+    const allowCA = !isStuIn() || (typeof curPostHasCA_ === 'function' ? curPostHasCA_() : true);
 
     const homeGrid = document.querySelector('#ps16AppHome .ps16-grid');
     if (homeGrid) {
       let tile = $('ps1613HomePdfTile');
-      if (!tile) {
-        tile = document.createElement('div');
-        tile.id = 'ps1613HomePdfTile';
-        tile.className = 'ps16-tile ps1613-pdf-tile';
-        tile.onclick = () => window.v1613OpenPdfExplorer('');
-        const refTile = homeGrid.children[3] || null;
-        if (refTile) homeGrid.insertBefore(tile, refTile);
-        else homeGrid.appendChild(tile);
+      if (!allowCA) {
+        if (tile) tile.remove();
+      } else {
+        if (!tile) {
+          tile = document.createElement('div');
+          tile.id = 'ps1613HomePdfTile';
+          tile.className = 'ps16-tile ps1613-pdf-tile';
+          tile.onclick = () => window.v1613OpenPdfExplorer('');
+          const refTile = homeGrid.children[3] || null;
+          if (refTile) homeGrid.insertBefore(tile, refTile);
+          else homeGrid.appendChild(tile);
+        }
+        tile.innerHTML =
+          '<div class="ps16-tile-ic" style="background:#dbeafe;">📄</div>' +
+          '<div class="ps16-tile-lbl">PDF फ़ोल्डर</div>' +
+          '<div class="ps16-tile-sub">' + (totalPdf ? (totalPdf + ' CA PDFs (HI/EN)') : '1M • 3M • 6M • 2Y+') + '</div>';
       }
-      tile.innerHTML =
-        '<div class="ps16-tile-ic" style="background:#dbeafe;">📄</div>' +
-        '<div class="ps16-tile-lbl">PDF फ़ोल्डर</div>' +
-        '<div class="ps16-tile-sub">' + (totalPdf ? (totalPdf + ' CA PDFs (HI/EN)') : '1M • 3M • 6M • 2Y+') + '</div>';
     }
 
     const dr = $('ps16Drawer');
-    if (dr && !$('ps1613DrPdfBtn')) {
-      const btn = document.createElement('button');
-      btn.id = 'ps1613DrPdfBtn';
-      btn.type = 'button';
-      btn.className = 'ps16-dr-item';
-      btn.onclick = () => { if (typeof ps16DrawerToggle === 'function') ps16DrawerToggle(false); window.v1613OpenPdfExplorer(''); };
-      btn.innerHTML = '📄 PDF फ़ोल्डर (Current Affairs)';
-      const caDr = dr.querySelector('button[onclick*="\'ca\'"]');
-      if (caDr) dr.insertBefore(btn, caDr.nextSibling);
-      else dr.appendChild(btn);
+    if (dr) {
+      let btn = $('ps1613DrPdfBtn');
+      if (!btn) {
+        btn = document.createElement('button');
+        btn.id = 'ps1613DrPdfBtn';
+        btn.type = 'button';
+        btn.className = 'ps16-dr-item';
+        btn.onclick = () => { if (typeof ps16DrawerToggle === 'function') ps16DrawerToggle(false); window.v1613OpenPdfExplorer(''); };
+        btn.innerHTML = '📄 PDF फ़ोल्डर (Current Affairs)';
+        const caDr = dr.querySelector('button[onclick*="\'ca\'"]');
+        if (caDr) dr.insertBefore(btn, caDr.nextSibling);
+        else dr.appendChild(btn);
+      }
+      btn.style.display = allowCA ? '' : 'none';
     }
 
     const pubHome = $('publicHomeView');
@@ -4023,7 +4363,7 @@ setInterval(() => autoBgCheck_(false), 90000);
       tab.insertBefore(card, tab.firstChild);
     }
     const list = Array.isArray(ADM_DATA.pdfLibrary) ? ADM_DATA.pdfLibrary : [];
-    PDF_LIST = list; PDF_LOADED = true;
+    PDF_LIST = list; PDF_LOADED = true; window.__RN_PDF_LIST = PDF_LIST;
     const fOpts = PDF_FOLDERS.map(f => `<option value="${f.key}">${esc(f.title)} (${f.key})</option>`).join('');
     const rows = list.map(p => {
       const fObj = PDF_FOLDERS.find(x => x.key === p.FolderKey);
@@ -4063,7 +4403,7 @@ setInterval(() => autoBgCheck_(false), 90000);
   const _v1613OrigSync = window.applySync;
   if (typeof _v1613OrigSync === 'function') {
     window.applySync = function(res, pw) {
-      if (res && Array.isArray(res.pdfLibrary)) { PDF_LIST = res.pdfLibrary; PDF_LOADED = true; }
+      if (res && Array.isArray(res.pdfLibrary)) { PDF_LIST = res.pdfLibrary; PDF_LOADED = true; window.__RN_PDF_LIST = PDF_LIST; }
       _v1613OrigSync(res, pw);
       mountPdfTileAndDrawer_();
     };
@@ -4108,7 +4448,7 @@ setInterval(() => autoBgCheck_(false), 90000);
       '.ps1614-btn-light{background:rgba(255,255,255,.16);color:#fff;}' +
       '.ps1614-btn-green{background:#16a34a;color:#fff;}' +
       '.ps1614-fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:8px;}' +
-      '.ps1614-fcard{background:#fff;border:1.5px solid #cbd5e1;border-radius:12px;padding:12px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:5px;transition:transform .12s,border-color .12s;box-shadow:0 2px 8px rgba(15,23,42,.05);}' +
+      '.ps1614-fcard{position:relative;overflow:hidden;background:linear-gradient(155deg,#ffffff 0%,#f0f7ff 68%,#e0edff 100%);border:1.5px solid #93c5fd;border-radius:4px 15px 15px 15px;padding:18px 12px 12px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:5px;transition:transform .15s,border-color .15s,box-shadow .15s;box-shadow:0 4px 12px rgba(30,58,138,.07);}' +'.ps1614-fcard::before{content:"";position:absolute;top:0;left:0;width:46%;height:5px;background:linear-gradient(90deg,#1565c0,#2563eb,#38bdf8);border-radius:0 0 8px 0;}' +'.ps1614-fcard::after{content:"";position:absolute;right:-8px;bottom:-8px;width:62px;height:62px;background:url(./ranknagar-192.png) center/contain no-repeat;opacity:.10;pointer-events:none;border-radius:50%;}' +
       '.ps1614-fcard:hover{border-color:#1d4ed8;transform:translateY(-2px);}' +
       '.ps1614-prow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:11px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;margin-bottom:9px;box-shadow:0 1px 4px rgba(15,23,42,.04);}' +
       '.ps1614-date-tag{display:inline-block;background:#e0e7ff;color:#1e3a8a;font-size:11px;font-weight:800;padding:2px 7px;border-radius:6px;margin-right:4px;}';
@@ -4125,13 +4465,13 @@ setInterval(() => autoBgCheck_(false), 90000);
 
 (function() {
   const PDF_FOLDERS_15 = [
-    { key: 'DAILY',   ic: '📰', bg: '#dbeafe', title: 'दैनिक करंट अफेयर्स PDF',    sub: 'Date-Wise फ़ोल्डर (HI + EN + द्विभाषी)' },
-    { key: '1M',      ic: '📅', bg: '#eff6ff', title: 'पिछले 1 माह की PDF',        sub: 'दैनिक संकलन (HI + EN + द्विभाषी)' },
-    { key: '3M',      ic: '📆', bg: '#ecfdf5', title: 'पिछले 3 महीनों की PDF',     sub: 'मासिक विश्लेषण (HI + EN + द्विभाषी)' },
-    { key: '6M',      ic: '📘', bg: '#fef3c7', title: 'पिछले 6 माह की PDF',        sub: 'अर्धवार्षिक संकलन (HI + EN + द्विभाषी)' },
-    { key: '1Y',      ic: '📙', bg: '#ffedd5', title: 'पिछले 1 वर्ष की PDF',       sub: 'वार्षिक संकलन (HI + EN + द्विभाषी)' },
-    { key: '2Y',      ic: '📚', bg: '#f3e8ff', title: 'पिछले 2 वर्ष की PDF',       sub: '2 वर्षीय संकलन (HI + EN + द्विभाषी)' },
-    { key: '2Y_PLUS', ic: '🗂️', bg: '#fee2e2', title: '2 वर्ष से अधिक की PDF',     sub: 'पुराना संग्रह (HI + EN + द्विभाषी)' }
+    { key: 'DAILY',   ic: '📰', bg: '#dbeafe', title: 'दैनिक करंट अफेयर्स PDF',    sub: 'Date-Wise (HI + EN + द्विभाषी + ⚡ वन-लाइनर)' },
+    { key: '1M',      ic: '📅', bg: '#eff6ff', title: 'पिछले 1 माह की PDF',        sub: 'मासिक संकलन (HI + EN + द्विभाषी + वन-लाइनर)' },
+    { key: '3M',      ic: '📆', bg: '#ecfdf5', title: 'पिछले 3 महीनों की PDF',     sub: 'त्रैमासिक संकलन (HI + EN + द्विभाषी + वन-लाइनर)' },
+    { key: '6M',      ic: '📘', bg: '#fef3c7', title: 'पिछले 6 माह की PDF',        sub: 'अर्धवार्षिक संकलन (HI + EN + द्विभाषी + वन-लाइनर)' },
+    { key: '1Y',      ic: '📙', bg: '#ffedd5', title: 'पिछले 1 वर्ष की PDF',       sub: 'वार्षिक संकलन (HI + EN + द्विभाषी + वन-लाइनर)' },
+    { key: '2Y',      ic: '📚', bg: '#f3e8ff', title: 'पिछले 2 वर्ष की PDF',       sub: '2 वर्षीय संकलन (HI + EN + द्विभाषी + वन-लाइनर)' },
+    { key: '2Y_PLUS', ic: '🗂️', bg: '#fee2e2', title: '2 वर्ष से अधिक की PDF',     sub: 'पुराना संग्रह (HI + EN + द्विभाषी + वन-लाइनर)' }
   ];
 
   let PDF_LIST = [];
@@ -4143,26 +4483,40 @@ setInterval(() => autoBgCheck_(false), 90000);
   let PDF_VIEW_ID = '';
   let PDF_DEPTH = 0;
   let PDF_IN_POP = false;
+  let PDF_SKIP_POP = false;
 
   const basePath_ = () => location.pathname + location.search;
-  const langLabel_ = lg => lg === 'BI' ? '🌐 द्विभाषी (HI + EN)' : (lg === 'EN' ? '🇬🇧 English' : '🇮🇳 हिंदी');
-  const langBadge_ = lg => lg === 'BI'
-    ? '<span class="badge b-info">🌐 द्विभाषी (HI+EN)</span>'
-    : (lg === 'EN' ? '<span class="badge b-warn">🇬🇧 English</span>' : '<span class="badge b-on">🇮🇳 हिंदी</span>');
+  const langLabel_ = lg => lg === 'OL' ? '⚡ वन-लाइनर स्पेशल (HI + EN)' : (lg === 'BI' ? '🌐 द्विभाषी (HI + EN)' : (lg === 'EN' ? '🇬🇧 English' : '🇮🇳 हिंदी'));
+  const langBadge_ = lg => lg === 'OL'
+    ? '<span class="badge b-red">⚡ वन-लाइनर</span>'
+    : (lg === 'BI'
+        ? '<span class="badge b-info">🌐 द्विभाषी (HI+EN)</span>'
+        : (lg === 'EN' ? '<span class="badge b-warn">🇬🇧 English</span>' : '<span class="badge b-on">🇮🇳 हिंदी</span>'));
 
   function syncList_() {
-    if (PUB && Array.isArray(PUB.pdfLibrary)) { PDF_LIST = PUB.pdfLibrary; PDF_LOADED = true; }
+    if (Array.isArray(window.__RN_PDF_LIST)) { PDF_LIST = window.__RN_PDF_LIST; PDF_LOADED = true; }
+    else if (PUB && Array.isArray(PUB.pdfLibrary)) { PDF_LIST = PUB.pdfLibrary; PDF_LOADED = true; window.__RN_PDF_LIST = PDF_LIST; }
   }
 
   async function ensureLoaded_(force) {
     syncList_();
     if (PDF_LOADED && !force) return PDF_LIST;
     try {
-      const r = await rpc('getPdfLibrary', '', '');
-      if (r && r.ok && Array.isArray(r.pdfs)) {
-        PDF_LIST = r.pdfs; PDF_LOADED = true;
-        if (PUB) { PUB.pdfLibrary = PDF_LIST; savePub(PUB); }
+      if (!force && window.__RN_PDF_INFLIGHT) {
+        const shared = await window.__RN_PDF_INFLIGHT;
+        if (Array.isArray(shared)) { PDF_LIST = shared; PDF_LOADED = true; return PDF_LIST; }
       }
+      const p = rpc('getPdfLibrary', '', '').then(r => {
+        if (r && r.ok && Array.isArray(r.pdfs)) {
+          window.__RN_PDF_LIST = r.pdfs;
+          if (PUB) { PUB.pdfLibrary = r.pdfs; savePub(PUB); }
+          return r.pdfs;
+        }
+        return null;
+      }).finally(() => { if (window.__RN_PDF_INFLIGHT === p) window.__RN_PDF_INFLIGHT = null; });
+      window.__RN_PDF_INFLIGHT = p;
+      const got = await p;
+      if (Array.isArray(got)) { PDF_LIST = got; PDF_LOADED = true; }
     } catch (e) {}
     return PDF_LIST;
   }
@@ -4204,9 +4558,9 @@ setInterval(() => autoBgCheck_(false), 90000);
     PDF_DEPTH = 0;
     hideOverlayLocal_();
     if (d > 0) {
-      PDF_IN_POP = true;
-      try { history.go(-d); } catch (e) {}
-      setTimeout(() => { PDF_IN_POP = false; }, 120);
+      PDF_SKIP_POP = true;
+      try { history.go(-d); } catch (e) { PDF_SKIP_POP = false; }
+      setTimeout(() => { PDF_SKIP_POP = false; }, 500);
     }
   };
 
@@ -4268,12 +4622,13 @@ setInterval(() => autoBgCheck_(false), 90000);
         const hiC = listF.filter(p => p.Lang === 'HI').length;
         const enC = listF.filter(p => p.Lang === 'EN').length;
         const biC = listF.filter(p => p.Lang === 'BI').length;
+        const olC = listF.filter(p => p.Lang === 'OL').length;
         return `<button type="button" class="ps1614-fcard" onclick="v1613OpenPdfExplorer('${f.key}')">
-          <div class="between"><span style="font-size:24px;background:${f.bg};padding:6px 9px;border-radius:10px;">${f.ic}</span><span class="badge b-info">${listF.length} PDF</span></div>
+          <div class="between" style="position:relative;z-index:1;">${rnFolderLogo_(f.ic)}<span class="badge b-info">${listF.length} PDF</span></div>
           <b style="font-size:13.5px;color:#0f172a;margin-top:4px;">${esc(f.title)}</b>
           <span style="font-size:11px;color:#64748b;">${esc(f.sub)}</span>
-          <div class="flex" style="gap:4px;margin-top:4px;">
-            <span class="badge b-on">हि:${hiC}</span><span class="badge b-warn">EN:${enC}</span><span class="badge b-info">दोनों:${biC}</span>
+          <div class="flex" style="gap:4px;margin-top:4px;flex-wrap:wrap;">
+            <span class="badge b-on">हि:${hiC}</span><span class="badge b-warn">EN:${enC}</span><span class="badge b-info">दोनों:${biC}</span><span class="badge b-red">⚡1L:${olC}</span>
           </div>
         </button>`;
       }).join('');
@@ -4309,19 +4664,20 @@ setInterval(() => autoBgCheck_(false), 90000);
         ? '<div class="ps1614-fgrid">' + dateKeys.map(dk => {
             const arr = byDate[dk];
             const dtIN = typeof fmtDateIN_ === 'function' ? fmtDateIN_(dk) : dk;
-            const hasHi = arr.some(x => x.Lang === 'HI'), hasEn = arr.some(x => x.Lang === 'EN'), hasBi = arr.some(x => x.Lang === 'BI');
+            const hasHi = arr.some(x => x.Lang === 'HI'), hasEn = arr.some(x => x.Lang === 'EN'), hasBi = arr.some(x => x.Lang === 'BI'), hasOl = arr.some(x => x.Lang === 'OL');
             return `<button type="button" class="ps1614-fcard" onclick="v1615OpenDateFolder('${escJs(dk)}')">
-              <div class="between"><span style="font-size:24px;">📁</span><span class="badge b-info">${arr.length} PDF</span></div>
+              <div class="between" style="position:relative;z-index:1;">${rnFolderLogo_('📰')}<span class="badge b-info">${arr.length} PDF</span></div>
               <b style="font-size:14.5px;color:#0f172a;margin-top:4px;">📅 ${esc(dtIN)}</b>
-              <span style="font-size:11px;color:#64748b;">दैनिक करंट अफेयर्स</span>
-              <div class="flex" style="gap:4px;margin-top:4px;">
+              <span style="font-size:11px;color:#64748b;">दैनिक करंट अफेयर्स + वन-लाइनर</span>
+              <div class="flex" style="gap:4px;margin-top:4px;flex-wrap:wrap;">
                 ${hasHi ? '<span class="badge b-on">🇮🇳 हिंदी</span>' : ''}
                 ${hasEn ? '<span class="badge b-warn">🇬🇧 EN</span>' : ''}
                 ${hasBi ? '<span class="badge b-info">🌐 दोनों</span>' : ''}
+                ${hasOl ? '<span class="badge b-red">⚡ वन-लाइनर</span>' : ''}
               </div>
             </button>`;
           }).join('') + '</div>'
-        : '<div class="alert a-info">अभी कोई दैनिक PDF तैयार नहीं हुई है — जल्द ही आज की तारीख के 3 PDF (हिंदी, English, द्विभाषी) उपलब्ध होंगे।</div>';
+        : '<div class="alert a-info">अभी कोई दैनिक PDF तैयार नहीं हुई है — जल्द ही आज की तारीख की 4 PDF (हिंदी, English, द्विभाषी व ⚡ वन-लाइनर) उपलब्ध होंगी।</div>';
 
       el.innerHTML =
         '<div class="ps1614-bar">' +
@@ -4337,7 +4693,7 @@ setInterval(() => autoBgCheck_(false), 90000);
     if (PDF_STEP === 'date_group' && fMeta.key === 'DAILY') {
       const dtIN = typeof fmtDateIN_ === 'function' ? fmtDateIN_(PDF_GROUP) : PDF_GROUP;
       const inDate = allInF.filter(p => String(p.GroupKey || p.DateKey || p.CreatedAt || '').slice(0, 10) === PDF_GROUP);
-      const order = { HI: 1, EN: 2, BI: 3 };
+      const order = { HI: 1, EN: 2, BI: 3, OL: 4 };
       inDate.sort((a, b) => (order[a.Lang] || 9) - (order[b.Lang] || 9));
       el.innerHTML =
         '<div class="ps1614-bar">' +
@@ -4346,7 +4702,7 @@ setInterval(() => autoBgCheck_(false), 90000);
           '<button type="button" class="ps1614-btn ps1614-btn-light" onclick="v1614CloseAllPdf()">✕</button>' +
         '</div>' +
         '<div class="ps1614-body">' +
-          '<div class="alert a-ok" style="margin-top:0;">इस तारीख़ की <b>हिंदी</b>, <b>English</b> और <b>द्विभाषी (Hindi + English)</b> तीनों PDF नीचे दी गई हैं:</div>' +
+          '<div class="alert a-ok" style="margin-top:0;">इस तारीख़ की <b>हिंदी</b>, <b>English</b>, <b>द्विभाषी</b> और <b>⚡ वन-लाइनर स्पेशल</b> चारों PDF नीचे दी गई हैं:</div>' +
           (inDate.map(pdfRowHtml_).join('') || '<div class="alert a-info">इस तारीख़ की कोई PDF नहीं मिली।</div>') +
         '</div>';
       return;
@@ -4356,6 +4712,7 @@ setInterval(() => autoBgCheck_(false), 90000);
     const hiC = allInF.filter(p => p.Lang === 'HI').length;
     const enC = allInF.filter(p => p.Lang === 'EN').length;
     const biC = allInF.filter(p => p.Lang === 'BI').length;
+    const olC = allInF.filter(p => p.Lang === 'OL').length;
     const shown = PDF_LANG === 'ALL' ? allInF : allInF.filter(p => p.Lang === PDF_LANG);
     const tabs =
       `<div class="ps1613-lang-tabs">` +
@@ -4363,6 +4720,7 @@ setInterval(() => autoBgCheck_(false), 90000);
         `<button type="button" class="ps1613-ltab ${PDF_LANG==='HI'?'act':''}" onclick="v1613SetPdfLang('HI')">🇮🇳 हिंदी (${hiC})</button>` +
         `<button type="button" class="ps1613-ltab ${PDF_LANG==='EN'?'act':''}" onclick="v1613SetPdfLang('EN')">🇬🇧 English (${enC})</button>` +
         `<button type="button" class="ps1613-ltab ${PDF_LANG==='BI'?'act':''}" onclick="v1613SetPdfLang('BI')">🌐 द्विभाषी (${biC})</button>` +
+        `<button type="button" class="ps1613-ltab ${PDF_LANG==='OL'?'act':''}" onclick="v1613SetPdfLang('OL')">⚡ वन-लाइनर (${olC})</button>` +
       `</div>`;
 
     el.innerHTML =
@@ -4375,8 +4733,15 @@ setInterval(() => autoBgCheck_(false), 90000);
   }
 
   window.v1613OpenPdfExplorer = async function(folderKey) {
+    if (isStuIn() && typeof curPostHasCA_ === 'function' && !curPostHasCA_()) {
+      alert(`आपकी सक्रिय भर्ती (${PROF.PostFolder}) के सिलेबस में Current Affairs शामिल नहीं है। CA PDF देखने के लिए पहले CA सिलेबस वाली भर्ती चुनें।`);
+      return;
+    }
     if (!PDF_LOADED) { showLoader(true); await ensureLoaded_(true); showLoader(false); }
-    else syncList_();
+    else {
+      syncList_();
+      ensureLoaded_(true).then(() => { if (PDF_STEP && PDF_STEP !== 'viewer') renderOverlay15_(); }).catch(() => {});
+    }
     const fk = String(folderKey || '').trim().toUpperCase();
     if (!fk) {
       const wasClosed = !PDF_STEP;
@@ -4412,7 +4777,8 @@ setInterval(() => autoBgCheck_(false), 90000);
   };
 
   window.addEventListener('popstate', function(ev) {
-    if (PDF_IN_POP) return;
+    if (PDF_SKIP_POP) { ev.stopImmediatePropagation(); PDF_SKIP_POP = false; return; }
+    if (PDF_IN_POP) { ev.stopImmediatePropagation(); return; }
     const st = ev.state;
     if (st && st.psPdf15 === 1) {
       ev.stopImmediatePropagation();
@@ -4458,23 +4824,60 @@ setInterval(() => autoBgCheck_(false), 90000);
     if (r && r.ok) { alert(r.message); refreshAdminData(); }
   };
 
+  window.v177ReanalyzeCaSample = async function() {
+    const r = await admCall('आपकी अपलोड की हुई सैंपल CA PDF का पूरा फॉर्मेट दोबारा डीप-एनालाइज़ हो रहा है...', 'adminReanalyzeCaSamplePdf', ADM_PASS);
+    if (r && r.ok) { alert(r.message); refreshAdminData(); }
+  };
+
+  window.v177CreateWatermarkDoc = async function() {
+    const r = await admCall('RANKNAGAR Watermark Master Google Doc तैयार हो रही है...', 'adminSetupCaWatermarkDoc', ADM_PASS, 'CREATE', '');
+    if (r && r.ok) {
+      alert(r.message);
+      refreshAdminData();
+      if (r.watermark && r.watermark.docUrl) { try { window.open(r.watermark.docUrl, '_blank', 'noopener'); } catch (e) {} }
+    }
+  };
+
+  window.v177LinkWatermarkDoc = async function() {
+    const val = ($('v177_wm_input') ? $('v177_wm_input').value : '').trim();
+    if (!val) return alert('कृपया Google Doc का लिंक या ID पेस्ट करें।');
+    const r = await admCall('Watermark Master Doc लिंक हो रही है...', 'adminSetupCaWatermarkDoc', ADM_PASS, 'LINK', val);
+    if (r && r.ok) { alert(r.message); refreshAdminData(); }
+  };
+
+  window.v177ClearWatermarkDoc = async function() {
+    const r = await admCall('वॉटरमार्क लिंक हट रहा है...', 'adminSetupCaWatermarkDoc', ADM_PASS, 'CLEAR', '');
+    if (r && r.ok) { alert(r.message); refreshAdminData(); }
+  };
+
   window.v1615CleanupNonSyllabusCA = async function() {
     const r = await admCall('सिलेबस के अनुसार CA फ़ोल्डर साफ़ किए जा रहे हैं...', 'adminCleanupNonSyllabusCA', ADM_PASS);
     if (r && r.ok) { alert(r.message); refreshAdminData(); }
   };
 
-  window.v1613AdmGenPdf = async function() {
-    const fk = $('v1613_af').value, ttl = ($('v1613_at').value || '').trim();
-    showLoader(true, `RANKNAGAR लोगो व सैंपल डिज़ाइन के साथ 3 PDF (हिंदी + English + द्विभाषी) तैयार हो रही हैं...`);
+  window.v1613AdmGenPdf = async function(forceFolderOpt) {
+    const fk = forceFolderOpt || ($('v1613_af') ? $('v1613_af').value : 'DAILY');
+    const ttl = forceFolderOpt ? '' : (($('v1613_at') ? $('v1613_at').value : '') || '').trim();
+    showLoader(true, `लाइव भारत सरकार (PIB + RBI + SEBI + DD News) समाचार + Google Search से 4 PDF (हिंदी + English + द्विभाषी + ⚡ वन-लाइनर) तैयार हो रही हैं...`);
     try {
-      const r = await rpc('adminGenerateCaPdf', ADM_PASS, fk, 'ALL3', ttl);
+      const r = await rpc('adminGenerateCaPdf', ADM_PASS, fk, 'ALL4', ttl);
       showLoader(false);
       if (!r || !r.ok) return alert('❌ ' + ((r && r.error) || 'त्रुटि'));
-      $('v1613_at').value = '';
+      if ($('v1613_at')) $('v1613_at').value = '';
       alert(r.message);
       PDF_LOADED = false;
+      await ensureLoaded_(true);
       refreshAdminData();
     } catch (e) { showLoader(false); alert('❌ ' + (e.message || e)); }
+  };
+
+  window.v1613AdmDelPdf = async function(pdfId, title) {
+    const ok = await (typeof window.psConfirm === 'function'
+      ? window.psConfirm(`क्या आप "${title || ''}" PDF को हटाना चाहते हैं?`, { okText: '🗑️ हाँ, हटाएँ', cancelText: 'रद्द करें', danger: true })
+      : Promise.resolve(true));
+    if (!ok) return;
+    const r = await admCall('PDF हटाई जा रही है...', 'adminDeleteCaPdf', ADM_PASS, pdfId);
+    if (r && r.ok) { PDF_LOADED = false; await ensureLoaded_(true); refreshAdminData(); }
   };
 
   window.v1613AdmUploadPdf = async function() {
@@ -4499,7 +4902,7 @@ setInterval(() => autoBgCheck_(false), 90000);
     const card = $('v1613AdmPdfCard');
     if (!card || !ADM_DATA) return;
     const list = Array.isArray(ADM_DATA.pdfLibrary) ? ADM_DATA.pdfLibrary : [];
-    PDF_LIST = list; PDF_LOADED = true;
+    PDF_LIST = list; PDF_LOADED = true; window.__RN_PDF_LIST = PDF_LIST;
     const smp = ADM_DATA.caPdfSample || null;
     const fOpts = PDF_FOLDERS_15.map(f => `<option value="${f.key}">${esc(f.title)} (${f.key})</option>`).join('');
     const rows = list.slice(0, 35).map(p => {
@@ -4512,27 +4915,51 @@ setInterval(() => autoBgCheck_(false), 90000);
       </tr>`;
     });
 
+    const wm = ADM_DATA.caWatermark || {};
     const smpBox = smp
-      ? `<div class="alert a-ok between" style="margin-bottom:10px;">
-          <div><b>🎨 सक्रिय सैंपल PDF टेम्पलेट:</b> ${esc(smp.fileName)} (${esc(smp.styleName)})<br><small>सेक्शन: ${esc((smp.sectionsOrder || []).join(', '))}</small></div>
-          <button type="button" class="btn btn-red btn-sm" onclick="v1615DelSamplePdf()">🗑️ हटाएँ</button>
+      ? `<div class="alert a-ok between" style="margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+          <div>
+            <b>🎨 सक्रिय सैंपल PDF फॉर्मेट:</b> ${esc(smp.fileName)} <span class="badge b-info">${esc(smp.layoutMode || 'LEGACY')}</span><br>
+            <small><b>ब्लॉक क्रम:</b> ${esc((smp.blockOrder || []).join(' → ') || 'री-एनालाइज़ करें')} • <b>रंग:</b> ${esc(smp.primaryHex || '#1e3a8a')} / ${esc(smp.accentHex || '#d97706')}</small><br>
+            <small><b>सेक्शन:</b> ${esc((smp.sectionsOrder || []).join(', ') || 'सैंपल अनुसार')}</small>
+          </div>
+          <div class="flex">
+            <button type="button" class="btn btn-blue btn-sm" onclick="v177ReanalyzeCaSample()">🔄 फॉर्मेट री-एनालाइज़</button>
+            <button type="button" class="btn btn-red btn-sm" onclick="v1615DelSamplePdf()">🗑️ हटाएँ</button>
+          </div>
         </div>`
-      : `<div class="alert a-info" style="margin-bottom:10px;">नीचे अपनी कोई भी <b>सैंपल करंट अफेयर्स PDF</b> अपलोड करें — आगे बनने वाली सभी दैनिक व मासिक PDFs उसी सैंपल के स्टाइल और RANKNAGAR लोगो के साथ बनेंगी।</div>`;
+      : `<div class="alert a-info" style="margin-bottom:10px;">नीचे अपनी कोई भी <b>सैंपल करंट अफेयर्स PDF</b> अपलोड करें — आगे बनने वाली सभी दैनिक व मासिक PDFs ठीक उसी फॉर्मेट और हर पेज पर RANKNAGAR लोगो वॉटरमार्क के साथ बनेंगी।</div>`;
+
+    const wmBox = `<div style="background:#eff6ff;border:1px solid #93c5fd;border-radius:10px;padding:9px 11px;margin-bottom:10px;font-size:12px;">
+      <div class="between" style="gap:8px;flex-wrap:wrap;">
+        <div><b>💧 हर पेज बैकग्राउंड लोगो वॉटरमार्क:</b> ${wm.ready ? '<span class="badge b-on">✅ Native Google Docs Watermark चालू</span>' : '<span class="badge b-info">✅ Auto Logo Watermark (HTML Engine) चालू</span>'}</div>
+        <div class="flex">
+          ${wm.ready
+            ? `<a href="${esc(wm.docUrl)}" target="_blank" rel="noopener" class="btn btn-blue btn-sm" style="text-decoration:none;">📄 Watermark Doc खोलें</a><button type="button" class="btn btn-out btn-sm" onclick="v177ClearWatermarkDoc()">Auto मोड</button>`
+            : `<button type="button" class="btn btn-purp btn-sm" onclick="v177CreateWatermarkDoc()">📄 Native Google Docs Watermark Doc बनाएँ</button>`}
+        </div>
+      </div>
+      <div class="flex mt" style="gap:6px;">
+        <input id="v177_wm_input" type="text" placeholder="या अपनी किसी Watermark Google Doc का URL/ID पेस्ट करें..." style="flex:1;font-size:12px;">
+        <button type="button" class="btn btn-out btn-sm" onclick="v177LinkWatermarkDoc()">🔗 लिंक करें</button>
+      </div>
+    </div>`;
 
     card.innerHTML =
-      '<div class="between mb"><h3>📄 करंट अफेयर्स PDF मैनेजर (सैंपल स्टाइल + लोगो + 3 PDF प्रति तारीख + ऑटो Roll-up)</h3><button type="button" class="btn btn-amber btn-sm" onclick="v1615CleanupNonSyllabusCA()">🧹 बिना CA सिलेबस वाली भर्तियों से CA मॉक हटाएँ</button></div>' +
-      smpBox +
+      '<div class="between mb"><h3>📄 करंट अफेयर्स PDF मैनेजर (सैंपल स्टाइल + सिंगल लोगो वॉटरमार्क + 4 PDF प्रति तारीख + ऑटो Roll-up)</h3><button type="button" class="btn btn-amber btn-sm" onclick="v1615CleanupNonSyllabusCA()">🧹 बिना CA सिलेबस वाली भर्तियों से CA मॉक हटाएँ</button></div>' +
+      smpBox + wmBox +
       '<div class="flex mb" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px;">' +
         '<input id="v1615_sample_file" type="file" accept="application/pdf" style="max-width:290px;">' +
         '<button type="button" class="btn btn-purp" onclick="v1615UploadSamplePdf()">📎 सैंपल PDF दें (इसी के आधार पर PDF बनेगी)</button>' +
       '</div>' +
       '<div class="grid g3">' +
         '<div><label>PDF फ़ोल्डर चुनें (1M/3M/6M/1Y/2Y दैनिक से ऑटो संकलित)</label><select id="v1613_af">' + fOpts + '</select></div>' +
-        '<div><label>अपलोड हेतु भाषा (केवल मैनुअल अपलोड के लिए)</label><select id="v1613_al"><option value="HI">🇮🇳 हिंदी PDF</option><option value="EN">🇬🇧 English PDF</option><option value="BI">🌐 द्विभाषी PDF</option></select></div>' +
+        '<div><label>अपलोड हेतु भाषा (केवल मैनुअल अपलोड के लिए)</label><select id="v1613_al"><option value="HI">🇮🇳 हिंदी PDF</option><option value="EN">🇬🇧 English PDF</option><option value="BI">🌐 द्विभाषी PDF</option><option value="OL">⚡ वन-लाइनर PDF</option></select></div>' +
         '<div><label>PDF शीर्षक (वैकल्पिक)</label><input id="v1613_at" placeholder="खाली छोड़ने पर ऑटो शीर्षक बनेगा"></div>' +
       '</div>' +
       '<div class="flex mt mb">' +
-        '<button type="button" class="btn btn-green" onclick="v1613AdmGenPdf()">🤖 3 PDF बनाएँ (हिंदी + English + द्विभाषी)</button>' +
+        '<button type="button" class="btn btn-green" onclick="v1613AdmGenPdf()">🤖 4 PDF बनाएँ (HI + EN + द्विभाषी + ⚡ वन-लाइनर)</button>' +
+        '<button type="button" class="btn btn-purp" onclick="v1613AdmGenPdf(\'DAILY\')">🔄 आज की Daily CA PDF अपडेट करें</button>' +
         '<input id="v1613_ufile" type="file" accept="application/pdf" style="max-width:240px;">' +
         '<button type="button" class="btn btn-blue" onclick="v1613AdmUploadPdf()">📤 अपनी PDF अपलोड करें</button>' +
       '</div>' +
@@ -4546,13 +4973,13 @@ setInterval(() => autoBgCheck_(false), 90000);
   const _v1615OrigSync = window.applySync;
   if (typeof _v1615OrigSync === 'function') {
     window.applySync = function(res, pw) {
-      if (res && Array.isArray(res.pdfLibrary)) { PDF_LIST = res.pdfLibrary; PDF_LOADED = true; }
+      if (res && Array.isArray(res.pdfLibrary)) { PDF_LIST = res.pdfLibrary; PDF_LOADED = true; window.__RN_PDF_LIST = PDF_LIST; }
       _v1615OrigSync(res, pw);
     };
   }
 
   setTimeout(() => {
-    if (!PDF_LOADED) ensureLoaded_(false);
+    syncList_(); if (!PDF_LOADED && !Array.isArray(window.__RN_PDF_LIST)) ensureLoaded_(false);
     if (typeof ADM_DATA !== 'undefined' && ADM_DATA) upgradeAdminPdfCard15_();
   }, 550);
 })();
@@ -4576,6 +5003,7 @@ setInterval(() => autoBgCheck_(false), 90000);
     ['hindi', 'Hindi (हिंदी)'],
     ['english', 'English'],
     ['computer', 'Computer'],
+    ['current_affairs', 'Current Affairs (समसामयिकी)'],
     ['other', 'Other (अन्य)']
   ];
 
@@ -5297,8 +5725,12 @@ setInterval(() => autoBgCheck_(false), 90000);
         tds[4].dataset.ps1622St = '1';
       }
 
-      // 3. Mount AI Proof Report + 24h SLA + 4 Action Buttons in column 6 (कार्रवाई)
+      // 3. Mount AI Proof Report + 24h SLA + 4 Action Buttons in column 6 (कार्रवाई) — remove legacy 3 buttons if present
       if (!tds[5].querySelector('.ps1622-actbar')) {
+        tds[5].querySelectorAll('button[onclick*="admAIObj"],button[onclick*="admResObj"]').forEach(b => {
+          const wrap = b.closest('.flex');
+          if (wrap && tds[5].contains(wrap)) wrap.remove(); else b.remove();
+        });
         const proofHtml = o.AiProofReport
           ? `<div style="background:#eff6ff;border:1px solid #93c5fd;border-radius:6px;padding:5px 7px;margin:4px 0;font-size:11.5px;color:#1e3a8a;"><b>📎 AI फ़ाइल जाँच:</b> ${esc(o.AiProofReport)}</div>`
           : '';
@@ -5414,4 +5846,459 @@ setInterval(() => autoBgCheck_(false), 90000);
   const _origSync171 = window.syncAppUi_;
   if (typeof _origSync171 === 'function') window.syncAppUi_ = function() { _origSync171(); enhanceExamBar_(); };
 })();
-// === END OF RANKNAGAR MASTER app.js (v17.5 Complete Error-Free Single-File Master) ===
+
+// =========================================================================
+// v17.15 PRE-EXAM INSTRUCTIONS SCREEN (DAILY MINI MOCK + FULL CBT MOCK)
+// Shows Total Questions, Duration, Max Marks, Syllabus Negative Marking,
+// Bilingual Rules, Mandatory Declaration Checkbox + Full Back-Button Support
+// =========================================================================
+(function() {
+  let INST_CTX = null;
+  let INST_STARTING = false;
+  let INST_PUSHED = false;
+  let INST_SKIP_POP = false;
+  let INST_AFTER_POP = null;
+
+  function injectV1715InstCss_() {
+    if ($('rn1715InstCss')) return;
+    const st = document.createElement('style');
+    st.id = 'rn1715InstCss';
+    st.textContent =
+      '#rn1715InstOverlay{position:fixed;inset:0;width:100vw;height:100dvh;z-index:2600;background:#f4f7fb;display:none;flex-direction:column;overflow:hidden;}' +
+      '#rn1715InstOverlay.open{display:flex !important;}' +
+      'body.rn1715-inst-open{overflow:hidden !important;}' +
+      'body.rn1715-inst-open #ps16AppBar,body.rn1715-inst-open #ps16PillNav,body.rn1715-inst-open header.hdr{display:none !important;}' +
+      '.rn1715-ibar{flex-shrink:0;background:linear-gradient(135deg,#0f172a,#1e3a8a,#1d4ed8);color:#fff;padding:11px 14px;display:flex;align-items:center;gap:10px;box-shadow:0 2px 10px rgba(15,23,42,.22);}' +
+      '.rn1715-ilogo{width:34px;height:34px;border-radius:9px;object-fit:cover;border:1.5px solid rgba(255,255,255,.5);background:#fff;flex-shrink:0;}' +
+      '.rn1715-ibody{flex:1;overflow-y:auto;padding:14px 12px 24px;max-width:860px;width:100%;margin:0 auto;}' +
+      '.rn1715-stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0 14px;}' +
+      '@media(max-width:640px){.rn1715-stat-grid{grid-template-columns:repeat(2,1fr);gap:8px;}}' +
+      '.rn1715-scard{background:#fff;border:1.5px solid #dbeafe;border-radius:12px;padding:12px 11px;display:flex;align-items:center;gap:10px;box-shadow:0 2px 8px rgba(15,23,42,.05);}' +
+      '.rn1715-sic{width:40px;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;}' +
+      '.rn1715-slbl{font-size:11.5px;color:#64748b;font-weight:700;line-height:1.2;}' +
+      '.rn1715-sval{font-size:16px;font-weight:800;color:#0f172a;margin-top:2px;line-height:1.2;}' +
+      '.rn1715-tcard{background:#fff;border:1.5px solid #e2e8f0;border-radius:14px;padding:14px 15px;box-shadow:0 3px 12px rgba(15,23,42,.05);}' +
+      '.rn1715-tlist{list-style:none;padding:0;margin:10px 0 0;display:flex;flex-direction:column;gap:9px;}' +
+      '.rn1715-tlist li{display:flex;align-items:flex-start;gap:9px;font-size:13.2px;color:#1e293b;line-height:1.5;}' +
+      '.rn1715-tnum{min-width:22px;height:22px;border-radius:6px;background:#dcfce7;color:#15803d;font-weight:800;font-size:11.5px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;}' +
+      '.rn1715-ifoot{flex-shrink:0;background:#ffffff;border-top:1.5px solid #cbd5e1;padding:11px 14px calc(11px + env(safe-area-inset-bottom,0px));box-shadow:0 -4px 16px rgba(15,23,42,.08);}' +
+      '.rn1715-ifoot-in{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:9px;}' +
+      '.rn1715-chk{display:flex;align-items:flex-start;gap:9px;cursor:pointer;font-size:13px;color:#0f172a;font-weight:600;line-height:1.4;}' +
+      '.rn1715-chk input{width:18px;height:18px;margin-top:2px;accent-color:#15803d;flex-shrink:0;cursor:pointer;}' +
+      '.rn1715-go-btn{width:100%;padding:12px;border:none;border-radius:10px;background:linear-gradient(135deg,#1565c0,#1d4ed8);color:#fff;font-size:15px;font-weight:800;cursor:pointer;transition:opacity .15s;}' +
+      '.rn1715-go-btn:disabled{background:#94a3b8;cursor:not-allowed;opacity:.75;}';
+    document.head.appendChild(st);
+  }
+
+  function ensureInstOverlay_() {
+    injectV1715InstCss_();
+    let el = $('rn1715InstOverlay');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'rn1715InstOverlay';
+      el.className = 'no-print';
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+
+  function hideInstLocal_() {
+    const el = $('rn1715InstOverlay');
+    if (el) { el.classList.remove('open'); el.innerHTML = ''; }
+    document.body.classList.remove('rn1715-inst-open');
+    INST_CTX = null;
+    INST_STARTING = false;
+  }
+
+  window.v1715CloseInstructions = function() {
+    const wasPushed = INST_PUSHED;
+    INST_PUSHED = false;
+    INST_AFTER_POP = null;
+    hideInstLocal_();
+    if (wasPushed) {
+      INST_SKIP_POP = true;
+      try { history.back(); } catch (e) { INST_SKIP_POP = false; }
+      setTimeout(() => { INST_SKIP_POP = false; }, 400);
+    }
+  };
+
+  window.v1715ToggleAgree = function(checked) {
+    const btn = $('rn1715GoBtn');
+    if (btn) btn.disabled = !checked;
+  };
+
+  window.v1715ProceedExam = function() {
+    if (!INST_CTX || INST_STARTING) return;
+    INST_STARTING = true;
+    const ctx = INST_CTX;
+    const hadPush = INST_PUSHED;
+    INST_PUSHED = false;
+    hideInstLocal_();
+    let launched = false;
+    const goNow = () => {
+      if (launched) return;
+      launched = true;
+      INST_AFTER_POP = null;
+      if (ctx.kind === 'DAILY') {
+        openDailyHall(ctx.res, ctx.subKey);
+      } else if (ctx.kind === 'FULL') {
+        openFullHall_(ctx.payload);
+      }
+    };
+    if (hadPush) {
+      INST_SKIP_POP = true;
+      INST_AFTER_POP = goNow;
+      try { history.back(); } catch (e) { INST_SKIP_POP = false; goNow(); return; }
+      setTimeout(() => { INST_SKIP_POP = false; goNow(); }, 250);
+    } else {
+      goNow();
+    }
+  };
+
+  function openInstructionsScreen_(meta) {
+    const el = ensureInstOverlay_();
+    INST_CTX = meta;
+    INST_STARTING = false;
+    const neg = Number(meta.neg || 0);
+    const negValStr = neg > 0 ? `-${neg}` : '0 (No Neg.)';
+    const negRuleHi = neg > 0
+      ? `सिलेबस के अनुसार प्रत्येक सही उत्तर पर <b>+1.00 अंक</b> और प्रत्येक गलत उत्तर पर <b>-${neg} अंक</b> की नेगेटिव मार्किंग होगी। छोड़े गए प्रश्नों के 0 अंक होंगे।`
+      : `सिलेबस के अनुसार प्रत्येक सही उत्तर पर <b>+1.00 अंक</b> मिलेंगे। इस परीक्षा में <b>कोई नेगेटिव मार्किंग (0) नहीं</b> है।`;
+    const negRuleEn = neg > 0
+      ? `As per syllabus, +1.00 mark for each correct answer and -${neg} negative marking for each wrong answer.`
+      : `As per syllabus, +1.00 mark for each correct answer and NO negative marking (0).`;
+
+    const rules = [
+      `<b>स्थिर इंटरनेट कनेक्शन:</b> टेस्ट शुरू करने से पहले अपना इंटरनेट कनेक्शन स्थिर रखें। (Ensure a stable internet connection before starting.)`,
+      `<b>कुल प्रश्न व समय:</b> इस परीक्षा में कुल <b>${meta.totalQ} प्रश्न</b> हैं जिन्हें <b>${meta.duration} मिनट</b> के निर्धारित समय में हल करना है। (Total ${meta.totalQ} questions to be solved in ${meta.duration} minutes.)`,
+      `<b>अंक योजना व नेगेटिव मार्किंग:</b> ${negRuleHi} <span style="color:#475569;">(${negRuleEn})</span>`,
+      `<b>ऑटो-सबमिट टाइमर:</b> ऊपर दाईं ओर लाइव काउंटडाउन टाइमर चलेगा। समय समाप्त होते ही आपका टेस्ट अपने-आप सबमिट हो जाएगा।`,
+      `<b>प्रश्न पैलेट व मार्क फ़ॉर रिव्यू:</b> आप ऊपर दाईं ओर दिए <b>📋 पैलेट</b> से किसी भी प्रश्न पर जा सकते हैं और कठिन प्रश्नों को <b>🟣 मार्क फ़ॉर रिव्यू</b> कर सकते हैं।`,
+      `<b>द्विभाषी विकल्प:</b> आप परीक्षा के दौरान ऊपर दिए भाषा बटन से कभी भी हिंदी / English / दोनों भाषा चुन सकते हैं।`,
+      `<b>ईमानदारी एवं नियम:</b> परीक्षा के दौरान किसी भी अनुचित साधन, नकल या स्क्रीनशॉट का प्रयोग न करें तथा ब्राउज़र बंद न करें।`
+    ];
+
+    const secInfoHtml = meta.sectionsNote
+      ? `<div class="alert a-info" style="margin:0 0 10px;font-size:12.5px;"><b>📚 शामिल विषय (सिलेबस अनुसार):</b> ${esc(meta.sectionsNote)}</div>`
+      : '';
+
+    el.innerHTML =
+      '<div class="rn1715-ibar">' +
+        '<button type="button" class="ps1614-btn ps1614-btn-light" onclick="v1715CloseInstructions()">⬅️ वापस</button>' +
+        '<img src="./ranknagar-192.png" alt="RANKNAGAR" class="rn1715-ilogo" onerror="this.style.display=\'none\'">' +
+        '<div style="flex:1;min-width:0;">' +
+          '<div style="font-size:14.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(meta.title) + '</div>' +
+          '<div style="font-size:11.5px;color:#dbeafe;">RANKNAGAR • परीक्षा निर्देश (Exam Instructions)</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="rn1715-ibody">' +
+        '<div style="font-size:17px;font-weight:800;color:#0f172a;margin-bottom:2px;">' + esc(meta.title) + '</div>' +
+        '<div style="font-size:12.5px;color:#475569;">🎯 ' + esc(meta.postFolder || '') + (meta.dateLbl ? ' • 📅 ' + esc(meta.dateLbl) : '') + '</div>' +
+        '<div class="rn1715-stat-grid">' +
+          '<div class="rn1715-scard"><div class="rn1715-sic" style="background:#ffedd5;">⏱️</div><div><div class="rn1715-slbl">Duration / समय</div><div class="rn1715-sval">' + esc(String(meta.duration)) + ' मिनट</div></div></div>' +
+          '<div class="rn1715-scard"><div class="rn1715-sic" style="background:#dbeafe;">📋</div><div><div class="rn1715-slbl">Total Questions</div><div class="rn1715-sval">' + esc(String(meta.totalQ)) + ' प्रश्न</div></div></div>' +
+          '<div class="rn1715-scard"><div class="rn1715-sic" style="background:#fef3c7;">🏆</div><div><div class="rn1715-slbl">Maximum Marks</div><div class="rn1715-sval">' + esc(String(meta.totalQ)) + ' अंक</div></div></div>' +
+          '<div class="rn1715-scard" style="border-color:' + (neg > 0 ? '#fecaca' : '#bbf7d0') + ';"><div class="rn1715-sic" style="background:' + (neg > 0 ? '#fee2e2' : '#dcfce7') + ';">' + (neg > 0 ? '⛔' : '✅') + '</div><div><div class="rn1715-slbl">Negative Marking</div><div class="rn1715-sval" style="color:' + (neg > 0 ? '#b91c1c' : '#15803d') + ';">' + esc(negValStr) + '</div></div></div>' +
+        '</div>' +
+        secInfoHtml +
+        '<div class="rn1715-tcard">' +
+          '<div style="font-size:15px;font-weight:800;color:var(--navy);border-bottom:1px solid #e2e8f0;padding-bottom:8px;">📜 परीक्षा के सामान्य निर्देश एवं नियम (Terms &amp; Conditions)</div>' +
+          '<ul class="rn1715-tlist">' + rules.map((r, i) => `<li><span class="rn1715-tnum">${i + 1}</span><span>${r}</span></li>`).join('') + '</ul>' +
+        '</div>' +
+      '</div>' +
+      '<div class="rn1715-ifoot">' +
+        '<div class="rn1715-ifoot-in">' +
+          '<label class="rn1715-chk"><input id="rn1715AgreeChk" type="checkbox" onchange="v1715ToggleAgree(this.checked)"><span>मैंने ऊपर दिए गए सभी निर्देश, कुल प्रश्न, समय और सिलेबस अनुसार नेगेटिव मार्किंग नियम पढ़ लिए हैं और मैं सहमत हूँ। (I agree to the Terms &amp; Conditions)</span></label>' +
+          '<button type="button" id="rn1715GoBtn" class="rn1715-go-btn" disabled onclick="v1715ProceedExam()">🚀 सहमत हूँ — परीक्षा शुरू करें (Agree &amp; Continue)</button>' +
+        '</div>' +
+      '</div>';
+
+    document.body.classList.add('rn1715-inst-open');
+    el.classList.add('open');
+    if (!INST_PUSHED) {
+      INST_PUSHED = true;
+      try { history.pushState({ psNav: 1, rnInst15: 1 }, '', location.pathname + location.search); } catch (e) {}
+    }
+  }
+
+  // Override startDaily -> fetch data first, then open Instructions screen (timer starts ONLY after Agree & Continue!)
+  window.startDaily = async function(subKey, dtOpt) {
+    if (!PROF) return openUnifiedLogin('student');
+    if (INST_STARTING) return;
+    const dt = String(dtOpt || (DAILY && DAILY.dateKey) || (PUB && PUB.today) || '').slice(0, 10);
+    const b = PROF.Bharti, p = PROF.PostFolder, k = `${dt}|${b}|${p}`;
+    stuDailySub = subKey;
+    let res = (DAILY_MEM[k] && DAILY_MEM[k][subKey]) || null;
+    if (!res) {
+      showLoader(true);
+      try {
+        const r = await rpc('getDailyMiniTest', subKey, dt, b, p);
+        showLoader(false);
+        if (!r || !r.ok) return alert(safeErr(r && r.error));
+        if (!DAILY_MEM[k]) DAILY_MEM[k] = {};
+        DAILY_MEM[k][subKey] = r;
+        res = r;
+      } catch (e) { showLoader(false); return alert('कृपया थोड़ी देर बाद प्रयास करें।'); }
+    }
+    const tdNow = (PUB && PUB.today) || '';
+    const exp = Number(res.expectedCount || (res.questions && res.questions.length) || 0);
+    if (!Array.isArray(res.questions) || !res.questions.length || (tdNow && res.dateKey === tdNow && exp > 0 && res.questions.length < exp)) {
+      return alert('⚠️ यह मिनी मॉक अभी पूरा तैयार नहीं है। कृपया थोड़ी देर बाद प्रयास करें।');
+    }
+    const sm = getSubsFor(b, p, '').find(x => x.key === subKey);
+    const patNow = getPat(b, p);
+    const negR = (res.negativeMarking !== undefined && !isNaN(Number(res.negativeMarking)))
+      ? Number(res.negativeMarking)
+      : ((patNow && patNow.negativeMarking !== undefined && !isNaN(Number(patNow.negativeMarking))) ? Number(patNow.negativeMarking) : 0);
+    const subTitle = res.subjectName || (sm ? sm.name : subKey);
+    openInstructionsScreen_({
+      kind: 'DAILY',
+      res, subKey,
+      title: `${subTitle} — मिनी मॉक (${fmtDateIN_(res.dateKey || dt)})`,
+      postFolder: p,
+      dateLbl: fmtDateIN_(res.dateKey || dt),
+      totalQ: res.questions.length,
+      duration: Number(res.durationMinutes || 25),
+      neg: negR
+    });
+  };
+
+  // Override startFullMock -> fetch & validate first, then open Instructions screen BEFORE timer starts!
+  window.startFullMock = async function(mid, allowRe) {
+    if (!PROF || INST_STARTING) return;
+    if (!allowRe && getFA()[mid]) {
+      const a = getFA()[mid];
+      return openModal(`<h3>✅ यह फुल मॉक (${esc(mid)}) आप दे चुके हैं</h3><div class="alert a-ok"><b>प्राप्तांक:</b> ${a.finalScore} अंक</div><div class="flex" style="justify-content:flex-end;"><button type="button" class="btn btn-out" onclick="closeModal()">बंद</button><button type="button" class="btn btn-green" onclick="closeModal();viewFullResult('${escJs(mid)}')">📊 View Result</button><button type="button" class="btn btn-amber" onclick="closeModal();reattemptFull('${escJs(mid)}')">🔁 Re-attempt</button></div>`);
+    }
+    const cached = FULL_MEM[mid] || null;
+    showLoader(true);
+    try {
+      const r = await rpc('startSundayExam', PROF.RegNo, PROF.Password, mid, !!cached, !!allowRe);
+      showLoader(false);
+      if (!r || !r.ok) {
+        if (r && r.alreadyAttempted) {
+          const fm = getFA();
+          if (!fm[r.mockId]) { fm[r.mockId] = { mockId: r.mockId, finalScore: '-' }; setFA(fm); renderFullMocksList(); }
+          return window.startFullMock(r.mockId, false);
+        }
+        return alert(safeErr(r && r.error));
+      }
+      let fq = r.questions, sa = r.subjects || [];
+      if (r.questionsSkipped && cached) { fq = cached.questions; if (!sa.length) sa = cached.subjects || []; }
+      else if (!fq) {
+        showLoader(true);
+        const qr = await rpc('getSafeFullMockQuestions', r.roll.MockId);
+        showLoader(false);
+        if (!qr || !qr.ok) return alert('यह टेस्ट अभी उपलब्ध नहीं है।');
+        fq = qr.questions; if (!sa.length) sa = qr.subjects || [];
+      }
+      FULL_MEM[r.roll.MockId] = { questions: fq, subjects: sa };
+      const secs = buildSecs(fq, sa);
+      if (!secs.length) return alert('यह टेस्ट अभी उपलब्ध नहीं है।');
+      const totalQ = secs.reduce((sum, s) => sum + ((fq[s.key] && fq[s.key].length) || 0), 0);
+      const dur = Number(r.durationMinutes || 120);
+      const negR = Number(r.negativeMarking || 0);
+      openInstructionsScreen_({
+        kind: 'FULL',
+        payload: { r, fq, secs, dur, allowRe },
+        title: `${r.mockTitle} (${r.roll.MockId})`,
+        postFolder: (r.student && r.student.PostFolder) || PROF.PostFolder,
+        dateLbl: fmtDateIN_(r.roll && r.roll.ExamDate),
+        totalQ,
+        duration: dur,
+        neg: negR,
+        sectionsNote: secs.map(s => `${s.name} (${(fq[s.key] || []).length}Q)`).join(' • ')
+      });
+    } catch (e) { showLoader(false); alert('कृपया थोड़ी देर बाद प्रयास करें।'); }
+  };
+
+  window.addEventListener('popstate', function(ev) {
+    if (INST_SKIP_POP) {
+      ev.stopImmediatePropagation();
+      INST_SKIP_POP = false;
+      const cb = INST_AFTER_POP;
+      INST_AFTER_POP = null;
+      if (typeof cb === 'function') setTimeout(cb, 0);
+      return;
+    }
+    if ($('rn1715InstOverlay') && $('rn1715InstOverlay').classList.contains('open')) {
+      ev.stopImmediatePropagation();
+      INST_PUSHED = false;
+      hideInstLocal_();
+    }
+  }, true);
+
+  document.addEventListener('keydown', function(ev) {
+    if (ev.key === 'Escape' && $('rn1715InstOverlay') && $('rn1715InstOverlay').classList.contains('open')) {
+      window.v1715CloseInstructions();
+    }
+  });
+})();
+
+// =========================================================================
+// v17.18 UNIVERSAL AI & CUSTOM MODEL CONTROLLER (FUTURE-PROOF ADMIN PANEL)
+// 1. Custom Gemini Model Name input (works with ANY future Free/Paid Gemini model — 0 code edits!)
+// 2. Auto-adds latest Free & Paid Gemini options (4 Hydrogen, 3.8 Flash, 4 Carbon, 4 Neon, 3.1 Pro)
+// 3. Optional Multi-AI Provider Switcher (OpenAI/ChatGPT, Groq, DeepSeek, OpenRouter, Custom URL)
+// 4. 1-Click "Test AI Connection" button right in Admin Panel
+// =========================================================================
+(function() {
+  const GEMINI_OPTS = [
+    ['gemini-4-hydrogen',      'Gemini 4 Hydrogen (Free / Paid — डिफ़ॉल्ट)'],
+    ['gemini-3.8-flash',       'Gemini 3.8 Flash (Free / Paid — तेज़ व सटीक)'],
+    ['gemini-3.6-flash',       'Gemini 3.6 Flash (Free / Paid)'],
+    ['gemini-3.5-flash-lite',  'Gemini 3.5 Flash-Lite (Free / सबसे सस्ता)'],
+    ['gemini-3.1-flash-lite',  'Gemini 3.1 Flash-Lite (Free / अल्ट्रा सस्ता)'],
+    ['gemini-4-carbon',        'Gemini 4 Carbon (Paid Tier Only — सबसे शक्तिशाली)'],
+    ['gemini-4-neon',          'Gemini 4 Neon (Paid Tier Only — हाई रीजनिंग)'],
+    ['gemini-3.1-pro-preview', 'Gemini 3.1 Pro Preview (Paid Tier Only)']
+  ];
+
+  const PROV_PRESETS = {
+    GEMINI:        { url: '', modelHint: 'gemini-4-hydrogen' },
+    OPENAI:        { url: 'https://api.openai.com/v1/chat/completions', modelHint: 'gpt-4o-mini / gpt-4o / gpt-5 / gpt-6.1-sol' },
+    GROQ:          { url: 'https://api.groq.com/openai/v1/chat/completions', modelHint: 'llama-3.3-70b-versatile / openai/gpt-oss-120b' },
+    DEEPSEEK:      { url: 'https://api.deepseek.com/v1/chat/completions', modelHint: 'deepseek-chat / deepseek-reasoner' },
+    OPENROUTER:    { url: 'https://openrouter.ai/api/v1/chat/completions', modelHint: 'openai/gpt-4o-mini / anthropic/claude-sonnet-5.5' },
+    CUSTOM_OPENAI: { url: '', modelHint: 'कोई भी OpenAI-compatible मॉडल नाम' }
+  };
+
+  window.v1718OnProviderChange = function() {
+    const prov = ($('v1718_provider') ? $('v1718_provider').value : 'GEMINI') || 'GEMINI';
+    const extra = $('v1718_other_wrap');
+    if (extra) extra.style.display = (prov === 'GEMINI') ? 'none' : 'grid';
+    const pre = PROV_PRESETS[prov] || PROV_PRESETS.CUSTOM_OPENAI;
+    const urlInp = $('v1718_ai_url'), mdlInp = $('v1718_ai_model');
+    if (urlInp) {
+      if (prov !== 'CUSTOM_OPENAI' && pre.url) urlInp.value = pre.url;
+      urlInp.readOnly = (prov !== 'CUSTOM_OPENAI');
+    }
+    if (mdlInp) mdlInp.placeholder = 'जैसे: ' + pre.modelHint;
+  };
+
+  function collectAiPayload_() {
+    const prov = ($('v1718_provider') ? $('v1718_provider').value : 'GEMINI') || 'GEMINI';
+    return {
+      geminiApiKey: ($('adm_api_key') ? $('adm_api_key').value : '').trim(),
+      geminiModel: ($('adm_api_model') ? $('adm_api_model').value : 'gemini-4-hydrogen').trim(),
+      geminiCustomModel: ($('v1718_custom_model') ? $('v1718_custom_model').value : '').replace(/^models\//, '').trim(),
+      aiProvider: prov,
+      aiProviderKey: ($('v1718_ai_key') ? $('v1718_ai_key').value : '').trim(),
+      aiProviderModel: ($('v1718_ai_model') ? $('v1718_ai_model').value : '').trim(),
+      aiBaseUrl: ($('v1718_ai_url') ? $('v1718_ai_url').value : '').trim()
+    };
+  }
+
+  window.v1718TestAiConnection = async function() {
+    const payload = collectAiPayload_();
+    const r = await admCall('AI कनेक्शन की लाइव जाँच हो रही है...', 'adminTestAiConnection', ADM_PASS, payload);
+    if (r && r.ok) alert(r.message);
+  };
+
+  window.admSaveApiKey = async function() {
+    const payload = collectAiPayload_(), prov = payload.aiProvider;
+    if (prov !== 'GEMINI' && !payload.aiProviderKey) {
+      return alert(`❌ ${prov} के लिए उसकी API Key दर्ज करना ज़रूरी है।`);
+    }
+    if (prov === 'CUSTOM_OPENAI' && !/^https?:\/\//i.test(payload.aiBaseUrl)) {
+      return alert('❌ Custom Provider के लिए सही https:// Endpoint URL दर्ज करें।');
+    }
+    const r = await admCall('AI सेटिंग्स सेव हो रही हैं...', 'adminSaveSettings', ADM_PASS, payload);
+    if (r && r.ok) {
+      if (ADM_DATA && ADM_DATA.settings) Object.assign(ADM_DATA.settings, payload);
+      const actMdl = prov === 'GEMINI' ? (payload.geminiCustomModel || payload.geminiModel) : (payload.aiProviderModel || 'Default');
+      alert(`✅ AI सेटिंग्स सेव हो गईं!\n• सक्रिय प्रोवाइडर: ${prov}\n• सक्रिय मॉडल: ${actMdl}\nअब "🧪 AI कनेक्शन टेस्ट करें" दबाकर लाइव चेक कर लें।`);
+    }
+  };
+
+  function mountUniversalAiUi_() {
+    if (!ADM_DATA) return;
+    const s = ADM_DATA.settings || {};
+    const mdlSel = $('adm_api_model');
+    if (mdlSel) {
+      GEMINI_OPTS.forEach(([val, lbl]) => {
+        if (!Array.from(mdlSel.options).some(o => o.value === val)) {
+          const opt = document.createElement('option');
+          opt.value = val;
+          opt.textContent = lbl;
+          mdlSel.appendChild(opt);
+        }
+      });
+      const saved = s.geminiModel || 'gemini-4-hydrogen';
+      if (Array.from(mdlSel.options).some(o => o.value === saved)) mdlSel.value = saved;
+    }
+
+    const saveBtn = document.querySelector('#atab-ai button[onclick*="admSaveApiKey"]');
+    const apiCard = (mdlSel && mdlSel.closest('.card')) || (saveBtn && saveBtn.closest('.card'));
+    if (!apiCard) return;
+
+    let box = $('v1718UniversalAiBox');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'v1718UniversalAiBox';
+      box.style.cssText = 'margin-top:10px;padding:11px 12px;background:#f8fafc;border:1.5px solid #93c5fd;border-radius:10px;';
+      if (saveBtn && saveBtn.parentNode) {
+        const refEl = (saveBtn.closest('.flex') && apiCard.contains(saveBtn.closest('.flex'))) ? saveBtn.closest('.flex') : saveBtn;
+        if (refEl && refEl.parentNode) refEl.parentNode.insertBefore(box, refEl);
+        else apiCard.appendChild(box);
+      } else {
+        apiCard.appendChild(box);
+      }
+    }
+
+    const curProv = String(s.aiProvider || 'GEMINI').toUpperCase();
+    const curCustomMdl = String(s.geminiCustomModel || '');
+    const curOtherKey = String(s.aiProviderKey || '');
+    const curOtherMdl = String(s.aiProviderModel || '');
+    const curOtherUrl = String(s.aiBaseUrl || (PROV_PRESETS[curProv] && PROV_PRESETS[curProv].url) || '');
+
+    box.innerHTML =
+      '<div class="between" style="margin-bottom:8px;gap:6px;flex-wrap:wrap;">' +
+        '<b style="font-size:13px;color:var(--navy);">🚀 फ्यूचर-प्रूफ AI कंट्रोल (कस्टम Gemini मॉडल + Paid API + ChatGPT / अन्य AI)</b>' +
+        '<span class="badge ' + (curProv === 'GEMINI' ? 'b-on' : 'b-info') + '">सक्रिय: ' + esc(curProv) + (curProv === 'GEMINI' && curCustomMdl ? ' • ' + esc(curCustomMdl) : '') + '</span>' +
+      '</div>' +
+      '<div class="grid g2" style="gap:8px;margin-bottom:8px;">' +
+        '<div>' +
+          '<label style="font-size:12px;">✨ कस्टम Gemini मॉडल नाम (वैकल्पिक — नया Free/Paid मॉडल सीधे लिखें)</label>' +
+          '<input id="v1718_custom_model" type="text" value="' + esc(curCustomMdl) + '" placeholder="जैसे: gemini-4-carbon, gemini-4-neon, gemini-5-flash (खाली = ऊपर वाला)">' +
+        '</div>' +
+        '<div>' +
+          '<label style="font-size:12px;">🤖 सक्रिय AI प्रोवाइडर चुनें</label>' +
+          '<select id="v1718_provider" onchange="v1718OnProviderChange()">' +
+            '<option value="GEMINI"' + (curProv === 'GEMINI' ? ' selected' : '') + '>Google Gemini (Free / Paid API — सर्वश्रेष्ठ)</option>' +
+            '<option value="OPENAI"' + (curProv === 'OPENAI' ? ' selected' : '') + '>OpenAI / ChatGPT API (GPT-4o / GPT-5 / GPT-6)</option>' +
+            '<option value="GROQ"' + (curProv === 'GROQ' ? ' selected' : '') + '>Groq API (Llama / GPT-OSS — Fast)</option>' +
+            '<option value="DEEPSEEK"' + (curProv === 'DEEPSEEK' ? ' selected' : '') + '>DeepSeek API (deepseek-chat)</option>' +
+            '<option value="OPENROUTER"' + (curProv === 'OPENROUTER' ? ' selected' : '') + '>OpenRouter (Multi-AI Gateway)</option>' +
+            '<option value="CUSTOM_OPENAI"' + (curProv === 'CUSTOM_OPENAI' ? ' selected' : '') + '>Custom OpenAI-Compatible Endpoint</option>' +
+          '</select>' +
+        '</div>' +
+      '</div>' +
+      '<div id="v1718_other_wrap" class="grid g3" style="gap:8px;margin-bottom:8px;display:' + (curProv === 'GEMINI' ? 'none' : 'grid') + ';">' +
+        '<div><label style="font-size:11.5px;">प्रोवाइडर API Key *</label><input id="v1718_ai_key" type="password" value="' + esc(curOtherKey) + '" placeholder="sk-... / gsk_..."></div>' +
+        '<div><label style="font-size:11.5px;">मॉडल नाम (Model ID) *</label><input id="v1718_ai_model" type="text" value="' + esc(curOtherMdl) + '" placeholder="जैसे: gpt-4o-mini"></div>' +
+        '<div><label style="font-size:11.5px;">API Endpoint URL</label><input id="v1718_ai_url" type="url" value="' + esc(curOtherUrl) + '" placeholder="https://api.openai.com/v1/chat/completions"></div>' +
+      '</div>' +
+      '<div style="font-size:11.5px;color:#475569;line-height:1.45;">💡 <b>Paid Gemini API के लिए:</b> बस Google AI Studio में Billing चालू करें या Paid Key ऊपर डालें (कोड बदलने की ज़रूरत नहीं)। यदि आप ChatGPT/Groq/DeepSeek चुनें तो PDF पढ़ने के लिए ऊपर Gemini Key भी सेव रखना उपयोगी रहता है।</div>';
+
+    if (saveBtn && !$('v1718TestAiBtn')) {
+      const tb = document.createElement('button');
+      tb.id = 'v1718TestAiBtn';
+      tb.type = 'button';
+      tb.className = 'btn btn-purp';
+      tb.style.marginLeft = '8px';
+      tb.textContent = '🧪 AI कनेक्शन टेस्ट करें';
+      tb.onclick = () => window.v1718TestAiConnection();
+      saveBtn.insertAdjacentElement('afterend', tb);
+    }
+    window.v1718OnProviderChange();
+  }
+
+  const _v1718OrigAdm = window.renderAdminDashboard;
+  if (typeof _v1718OrigAdm === 'function') {
+    window.renderAdminDashboard = function() { _v1718OrigAdm(); mountUniversalAiUi_(); };
+  }
+  setTimeout(mountUniversalAiUi_, 400);
+})();
+
+// === END OF RANKNAGAR MASTER app.js (v17.18 Future-Proof Universal AI Master — Custom Gemini Model + Paid Tier + ChatGPT/OpenAI/Groq/DeepSeek/OpenRouter UI) ===
